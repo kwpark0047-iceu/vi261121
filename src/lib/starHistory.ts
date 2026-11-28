@@ -45,12 +45,19 @@ export function loadStarSnapshots(
     if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== 'object') return {};
-    const repoMap = (parsed as StoredRepoSnapshots)[githubRepo.toLowerCase()];
-    if (!repoMap || typeof repoMap !== 'object') return {};
+    const normalizedRepo = githubRepo.trim().toLowerCase();
+    const recordObj = parsed as StoredRepoSnapshots;
     const valid: Record<string, number> = {};
-    for (const [day, count] of Object.entries(repoMap)) {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(day) && typeof count === 'number' && Number.isFinite(count) && count >= 0) {
-        valid[day] = count;
+    for (const [storedRepoKey, repoMap] of Object.entries(recordObj)) {
+      if (storedRepoKey.trim().toLowerCase() !== normalizedRepo) continue;
+      if (!repoMap || typeof repoMap !== 'object') continue;
+      for (const [day, count] of Object.entries(repoMap)) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(day) && typeof count === 'number' && Number.isFinite(count) && count >= 0) {
+          const prev = valid[day];
+          if (prev === undefined || count > prev) {
+            valid[day] = count;
+          }
+        }
       }
     }
     return valid;

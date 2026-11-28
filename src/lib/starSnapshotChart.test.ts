@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { STAR_SNAPSHOTS_STORAGE_KEY, loadStarSnapshots } from './starHistory';
 import { buildStarSnapshotChartSeries, computeSnapshotStarDomain } from './starSnapshotChart';
 
 test('returns no_repo status when project has no GitHub repository', () => {
@@ -95,4 +96,43 @@ test('computes padded Y domain so small star gains remain visually legible', () 
   ]);
   assert.ok(domain[0] >= 990 && domain[0] < 1000);
   assert.ok(domain[1] > 1020 && domain[1] <= 1030);
+});
+
+test('loads localStorage snapshots case-insensitively by repository slug', () => {
+  const store = new Map<string, string>();
+  store.set(
+    STAR_SNAPSHOTS_STORAGE_KEY,
+    JSON.stringify({
+      'ModelContextProtocol/Servers': {
+        '2026-11-24': 43000,
+        '2026-11-26': 43600,
+      },
+    })
+  );
+  const mockStorage = {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(k: string) {
+      return store.get(k) ?? null;
+    },
+    key(i: number) {
+      return Array.from(store.keys())[i] ?? null;
+    },
+    removeItem(k: string) {
+      store.delete(k);
+    },
+    setItem(k: string, v: string) {
+      store.set(k, v);
+    },
+  } as Storage;
+
+  const loaded = loadStarSnapshots('modelcontextprotocol/servers', mockStorage);
+  assert.deepEqual(loaded, {
+    '2026-11-24': 43000,
+    '2026-11-26': 43600,
+  });
 });

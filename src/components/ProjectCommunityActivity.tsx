@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Activity, Bookmark, Clock, Flag, Heart } from 'lucide-react';
 import type {
   AppLanguage,
@@ -27,7 +27,15 @@ export function ProjectCommunityActivity({
   error = null,
 }: ProjectCommunityActivityProps) {
   const [filterType, setFilterType] = useState<'all' | CommunityActivityType>('all');
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const copy = UI_STRINGS[language].detail;
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const counts = useMemo(() => summarizeCommunityActivityCounts(activities), [activities]);
   const visibleActivities = useMemo(
@@ -62,13 +70,24 @@ export function ProjectCommunityActivity({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3
-            id="community-activity-heading"
-            className="inline-flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white"
-          >
-            <Activity className="h-4 w-4 text-blue-700 dark:text-blue-400" aria-hidden="true" />
-            <span>{copy.communityActivityTitle}</span>
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3
+              id="community-activity-heading"
+              className="inline-flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white"
+            >
+              <Activity className="h-4 w-4 text-blue-700 dark:text-blue-400" aria-hidden="true" />
+              <span>{copy.communityActivityTitle}</span>
+            </h3>
+            {!error && (
+              <span
+                data-testid="community-activity-live-badge"
+                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300"
+              >
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden="true" />
+                <span>{copy.activityLiveBadge}</span>
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             {copy.communityActivitySubtitle}
           </p>
@@ -186,7 +205,14 @@ export function ProjectCommunityActivity({
                       <p className="leading-relaxed text-slate-700 dark:text-slate-200">
                         <span className="font-semibold text-slate-900 dark:text-white">
                           {actorDisplay}
-                        </span>{' '}
+                        </span>
+                        {item.actorHandle && (
+                          <span className="ml-1 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                            {item.actorHandle.startsWith('@')
+                              ? item.actorHandle
+                              : `@${item.actorHandle}`}
+                          </span>
+                        )}{' '}
                         <span>{actionText}</span>
                         {reasonText && (
                           <span className="ml-1.5 inline-flex items-center rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
@@ -203,7 +229,7 @@ export function ProjectCommunityActivity({
                     className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400"
                   >
                     <Clock className="h-3 w-3 text-slate-400" aria-hidden="true" />
-                    <span>{formatActivityTimestamp(item.createdAtIso, language)}</span>
+                    <span>{formatActivityTimestamp(item.createdAtIso, language, nowMs)}</span>
                   </time>
                 </li>
               );

@@ -225,6 +225,9 @@ export interface GitHubRepoMetadata {
   ownerLogin: string;
   pushedAt: string;
   fetchedAt: string;
+  staleCache?: boolean;
+  rateLimited?: boolean;
+  resetAtIso?: string | null;
 }
 
 export type GitHubTopRepoPreset =
@@ -308,12 +311,39 @@ export interface GitHubCommitEvent {
   committedAtIso: string;
 }
 
+export type GitHubPullRequestState = 'open' | 'merged' | 'closed';
+
+export interface GitHubPullRequestEvent {
+  id: string;
+  number: number;
+  title: string;
+  state: GitHubPullRequestState;
+  draft: boolean;
+  authorLogin: string;
+  htmlUrl: string;
+  updatedAtIso: string;
+  createdAtIso: string;
+  mergedAtIso: string;
+}
+
 export interface GitHubMilestonesPayload {
   repo: string;
   fetchedAt: string;
   releases: GitHubReleaseEvent[];
   commits: GitHubCommitEvent[];
   staleCache?: boolean;
+  rateLimited?: boolean;
+  resetAtIso?: string | null;
+}
+
+export interface GitHubRecentActivityPayload {
+  repo: string;
+  fetchedAt: string;
+  commits: GitHubCommitEvent[];
+  pullRequests: GitHubPullRequestEvent[];
+  staleCache?: boolean;
+  rateLimited?: boolean;
+  resetAtIso?: string | null;
 }
 
 export interface ProjectMilestoneRecord {

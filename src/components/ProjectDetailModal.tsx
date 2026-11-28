@@ -79,8 +79,10 @@ import { ProjectGrowthChart } from './ProjectGrowthChart';
 import { ProjectHighlightBadges } from './ProjectHighlightBadges';
 import { ProjectInsightsDashboard } from './ProjectInsightsDashboard';
 import { ProjectMilestoneTimeline } from './ProjectMilestoneTimeline';
+import { RecentGitHubActivitySection } from './RecentGitHubActivitySection';
 import { ResilientProjectImage } from './ResilientProjectImage';
 import { StarGrowthModalChart } from './StarGrowthModalChart';
+import { VibeScoreHeaderControl } from './VibeScoreBadge';
 import { VibeScoreGauge } from './VibeScoreGauge';
 import { VibeVolatilityTrendChart } from './VibeVolatilityTrendChart';
 
@@ -362,52 +364,86 @@ export function ProjectDetailModal({
         className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-950"
       >
         {/* Top Modal Header */}
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-6 py-4 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/95">
-          <div className="flex min-w-0 items-center gap-3">
-            <PastelCategoryIcon contentType={project.contentType} size="md" />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                <span>{CONTENT_TYPE_LABELS[language][project.contentType]}</span>
-                <span aria-hidden="true">·</span>
-                <span>{project.makerName}</span>
-                {project.makerHandle && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono">{project.makerHandle}</span>
-                  </>
-                )}
-                <span aria-hidden="true">·</span>
-                <span>{VERIFICATION_LABELS[language][project.verificationStatus]}</span>
+        <div className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-md sm:px-6 sm:py-4 dark:border-slate-800 dark:bg-slate-950/95">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <div className="flex min-w-0 items-center justify-between gap-3 sm:flex-1">
+              <div className="flex min-w-0 items-center gap-3">
+                <PastelCategoryIcon contentType={project.contentType} size="md" />
+                <div className="min-w-0">
+                  <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                    <span>{CONTENT_TYPE_LABELS[language][project.contentType]}</span>
+                    <span aria-hidden="true"> · </span>
+                    <span>{project.makerName}</span>
+                    {project.makerHandle && (
+                      <>
+                        <span aria-hidden="true"> · </span>
+                        <span className="font-mono">{project.makerHandle}</span>
+                      </>
+                    )}
+                    <span aria-hidden="true"> · </span>
+                    <span>{VERIFICATION_LABELS[language][project.verificationStatus]}</span>
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                    <h2
+                      id="detail-modal-title"
+                      className="truncate text-lg font-bold text-slate-900 sm:text-xl dark:text-white"
+                    >
+                      {project.name}
+                    </h2>
+                    <div className="hidden sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+                      <MakerVerificationBadge
+                        verification={makerVerification}
+                        language={language}
+                        variant="header"
+                      />
+                      <ProjectHighlightBadges
+                        badges={highlightBadges}
+                        language={language}
+                        variant="detail"
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div className="mt-1 flex flex-wrap items-center gap-2.5">
-                <h2
-                  id="detail-modal-title"
-                  className="truncate text-xl font-bold text-slate-900 dark:text-white"
-                >
-                  {project.name}
-                </h2>
+
+              <button
+                type="button"
+                aria-label={copy.close}
+                onClick={onClose}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 sm:hidden dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:shrink-0 sm:flex-nowrap sm:justify-end sm:gap-2.5">
+              <VibeScoreHeaderControl
+                project={project}
+                allProjects={allProjects}
+                activities={communityActivities}
+                isLiked={isLiked}
+                isBookmarked={isBookmarked}
+                language={language}
+              />
+
+              <div className="flex items-center gap-1.5 sm:hidden">
                 <MakerVerificationBadge
                   verification={makerVerification}
                   language={language}
                   variant="header"
                 />
-                <ProjectHighlightBadges
-                  badges={highlightBadges}
-                  language={language}
-                  variant="detail"
-                />
               </div>
+
+              <button
+                type="button"
+                aria-label={copy.close}
+                onClick={onClose}
+                className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 sm:inline-flex dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
           </div>
-
-          <button
-            type="button"
-            aria-label={copy.close}
-            onClick={onClose}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
 
         <div className="space-y-8 p-6">
@@ -1155,6 +1191,9 @@ export function ProjectDetailModal({
             isSyncing={isSyncing}
             onSyncSingleGithub={onSyncSingleGithub}
           />
+
+          {/* Recent GitHub Activity (Latest Commits & Pull Requests) */}
+          <RecentGitHubActivitySection project={project} language={language} />
 
           {/* Vertical Timeline Visualization (GitHub Activity + Creator Logs + Provenance) */}
           <ProjectMilestoneTimeline

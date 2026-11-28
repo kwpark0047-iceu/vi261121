@@ -507,7 +507,7 @@ export function subscribeToProjectActivities(
   const q = query(
     collection(db, 'projectActivities'),
     where('projectId', '==', projectId),
-    limit(60)
+    limit(100)
   );
   return onSnapshot(
     q,

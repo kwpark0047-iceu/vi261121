@@ -45,15 +45,22 @@ export interface BuildPlatformFeedParams {
 
 function getLatestDailySignalDelta(
   signals: ReadonlyArray<DailySignalPoint> | undefined,
-  field: 'internalLikes' | 'internalBookmarks'
+  field: 'internalLikes' | 'internalBookmarks',
+  nowMs: number = Date.now()
 ): { delta: number; dateIso: string } | null {
   if (!signals || signals.length === 0) return null;
-  const sorted = [...signals].sort((a, b) => a.date.localeCompare(b.date));
+  const hourSuffix = field === 'internalLikes' ? 'T16:30:00.000Z' : 'T14:15:00.000Z';
+  const sorted = [...signals]
+    .filter((pt) => {
+      const ts = parseTimestampMs(`${pt.date}${hourSuffix}`);
+      return ts > 0 && ts <= nowMs;
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (sorted.length === 0) return null;
   const latest = sorted[sorted.length - 1];
   const prev = sorted.length >= 2 ? sorted[sorted.length - 2] : undefined;
   const delta = prev ? Math.max(0, latest[field] - prev[field]) : Math.max(0, latest[field]);
   if (delta <= 0) return null;
-  const hourSuffix = field === 'internalLikes' ? 'T16:30:00.000Z' : 'T14:15:00.000Z';
   return {
     delta,
     dateIso: `${latest.date}${hourSuffix}`,
@@ -140,7 +147,7 @@ export function buildPlatformActivityFeed({
 
   for (let idx = 0; idx < rankedProjects.length; idx += 1) {
     const proj = rankedProjects[idx];
-    const likeDelta = getLatestDailySignalDelta(proj.historicalSignals, 'internalLikes');
+    const likeDelta = getLatestDailySignalDelta(proj.historicalSignals, 'internalLikes', nowMs);
     if (likeDelta) {
       // Stagger minutes deterministically so timestamps read naturally without identical ties
       const baseMs = parseTimestampMs(likeDelta.dateIso);
@@ -161,7 +168,11 @@ export function buildPlatformActivityFeed({
       });
     }
 
-    const bookmarkDelta = getLatestDailySignalDelta(proj.historicalSignals, 'internalBookmarks');
+    const bookmarkDelta = getLatestDailySignalDelta(
+      proj.historicalSignals,
+      'internalBookmarks',
+      nowMs
+    );
     if (bookmarkDelta) {
       const baseMs = parseTimestampMs(bookmarkDelta.dateIso);
       const staggeredMs = Math.max(0, baseMs - idx * 23 * 60 * 1000);

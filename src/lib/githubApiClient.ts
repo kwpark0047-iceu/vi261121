@@ -1,10 +1,16 @@
 import { computeDailyStarMetric } from './githubTrendingBubbles';
+import {
+  isRateLimitErrorMessage,
+  mapGitHubPullRequestsToEvents,
+} from './recentGithubActivity';
 import type {
   AppLanguage,
   GitHubAiTrendingRepo,
   GitHubCommitEvent,
   GitHubMilestonesPayload,
+  GitHubPullRequestEvent,
   GitHubRankedRepo,
+  GitHubRecentActivityPayload,
   GitHubReleaseEvent,
   GitHubRepoMetadata,
   GitHubTopRepoPreset,
@@ -13,7 +19,10 @@ import type {
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const DIRECT_GITHUB_TIMEOUT_MS = 10_000;
 const STORAGE_PREFIX = 'vibeatlas:gh_api_cache:v1:';
+const STORAGE_OBJECT_PREFIX = 'vibeatlas:gh_obj_cache:v1:';
+const STORAGE_RATE_LIMIT_KEY = 'vibeatlas:gh_rate_limit_until:v1';
 const STORAGE_HISTORY_KEY = 'vibeatlas:gh_ai_history:v1';
+let inMemoryRateLimitUntilMs = 0;
 
 export const TOP_STARRED_PRESET_QUERIES: Record<GitHubTopRepoPreset, string> = {
   all: 'stars:>50000',
@@ -39,6 +48,8 @@ export interface TopStarredResult {
   staleCache: boolean;
   items: GitHubRankedRepo[];
   source: 'backend' | 'github_direct' | 'client_cache';
+  rateLimited?: boolean;
+  resetAtIso?: string | null;
 }
 
 export interface AiTrendingResult {
@@ -46,6 +57,8 @@ export interface AiTrendingResult {
   staleCache: boolean;
   items: GitHubAiTrendingRepo[];
   source: 'backend' | 'github_direct' | 'client_cache';
+  rateLimited?: boolean;
+  resetAtIso?: string | null;
 }
 
 export interface TranslateDescriptionsResult {
@@ -199,6 +212,50 @@ function writeClientCache<T>(cacheKey: string, fetchedAt: string, items: T[]): v
   }
 }
 
+interface StoredObjectCachePayload<T> {
+  expiresAt: number;
+  fetchedAt: string;
+  value: T;
+}
+
+function readClientObjectCache<T>(cacheKey: string): StoredObjectCachePayload<T> | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(`${STORAGE_OBJECT_PREFIX}${cacheKey}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredObjectCachePayload<T>>;
+    if (
+      typeof parsed.expiresAt === 'number' &&
+      typeof parsed.fetchedAt === 'string' &&
+      parsed.value !== undefined &&
+      parsed.value !== null
+    ) {
+      return {
+        expiresAt: parsed.expiresAt,
+        fetchedAt: parsed.fetchedAt,
+        value: parsed.value as T,
+      };
+    }
+  } catch {
+    // Ignore corrupt cache entries
+  }
+  return null;
+}
+
+function writeClientObjectCache<T>(cacheKey: string, fetchedAt: string, value: T): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const payload: StoredObjectCachePayload<T> = {
+      expiresAt: Date.now() + CACHE_TTL_MS,
+      fetchedAt,
+      value,
+    };
+    localStorage.setItem(`${STORAGE_OBJECT_PREFIX}${cacheKey}`, JSON.stringify(payload));
+  } catch {
+    // Non-fatal if storage quota exceeded or disabled
+  }
+}
+
 function readClientAiHistory(): Record<string, Record<string, number>> {
   if (typeof localStorage === 'undefined') return {};
   try {
@@ -224,12 +281,89 @@ function writeClientAiHistory(history: Record<string, Record<string, number>>): 
   }
 }
 
+export function resetGitHubClientRateLimitForTesting(): void {
+  inMemoryRateLimitUntilMs = 0;
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.removeItem(STORAGE_RATE_LIMIT_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
+
+function getActiveRateLimitCooldown(nowMs: number = Date.now()): {
+  active: boolean;
+  resetAtIso: string | null;
+} {
+  let untilMs = inMemoryRateLimitUntilMs;
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const raw = localStorage.getItem(STORAGE_RATE_LIMIT_KEY);
+      if (raw) {
+        const parsed = Number(raw);
+        if (Number.isFinite(parsed) && parsed > untilMs) {
+          untilMs = parsed;
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  if (untilMs > nowMs) {
+    return {
+      active: true,
+      resetAtIso: new Date(untilMs).toISOString(),
+    };
+  }
+  return { active: false, resetAtIso: null };
+}
+
+function markRateLimitCooldown(resetAtIso: string | null, fallbackMinutes = 2): string {
+  const nowMs = Date.now();
+  const parsedResetMs = resetAtIso ? Date.parse(resetAtIso) : NaN;
+  const maxCooldownMs = nowMs + 15 * 60 * 1000;
+  const targetMs =
+    Number.isFinite(parsedResetMs) && parsedResetMs > nowMs
+      ? Math.min(parsedResetMs, maxCooldownMs)
+      : nowMs + fallbackMinutes * 60 * 1000;
+
+  if (targetMs > inMemoryRateLimitUntilMs) {
+    inMemoryRateLimitUntilMs = targetMs;
+  }
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem(STORAGE_RATE_LIMIT_KEY, String(inMemoryRateLimitUntilMs));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return new Date(inMemoryRateLimitUntilMs).toISOString();
+}
+
 function parseRateLimitResetIso(resp: Response): string | null {
   const resetHeader = resp.headers.get('x-ratelimit-reset');
   const resetEpoch = resetHeader ? Number(resetHeader) : NaN;
   return Number.isFinite(resetEpoch) && resetEpoch > 0
     ? new Date(resetEpoch * 1000).toISOString()
     : null;
+}
+
+function isRateLimitedResponse(status: number, data: unknown, resp?: Response): boolean {
+  if (status === 429) return true;
+  if (resp && resp.headers.get('x-ratelimit-remaining') === '0' && status === 403) {
+    return true;
+  }
+  const msg =
+    data && typeof data === 'object'
+      ? String(
+          (data as { message?: unknown; error?: unknown }).message ??
+            (data as { error?: unknown }).error ??
+            ''
+        )
+      : '';
+  if (isRateLimitErrorMessage(msg)) return true;
+  return status === 403 && !msg;
 }
 
 function createLinkedAbortSignal(externalSignal?: AbortSignal, timeoutMs = DIRECT_GITHUB_TIMEOUT_MS): {
@@ -489,6 +623,17 @@ export async function fetchTopStarredRepos(
   const cacheKey = `top-starred:${preset}`;
   const cached = readClientCache<GitHubRankedRepo>(cacheKey);
 
+  // 0. Fresh local cache satisfies non-forced calls without spending quota
+  if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
+    return {
+      preset,
+      fetchedAt: cached.fetchedAt,
+      staleCache: false,
+      items: cached.items,
+      source: 'client_cache',
+    };
+  }
+
   // 1. Try backend endpoint first
   let backendRateLimited: { error: string; resetAtIso: string | null } | null = null;
   try {
@@ -504,6 +649,7 @@ export async function fetchTopStarredRepos(
       items?: GitHubRankedRepo[];
       error?: string;
       resetAtIso?: string | null;
+      rateLimited?: boolean;
     }>(resp);
 
     if (parsed.ok && parsed.data && Array.isArray(parsed.data.items)) {
@@ -515,14 +661,18 @@ export async function fetchTopStarredRepos(
         staleCache: Boolean(parsed.data.staleCache),
         items: parsed.data.items,
         source: 'backend',
+        rateLimited: Boolean(parsed.data.rateLimited),
+        resetAtIso: parsed.data.resetAtIso ?? null,
       };
     }
 
     if (!shouldFallbackFromBackend(parsed)) {
-      if (parsed.status === 429 || parsed.status === 403) {
+      if (isRateLimitedResponse(parsed.status, parsed.data, resp)) {
+        const resetAtIso = parsed.data?.resetAtIso ?? parseRateLimitResetIso(resp);
+        const markedIso = markRateLimitCooldown(resetAtIso);
         backendRateLimited = {
           error: parsed.data?.error || 'GitHub Search API rate limit reached.',
-          resetAtIso: parsed.data?.resetAtIso ?? null,
+          resetAtIso: markedIso,
         };
       } else if (parsed.status >= 400) {
         throw new GitHubApiClientError(
@@ -532,25 +682,34 @@ export async function fetchTopStarredRepos(
           parsed.status === 404 ? 'NOT_FOUND' : 'DATA_UNAVAILABLE'
         );
       }
-      // If status was 200 OK JSON without an items array (unexpected schema), continue to fallback
     }
   } catch (err) {
     if (isAbortError(err)) throw err;
     if (err instanceof GitHubApiClientError && err.status !== 429 && err.status !== 403) {
       throw err;
     }
-    // Network or HTML parse error -> proceed to client cache / direct GitHub fallback
   }
 
-  // 2. If backend unavailable or rate-limited and fresh local cache satisfies non-forced request, serve it immediately
-  if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
-    return {
-      preset,
-      fetchedAt: cached.fetchedAt,
-      staleCache: false,
-      items: cached.items,
-      source: 'client_cache',
-    };
+  // 2. If active rate-limit cooldown, serve stale cache immediately or short-circuit cleanly
+  const cooldown = getActiveRateLimitCooldown();
+  if (cooldown.active) {
+    if (cached) {
+      return {
+        preset,
+        fetchedAt: cached.fetchedAt,
+        staleCache: true,
+        items: cached.items,
+        source: 'client_cache',
+        rateLimited: true,
+        resetAtIso: cooldown.resetAtIso,
+      };
+    }
+    throw new GitHubApiClientError(
+      backendRateLimited?.error || 'GitHub Search API rate limit reached. Please try again in a minute.',
+      429,
+      cooldown.resetAtIso,
+      'RATE_LIMITED'
+    );
   }
 
   // 3. Direct CORS call to GitHub's public REST API
@@ -566,7 +725,10 @@ export async function fetchTopStarredRepos(
 
     const parsed = await readJsonResponseSafely<{ items?: unknown[]; message?: string }>(resp);
 
-    if (resp.status === 403 || resp.status === 429) {
+    if (resp.status === 403 || resp.status === 429 || isRateLimitedResponse(resp.status, parsed.data, resp)) {
+      const resetAtIso = parsed.isNonJsonHtml
+        ? null
+        : markRateLimitCooldown(parseRateLimitResetIso(resp) ?? backendRateLimited?.resetAtIso ?? null);
       if (cached) {
         return {
           preset,
@@ -574,6 +736,8 @@ export async function fetchTopStarredRepos(
           staleCache: true,
           items: cached.items,
           source: 'client_cache',
+          rateLimited: true,
+          resetAtIso,
         };
       }
       if (parsed.isNonJsonHtml || !parsed.data) {
@@ -587,7 +751,7 @@ export async function fetchTopStarredRepos(
       throw new GitHubApiClientError(
         backendRateLimited?.error || 'GitHub Search API rate limit reached. Please try again in a minute.',
         429,
-        parseRateLimitResetIso(resp) ?? backendRateLimited?.resetAtIso ?? null,
+        resetAtIso,
         'RATE_LIMITED'
       );
     }
@@ -652,7 +816,18 @@ export async function fetchAiTrendingRepos(options?: {
   const cacheKey = 'ai-trending';
   const cached = readClientCache<GitHubAiTrendingRepo>(cacheKey);
 
+  // 0. Fresh localStorage cache satisfies non-forced requests immediately
+  if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
+    return {
+      fetchedAt: cached.fetchedAt,
+      staleCache: false,
+      items: cached.items,
+      source: 'client_cache',
+    };
+  }
+
   // 1. Try backend endpoint first
+  let backendRateLimited: { error: string; resetAtIso: string | null } | null = null;
   try {
     const backendUrl = buildBackendApiUrl(
       forceRefresh ? '/api/github/ai-trending?refresh=1' : '/api/github/ai-trending'
@@ -664,6 +839,7 @@ export async function fetchAiTrendingRepos(options?: {
       items?: GitHubAiTrendingRepo[];
       error?: string;
       resetAtIso?: string | null;
+      rateLimited?: boolean;
     }>(resp);
 
     if (parsed.ok && parsed.data && Array.isArray(parsed.data.items)) {
@@ -674,15 +850,25 @@ export async function fetchAiTrendingRepos(options?: {
         staleCache: Boolean(parsed.data.staleCache),
         items: parsed.data.items,
         source: 'backend',
+        rateLimited: Boolean(parsed.data.rateLimited),
+        resetAtIso: parsed.data.resetAtIso ?? null,
       };
     }
 
-    if (!shouldFallbackFromBackend(parsed) && parsed.status !== 429 && parsed.status !== 403) {
-      throw new GitHubApiClientError(
-        parsed.data?.error || parsed.error || `HTTP ${parsed.status}`,
-        parsed.status,
-        parsed.data?.resetAtIso ?? null
-      );
+    if (!shouldFallbackFromBackend(parsed)) {
+      if (isRateLimitedResponse(parsed.status, parsed.data, resp)) {
+        const markedIso = markRateLimitCooldown(parsed.data?.resetAtIso ?? parseRateLimitResetIso(resp));
+        backendRateLimited = {
+          error: parsed.data?.error || 'GitHub Search API rate limit reached. Try again shortly.',
+          resetAtIso: markedIso,
+        };
+      } else {
+        throw new GitHubApiClientError(
+          parsed.data?.error || parsed.error || `HTTP ${parsed.status}`,
+          parsed.status,
+          parsed.data?.resetAtIso ?? null
+        );
+      }
     }
   } catch (err) {
     if (isAbortError(err)) throw err;
@@ -691,14 +877,25 @@ export async function fetchAiTrendingRepos(options?: {
     }
   }
 
-  // 2. Fresh localStorage cache when backend is absent
-  if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
-    return {
-      fetchedAt: cached.fetchedAt,
-      staleCache: false,
-      items: cached.items,
-      source: 'client_cache',
-    };
+  // 2. Check cooldown before calling GitHub directly
+  const cooldown = getActiveRateLimitCooldown();
+  if (cooldown.active) {
+    if (cached) {
+      return {
+        fetchedAt: cached.fetchedAt,
+        staleCache: true,
+        items: cached.items,
+        source: 'client_cache',
+        rateLimited: true,
+        resetAtIso: cooldown.resetAtIso,
+      };
+    }
+    throw new GitHubApiClientError(
+      backendRateLimited?.error || 'GitHub Search API rate limit reached. Try again shortly.',
+      429,
+      cooldown.resetAtIso,
+      'RATE_LIMITED'
+    );
   }
 
   // 3. Direct GitHub public search API fallback
@@ -719,23 +916,44 @@ export async function fetchAiTrendingRepos(options?: {
       ),
     ]);
 
-    if (activeResp.status === 403 || activeResp.status === 429) {
+    const activeParsed = await readJsonResponseSafely<{ items?: unknown[]; message?: string }>(activeResp);
+
+    if (
+      activeResp.status === 403 ||
+      activeResp.status === 429 ||
+      isRateLimitedResponse(activeResp.status, activeParsed.data, activeResp)
+    ) {
+      const resetAtIso = activeParsed.isNonJsonHtml
+        ? null
+        : markRateLimitCooldown(parseRateLimitResetIso(activeResp));
       if (cached) {
         return {
           fetchedAt: cached.fetchedAt,
           staleCache: true,
           items: cached.items,
           source: 'client_cache',
+          rateLimited: true,
+          resetAtIso,
         };
+      }
+      if (activeParsed.isNonJsonHtml || !activeParsed.data) {
+        throw new GitHubApiClientError('Data unavailable', activeResp.status, null, 'DATA_UNAVAILABLE');
       }
       throw new GitHubApiClientError(
         'GitHub Search API rate limit reached. Try again shortly.',
         429,
-        parseRateLimitResetIso(activeResp)
+        resetAtIso,
+        'RATE_LIMITED'
       );
     }
 
-    if (!activeResp.ok) {
+    if (
+      !activeResp.ok ||
+      activeParsed.isNonJsonHtml ||
+      !activeParsed.ok ||
+      !activeParsed.data ||
+      !Array.isArray(activeParsed.data.items)
+    ) {
       if (cached) {
         return {
           fetchedAt: cached.fetchedAt,
@@ -744,28 +962,8 @@ export async function fetchAiTrendingRepos(options?: {
           source: 'client_cache',
         };
       }
-      throw new GitHubApiClientError(
-        `GitHub Search API returned status ${activeResp.status}.`,
-        activeResp.status
-      );
-    }
-
-    const activeParsed = await readJsonResponseSafely<{ items?: unknown[] }>(activeResp);
-    if (activeParsed.isNonJsonHtml || !activeParsed.ok || !activeParsed.data || !Array.isArray(activeParsed.data.items)) {
-      if (cached) {
-        return {
-          fetchedAt: cached.fetchedAt,
-          staleCache: true,
-          items: cached.items,
-          source: 'client_cache',
-        };
-      }
-      throw new GitHubApiClientError(
-        'Data unavailable',
-        activeParsed.isNonJsonHtml ? 503 : 502,
-        null,
-        'DATA_UNAVAILABLE'
-      );
+      const status = !activeResp.ok ? activeResp.status : activeParsed.isNonJsonHtml ? 503 : 502;
+      throw new GitHubApiClientError('Data unavailable', status, null, 'DATA_UNAVAILABLE');
     }
 
     const activeItems = activeParsed.data.items;
@@ -828,32 +1026,84 @@ export async function fetchAiTrendingRepos(options?: {
 
 export async function fetchGitHubRepoMetadata(
   slug: string,
-  options?: { signal?: AbortSignal; fetchImpl?: typeof fetch }
+  options?: { forceRefresh?: boolean; signal?: AbortSignal; fetchImpl?: typeof fetch }
 ): Promise<GitHubRepoMetadata> {
   const fetchFn = options?.fetchImpl ?? fetch;
+  const forceRefresh = Boolean(options?.forceRefresh);
+  const cacheKey = `repo:${slug.toLowerCase()}`;
+  const cached = readClientObjectCache<GitHubRepoMetadata>(cacheKey);
+
+  if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
+    return { ...cached.value, staleCache: false };
+  }
 
   // 1. Try backend endpoint first
+  let backendRateLimited: { error: string; resetAtIso: string | null } | null = null;
   try {
-    const backendUrl = buildBackendApiUrl(`/api/github/repo?repo=${encodeURIComponent(slug)}`);
+    const refreshParam = forceRefresh ? '&refresh=1' : '';
+    const backendUrl = buildBackendApiUrl(
+      `/api/github/repo?repo=${encodeURIComponent(slug)}${refreshParam}`
+    );
     const resp = await fetchFn(backendUrl, { signal: options?.signal });
     const parsed = await readJsonResponseSafely<{
       repo?: GitHubRepoMetadata;
       error?: string;
+      resetAtIso?: string | null;
+      staleCache?: boolean;
+      rateLimited?: boolean;
     }>(resp);
 
     if (parsed.ok && parsed.data?.repo) {
-      return parsed.data.repo;
+      if (!parsed.data.staleCache) {
+        writeClientObjectCache(cacheKey, parsed.data.repo.fetchedAt, parsed.data.repo);
+      }
+      return {
+        ...parsed.data.repo,
+        staleCache: Boolean(parsed.data.staleCache),
+        rateLimited: Boolean(parsed.data.rateLimited),
+        resetAtIso: parsed.data.resetAtIso ?? null,
+      };
     }
 
     if (!shouldFallbackFromBackend(parsed)) {
-      throw new GitHubApiClientError(
-        parsed.data?.error || parsed.error || `GitHub API returned status ${parsed.status}.`,
-        parsed.status
-      );
+      if (isRateLimitedResponse(parsed.status, parsed.data, resp)) {
+        const markedIso = markRateLimitCooldown(parsed.data?.resetAtIso ?? parseRateLimitResetIso(resp));
+        backendRateLimited = {
+          error: parsed.data?.error || 'GitHub API rate limit reached. Try again later.',
+          resetAtIso: markedIso,
+        };
+      } else {
+        throw new GitHubApiClientError(
+          parsed.data?.error || parsed.error || `GitHub API returned status ${parsed.status}.`,
+          parsed.status,
+          parsed.data?.resetAtIso ?? null,
+          parsed.status === 404 ? 'NOT_FOUND' : 'DATA_UNAVAILABLE'
+        );
+      }
     }
   } catch (err) {
     if (isAbortError(err)) throw err;
-    if (err instanceof GitHubApiClientError) throw err;
+    if (err instanceof GitHubApiClientError && err.status !== 429 && err.status !== 403) {
+      throw err;
+    }
+  }
+
+  const cooldown = getActiveRateLimitCooldown();
+  if (cooldown.active) {
+    if (cached) {
+      return {
+        ...cached.value,
+        staleCache: true,
+        rateLimited: true,
+        resetAtIso: cooldown.resetAtIso,
+      };
+    }
+    throw new GitHubApiClientError(
+      backendRateLimited?.error || 'GitHub API rate limit reached. Try again later.',
+      429,
+      cooldown.resetAtIso,
+      'RATE_LIMITED'
+    );
   }
 
   // 2. Fallback to direct GitHub REST API
@@ -870,19 +1120,47 @@ export async function fetchGitHubRepoMetadata(
       signal,
     });
     if (resp.status === 404) {
-      throw new GitHubApiClientError(`GitHub repository "${slug}" was not found.`, 404);
-    }
-    if (resp.status === 403 || resp.status === 429) {
-      throw new GitHubApiClientError('GitHub API rate limit reached. Try again later.', 429);
-    }
-    if (!resp.ok) {
-      throw new GitHubApiClientError(`GitHub API returned status ${resp.status}.`, resp.status);
+      throw new GitHubApiClientError(`GitHub repository "${slug}" was not found.`, 404, null, 'NOT_FOUND');
     }
     const parsed = await readJsonResponseSafely<Record<string, unknown>>(resp);
+    if (resp.status === 403 || resp.status === 429 || isRateLimitedResponse(resp.status, parsed.data, resp)) {
+      const markedIso = markRateLimitCooldown(parseRateLimitResetIso(resp));
+      if (cached) {
+        return {
+          ...cached.value,
+          staleCache: true,
+          rateLimited: true,
+          resetAtIso: markedIso,
+        };
+      }
+      throw new GitHubApiClientError(
+        'GitHub API rate limit reached. Try again later.',
+        429,
+        markedIso,
+        'RATE_LIMITED'
+      );
+    }
+    if (!resp.ok) {
+      if (cached) {
+        return { ...cached.value, staleCache: true };
+      }
+      throw new GitHubApiClientError(`GitHub API returned status ${resp.status}.`, resp.status);
+    }
     if (!parsed.data) {
+      if (cached) {
+        return { ...cached.value, staleCache: true };
+      }
       throw new GitHubApiClientError(parsed.error || 'Invalid repository payload from GitHub.', 502);
     }
-    return mapGitHubRepoToMetadata(parsed.data, slug);
+    const mapped = mapGitHubRepoToMetadata(parsed.data, slug);
+    writeClientObjectCache(cacheKey, mapped.fetchedAt, mapped);
+    return mapped;
+  } catch (err) {
+    if (isAbortError(err)) throw err;
+    if (cached && !(err instanceof GitHubApiClientError && err.status === 404)) {
+      return { ...cached.value, staleCache: true };
+    }
+    throw err;
   } finally {
     cleanup();
   }
@@ -894,8 +1172,15 @@ export async function fetchGitHubMilestones(
 ): Promise<GitHubMilestonesPayload> {
   const fetchFn = options?.fetchImpl ?? fetch;
   const forceRefresh = Boolean(options?.forceRefresh);
+  const cacheKey = `milestones:${slug.toLowerCase()}`;
+  const cached = readClientObjectCache<GitHubMilestonesPayload>(cacheKey);
+
+  if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
+    return { ...cached.value, staleCache: false };
+  }
 
   // 1. Try backend endpoint first
+  let backendRateLimited: { error: string; resetAtIso: string | null } | null = null;
   try {
     const refreshParam = forceRefresh ? '&refresh=1' : '';
     const backendUrl = buildBackendApiUrl(
@@ -905,18 +1190,54 @@ export async function fetchGitHubMilestones(
     const parsed = await readJsonResponseSafely<GitHubMilestonesPayload & { error?: string }>(resp);
 
     if (parsed.ok && parsed.data && Array.isArray(parsed.data.releases) && Array.isArray(parsed.data.commits)) {
+      if (!parsed.data.staleCache) {
+        writeClientObjectCache(cacheKey, parsed.data.fetchedAt, parsed.data);
+      }
       return parsed.data;
     }
 
     if (!shouldFallbackFromBackend(parsed)) {
-      throw new GitHubApiClientError(
-        parsed.data?.error || parsed.error || `HTTP ${parsed.status}`,
-        parsed.status
-      );
+      if (isRateLimitedResponse(parsed.status, parsed.data, resp)) {
+        const markedIso = markRateLimitCooldown(parsed.data?.resetAtIso ?? parseRateLimitResetIso(resp));
+        backendRateLimited = {
+          error:
+            parsed.data?.error ||
+            'GitHub API rate limit reached while fetching repository milestones. Try again shortly.',
+          resetAtIso: markedIso,
+        };
+      } else {
+        throw new GitHubApiClientError(
+          parsed.data?.error || parsed.error || `HTTP ${parsed.status}`,
+          parsed.status,
+          parsed.data?.resetAtIso ?? null,
+          parsed.status === 404 ? 'NOT_FOUND' : 'DATA_UNAVAILABLE'
+        );
+      }
     }
   } catch (err) {
     if (isAbortError(err)) throw err;
-    if (err instanceof GitHubApiClientError) throw err;
+    if (err instanceof GitHubApiClientError && err.status !== 429 && err.status !== 403) {
+      throw err;
+    }
+  }
+
+  const cooldown = getActiveRateLimitCooldown();
+  if (cooldown.active) {
+    if (cached) {
+      return {
+        ...cached.value,
+        staleCache: true,
+        rateLimited: true,
+        resetAtIso: cooldown.resetAtIso,
+      };
+    }
+    throw new GitHubApiClientError(
+      backendRateLimited?.error ||
+        'GitHub API rate limit reached while fetching repository milestones. Try again shortly.',
+      429,
+      cooldown.resetAtIso,
+      'RATE_LIMITED'
+    );
   }
 
   // 2. Fallback to direct GitHub releases + commits REST API
@@ -941,14 +1262,27 @@ export async function fetchGitHubMilestones(
       commitsResp.status === 403 ||
       commitsResp.status === 429
     ) {
+      const resetAtIso = markRateLimitCooldown(
+        parseRateLimitResetIso(commitsResp) ?? parseRateLimitResetIso(releasesResp)
+      );
+      if (cached) {
+        return {
+          ...cached.value,
+          staleCache: true,
+          rateLimited: true,
+          resetAtIso,
+        };
+      }
       throw new GitHubApiClientError(
         'GitHub API rate limit reached while fetching repository milestones. Try again shortly.',
-        429
+        429,
+        resetAtIso,
+        'RATE_LIMITED'
       );
     }
 
     if (commitsResp.status === 404 && releasesResp.status === 404) {
-      throw new GitHubApiClientError(`GitHub repository "${slug}" was not found.`, 404);
+      throw new GitHubApiClientError(`GitHub repository "${slug}" was not found.`, 404, null, 'NOT_FOUND');
     }
 
     let releases: GitHubReleaseEvent[] = [];
@@ -967,13 +1301,209 @@ export async function fetchGitHubMilestones(
       }
     }
 
-    return {
+    const payload: GitHubMilestonesPayload = {
       repo: slug,
       fetchedAt: new Date().toISOString(),
       releases,
       commits,
       staleCache: false,
     };
+    writeClientObjectCache(cacheKey, payload.fetchedAt, payload);
+    return payload;
+  } catch (err) {
+    if (isAbortError(err)) throw err;
+    if (cached && !(err instanceof GitHubApiClientError && err.status === 404)) {
+      return { ...cached.value, staleCache: true };
+    }
+    throw err;
+  } finally {
+    cleanup();
+  }
+}
+
+export async function fetchGitHubRecentActivity(
+  slug: string,
+  options?: { forceRefresh?: boolean; signal?: AbortSignal; fetchImpl?: typeof fetch }
+): Promise<GitHubRecentActivityPayload> {
+  const fetchFn = options?.fetchImpl ?? fetch;
+  const forceRefresh = Boolean(options?.forceRefresh);
+  const cacheKey = `recent-activity:${slug.toLowerCase()}`;
+  const cached = readClientObjectCache<GitHubRecentActivityPayload>(cacheKey);
+
+  if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
+    return { ...cached.value, staleCache: false };
+  }
+
+  // 1. Try backend endpoint first
+  let backendRateLimited: { error: string; resetAtIso: string | null } | null = null;
+  try {
+    const refreshParam = forceRefresh ? '&refresh=1' : '';
+    const backendUrl = buildBackendApiUrl(
+      `/api/github/recent-activity?repo=${encodeURIComponent(slug)}${refreshParam}`
+    );
+    const resp = await fetchFn(backendUrl, { signal: options?.signal });
+    const parsed = await readJsonResponseSafely<GitHubRecentActivityPayload & { error?: string }>(
+      resp
+    );
+
+    if (
+      parsed.ok &&
+      parsed.data &&
+      Array.isArray(parsed.data.commits) &&
+      Array.isArray(parsed.data.pullRequests)
+    ) {
+      if (!parsed.data.staleCache) {
+        writeClientObjectCache(cacheKey, parsed.data.fetchedAt, parsed.data);
+      }
+      return parsed.data;
+    }
+
+    if (!shouldFallbackFromBackend(parsed)) {
+      if (isRateLimitedResponse(parsed.status, parsed.data, resp)) {
+        const markedIso = markRateLimitCooldown(parsed.data?.resetAtIso ?? parseRateLimitResetIso(resp));
+        backendRateLimited = {
+          error:
+            parsed.data?.error ||
+            'GitHub API rate limit reached while loading recent activity. Try again shortly.',
+          resetAtIso: markedIso,
+        };
+      } else {
+        throw new GitHubApiClientError(
+          parsed.data?.error || parsed.error || `HTTP ${parsed.status}`,
+          parsed.status,
+          parsed.data?.resetAtIso ?? null,
+          parsed.status === 404 ? 'NOT_FOUND' : 'DATA_UNAVAILABLE'
+        );
+      }
+    }
+  } catch (err) {
+    if (isAbortError(err)) throw err;
+    if (err instanceof GitHubApiClientError && err.status !== 429 && err.status !== 403) {
+      throw err;
+    }
+  }
+
+  // 2. Check cooldown before calling GitHub REST API directly
+  const cooldown = getActiveRateLimitCooldown();
+  if (cooldown.active) {
+    if (cached) {
+      return {
+        ...cached.value,
+        staleCache: true,
+        rateLimited: true,
+        resetAtIso: cooldown.resetAtIso,
+      };
+    }
+    throw new GitHubApiClientError(
+      backendRateLimited?.error ||
+        'GitHub API rate limit reached while loading recent activity. Try again shortly.',
+      429,
+      cooldown.resetAtIso,
+      'RATE_LIMITED'
+    );
+  }
+
+  // 3. Fallback to direct GitHub commits + pulls REST API
+  const [owner, repo] = slug.split('/');
+  if (!owner || !repo) {
+    throw new GitHubApiClientError('Invalid GitHub repository format (expected owner/repo).', 400);
+  }
+
+  const commitsEndpoint = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits?per_page=8`;
+  const pullsEndpoint = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls?state=all&sort=updated&direction=desc&per_page=8`;
+  const { signal, cleanup } = createLinkedAbortSignal(options?.signal, 8500);
+
+  try {
+    const [commitsResp, pullsResp] = await Promise.all([
+      fetchFn(commitsEndpoint, { headers: { Accept: 'application/vnd.github+json' }, signal }),
+      fetchFn(pullsEndpoint, { headers: { Accept: 'application/vnd.github+json' }, signal }),
+    ]);
+
+    const commitsParsed = commitsResp.ok
+      ? await readJsonResponseSafely<unknown[]>(commitsResp)
+      : await readJsonResponseSafely<{ message?: string }>(commitsResp);
+    const pullsParsed = pullsResp.ok
+      ? await readJsonResponseSafely<unknown[]>(pullsResp)
+      : await readJsonResponseSafely<{ message?: string }>(pullsResp);
+
+    const commitsRateLimited =
+      commitsResp.status === 403 ||
+      commitsResp.status === 429 ||
+      (!commitsResp.ok && isRateLimitedResponse(commitsResp.status, commitsParsed.data as { message?: string } | null, commitsResp));
+    const pullsRateLimited =
+      pullsResp.status === 403 ||
+      pullsResp.status === 429 ||
+      (!pullsResp.ok && isRateLimitedResponse(pullsResp.status, pullsParsed.data as { message?: string } | null, pullsResp));
+
+    if (commitsRateLimited && pullsRateLimited) {
+      const resetAtIso = markRateLimitCooldown(
+        parseRateLimitResetIso(commitsResp) ?? parseRateLimitResetIso(pullsResp)
+      );
+      if (cached) {
+        return {
+          ...cached.value,
+          staleCache: true,
+          rateLimited: true,
+          resetAtIso,
+        };
+      }
+      throw new GitHubApiClientError(
+        'GitHub API rate limit reached while loading recent activity. Try again shortly.',
+        429,
+        resetAtIso,
+        'RATE_LIMITED'
+      );
+    }
+
+    if (commitsResp.status === 404 && pullsResp.status === 404) {
+      throw new GitHubApiClientError(`GitHub repository "${slug}" was not found.`, 404, null, 'NOT_FOUND');
+    }
+
+    let commits: GitHubCommitEvent[] = [];
+    if (commitsResp.ok && Array.isArray(commitsParsed.data)) {
+      commits = mapGitHubCommitsToEvents(commitsParsed.data, slug);
+    }
+
+    let pullRequests: GitHubPullRequestEvent[] = [];
+    if (pullsResp.ok && Array.isArray(pullsParsed.data)) {
+      pullRequests = mapGitHubPullRequestsToEvents(pullsParsed.data, slug);
+    }
+
+    const partialRateLimited = commitsRateLimited || pullsRateLimited;
+    const resetAtIso = partialRateLimited
+      ? markRateLimitCooldown(
+          parseRateLimitResetIso(commitsRateLimited ? commitsResp : pullsResp)
+        )
+      : null;
+
+    if (commits.length === 0 && pullRequests.length === 0 && cached) {
+      return {
+        ...cached.value,
+        staleCache: true,
+        rateLimited: partialRateLimited,
+        resetAtIso,
+      };
+    }
+
+    const payload: GitHubRecentActivityPayload = {
+      repo: slug,
+      fetchedAt: new Date().toISOString(),
+      commits,
+      pullRequests,
+      staleCache: false,
+      ...(partialRateLimited ? { rateLimited: true, resetAtIso } : {}),
+    };
+
+    if (!partialRateLimited && (commits.length > 0 || pullRequests.length > 0)) {
+      writeClientObjectCache(cacheKey, payload.fetchedAt, payload);
+    }
+    return payload;
+  } catch (err) {
+    if (isAbortError(err)) throw err;
+    if (cached && !(err instanceof GitHubApiClientError && err.status === 404)) {
+      return { ...cached.value, staleCache: true };
+    }
+    throw err;
   } finally {
     cleanup();
   }

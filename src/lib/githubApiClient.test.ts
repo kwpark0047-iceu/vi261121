@@ -5,10 +5,12 @@ import {
   buildBackendApiUrl,
   fetchAiTrendingRepos,
   fetchGitHubMilestones,
+  fetchGitHubRecentActivity,
   fetchGitHubRepoMetadata,
   fetchTopStarredRepos,
   GitHubApiClientError,
   readJsonResponseSafely,
+  resetGitHubClientRateLimitForTesting,
   translateRepoDescriptionsSafely,
 } from './githubApiClient';
 
@@ -350,7 +352,7 @@ test('fetchTopStarredRepos throws clean DATA_UNAVAILABLE error when APIs return 
   );
 });
 
-test('fetchAiTrendingRepos throws clean DATA_UNAVAILABLE error when direct API returns 200 HTML maintenance page', async () => {
+test('fetchAiTrendingRepos throws clean DATA_UNAVAILABLE error when direct API returns 200 or 404 HTML maintenance page', async () => {
   const htmlMaintenanceFetch: typeof fetch = async () =>
     new Response('<!doctype html><html><body>Maintenance</body></html>', {
       status: 200,
@@ -364,4 +366,115 @@ test('fetchAiTrendingRepos throws clean DATA_UNAVAILABLE error when direct API r
       err.errorCode === 'DATA_UNAVAILABLE' &&
       err.message === 'Data unavailable'
   );
+
+  const html404Fetch: typeof fetch = async () =>
+    new Response('<!doctype html><html><head><title>404 Not Found</title></head></html>', {
+      status: 404,
+      headers: { 'Content-Type': 'text/html' },
+    });
+
+  await assert.rejects(
+    () => fetchAiTrendingRepos({ fetchImpl: html404Fetch }),
+    (err: unknown) =>
+      err instanceof GitHubApiClientError &&
+      err.errorCode === 'DATA_UNAVAILABLE' &&
+      err.message === 'Data unavailable' &&
+      err.status === 404
+  );
+});
+
+test('fetchGitHubRecentActivity falls back to direct GitHub commits and PRs when /api returns HTML', async () => {
+  resetGitHubClientRateLimitForTesting();
+
+  const mockFetch: typeof fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.includes('/api/github/recent-activity')) {
+      return new Response('<!doctype html><html></html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      });
+    }
+    if (url.endsWith('/commits?per_page=8')) {
+      return new Response(
+        JSON.stringify([
+          {
+            sha: '1122334455667788',
+            html_url: 'https://github.com/acme/agent/commit/1122334455667788',
+            author: { login: 'alice' },
+            commit: {
+              message: 'feat: stream recent activity events',
+              author: { name: 'Alice', date: '2026-11-28T06:00:00Z' },
+            },
+          },
+        ]),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (url.includes('/pulls?state=all')) {
+      return new Response(
+        JSON.stringify([
+          {
+            id: 501,
+            number: 89,
+            title: 'fix: handle GitHub rate limit gracefully',
+            state: 'closed',
+            merged_at: '2026-11-28T06:45:00Z',
+            updated_at: '2026-11-28T06:45:00Z',
+            created_at: '2026-11-28T05:00:00Z',
+            draft: false,
+            user: { login: 'bob' },
+            html_url: 'https://github.com/acme/agent/pull/89',
+          },
+        ]),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const payload = await fetchGitHubRecentActivity('acme/agent', { fetchImpl: mockFetch });
+  assert.equal(payload.repo, 'acme/agent');
+  assert.equal(payload.commits.length, 1);
+  assert.equal(payload.commits[0]?.shortSha, '1122334');
+  assert.equal(payload.pullRequests.length, 1);
+  assert.equal(payload.pullRequests[0]?.number, 89);
+  assert.equal(payload.pullRequests[0]?.state, 'merged');
+});
+
+test('fetchGitHubRecentActivity catches Rate exceeded 403/429, applies cooldown, and falls back cleanly', async () => {
+  resetGitHubClientRateLimitForTesting();
+  let directCalls = 0;
+
+  const rateLimitedFetch: typeof fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.includes('/api/github/recent-activity')) {
+      return new Response(
+        JSON.stringify({
+          error: 'Rate exceeded. GitHub API rate limit reached.',
+          resetAtIso: new Date(Date.now() + 90_000).toISOString(),
+        }),
+        { status: 429, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    directCalls += 1;
+    return new Response(JSON.stringify({ message: 'API rate limit exceeded' }), {
+      status: 403,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-ratelimit-remaining': '0',
+      },
+    });
+  };
+
+  await assert.rejects(
+    () => fetchGitHubRecentActivity('acme/limited', { fetchImpl: rateLimitedFetch }),
+    (err: unknown) =>
+      err instanceof GitHubApiClientError &&
+      err.errorCode === 'RATE_LIMITED' &&
+      err.status === 429
+  );
+  // Backend already returned structured 429, so cooldown prevented direct spam calls
+  assert.equal(directCalls, 0);
+
+  resetGitHubClientRateLimitForTesting();
 });

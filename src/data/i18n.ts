@@ -119,6 +119,23 @@ export const UI_STRINGS: Record<
       trending24hResetLanguage: string;
       trending24hErrorTitle: string;
       trending24hRetryButton: string;
+      githubTrendingTitle: string;
+      githubTrendingCategoryTag: string;
+      githubTrendingTopLabel: string;
+      githubTrendingSubtitle: string;
+      githubTrendingRefresh: string;
+      githubTrendingViewAll: string;
+      githubTrendingDailySuffix: string;
+      githubTrendingForksLabel: string;
+      githubTrendingOpenCatalog: string;
+      githubTrendingOpenGithub: string;
+      githubTrendingUnavailableTitle: string;
+      githubTrendingUnavailableBody: string;
+      githubTrendingErrorTitle: string;
+      githubTrendingEmptyTitle: string;
+      githubTrendingEmptyBody: string;
+      githubTrendingRetry: string;
+      githubTrendingCachedLabel: string;
       recentActivityTitle: string;
       recentActivitySubtitle: string;
       recentActivityFilterAll: string;
@@ -478,6 +495,16 @@ export const UI_STRINGS: Record<
       vibeScoreUnsyncedNote: string;
       vibeScoreReportsPenalty: string;
       vibeScoreFormulaNote: string;
+      vibeBadgeLabel: string;
+      vibeBadgeBreakdownTitle: string;
+      vibeBadgeLikesLabel: string;
+      vibeBadgeBookmarksLabel: string;
+      vibeBadgeActivityLabel: string;
+      vibeBadgePerWeekSuffix: string;
+      vibeBadgeGradeElectric: string;
+      vibeBadgeGradeVibrant: string;
+      vibeBadgeGradeSteady: string;
+      vibeBadgeGradeEmerging: string;
       sharePromoteTitle: string;
       copyDirectLink: string;
       copyPromoPitch: string;
@@ -596,6 +623,29 @@ export const UI_STRINGS: Record<
       mobileViewTitle: string;
       mobileViewSubtitle: string;
       mobileViewClose: string;
+      activityLiveBadge: string;
+      timelineRateLimitNotice: string;
+      recentGhTitle: string;
+      recentGhSubtitle: string;
+      recentGhFilterAll: string;
+      recentGhFilterCommits: string;
+      recentGhFilterPrs: string;
+      recentGhRefresh: string;
+      recentGhPrOpen: string;
+      recentGhPrMerged: string;
+      recentGhPrClosed: string;
+      recentGhPrDraft: string;
+      recentGhLoading: string;
+      recentGhEmpty: string;
+      recentGhEmptyPrs: string;
+      recentGhEmptyCommits: string;
+      recentGhNoRepo: string;
+      recentGhRateLimitNotice: string;
+      recentGhCachedBadge: string;
+      recentGhErrorNotice: string;
+      recentGhViewOnGithub: string;
+      recentGhCommitsHeader: string;
+      recentGhPrsHeader: string;
     };
     submit: {
       title: string;
@@ -926,6 +976,23 @@ export const UI_STRINGS: Record<
       trending24hResetLanguage: '전체 보기',
       trending24hErrorTitle: '24시간 지표를 불러오지 못했습니다',
       trending24hRetryButton: '재시도',
+      githubTrendingTitle: 'GitHub Trending',
+      githubTrendingCategoryTag: 'AI',
+      githubTrendingTopLabel: 'Top 5',
+      githubTrendingSubtitle: 'GitHub API 실시간 AI 카테고리 급상승 TOP 5 저장소',
+      githubTrendingRefresh: '새로고침',
+      githubTrendingViewAll: 'GitHub 스타 랭킹',
+      githubTrendingDailySuffix: '/ 일',
+      githubTrendingForksLabel: '포크',
+      githubTrendingOpenCatalog: '상세',
+      githubTrendingOpenGithub: 'GitHub',
+      githubTrendingUnavailableTitle: '데이터를 불러올 수 없습니다',
+      githubTrendingUnavailableBody: 'GitHub API 응답을 받을 수 없어 일시적으로 데이터를 표시할 수 없습니다.',
+      githubTrendingErrorTitle: 'GitHub AI 트렌딩을 불러오지 못했습니다',
+      githubTrendingEmptyTitle: '표시할 AI 트렌딩 저장소가 없습니다',
+      githubTrendingEmptyBody: '잠시 후 다시 시도해 주세요.',
+      githubTrendingRetry: '다시 시도',
+      githubTrendingCachedLabel: '캐시',
       recentActivityTitle: '실시간 커뮤니티 피드',
       recentActivitySubtitle: '신규 등록·좋아요·북마크 실시간 흐름',
       recentActivityFilterAll: '전체',
@@ -1288,6 +1355,16 @@ export const UI_STRINGS: Record<
       vibeScoreUnsyncedNote: 'GitHub 저장소 미동기화 상태 (내부 신호만으로 산출됨)',
       vibeScoreReportsPenalty: '신고·오류 제보 감점 반영',
       vibeScoreFormulaNote: '내부 커뮤니티 신호(최대 75점)와 동기화된 외부 GitHub 지표(최대 25점)를 투명하게 분리 계산합니다.',
+      vibeBadgeLabel: 'Vibe Score',
+      vibeBadgeBreakdownTitle: 'Vibe Score 산출 내역',
+      vibeBadgeLikesLabel: '좋아요',
+      vibeBadgeBookmarksLabel: '북마크',
+      vibeBadgeActivityLabel: '최근 활동 빈도',
+      vibeBadgePerWeekSuffix: '회/주',
+      vibeBadgeGradeElectric: '최상',
+      vibeBadgeGradeVibrant: '높음',
+      vibeBadgeGradeSteady: '보통',
+      vibeBadgeGradeEmerging: '초기',
       sharePromoteTitle: '프로젝트 홍보 · 공유',
       copyDirectLink: '직접 링크 복사',
       copyPromoPitch: '홍보 문구 복사',
@@ -1406,6 +1483,29 @@ export const UI_STRINGS: Record<
       mobileViewTitle: '모바일 뷰 미리보기',
       mobileViewSubtitle: '스마트폰 화면 비율(9:19.5) 프레임에서 프로젝트 라이브 데모를 미리봅니다.',
       mobileViewClose: '모바일 뷰 닫기',
+      activityLiveBadge: '실시간',
+      timelineRateLimitNotice: 'GitHub API 요청 한도(Rate Limit)가 초과되어 카탈로그·작성자 로그만 표시 중입니다.',
+      recentGhTitle: '최근 GitHub 활동 (Recent GitHub Activity)',
+      recentGhSubtitle: '연결된 GitHub 저장소의 최신 커밋과 Pull Request 목록을 실시간으로 불러옵니다.',
+      recentGhFilterAll: '전체',
+      recentGhFilterCommits: '커밋',
+      recentGhFilterPrs: 'Pull Request',
+      recentGhRefresh: '새로고침',
+      recentGhPrOpen: 'Open',
+      recentGhPrMerged: 'Merged',
+      recentGhPrClosed: 'Closed',
+      recentGhPrDraft: 'Draft',
+      recentGhLoading: 'GitHub 최신 커밋과 PR을 불러오는 중...',
+      recentGhEmpty: '표시할 최근 커밋 또는 Pull Request가 없습니다.',
+      recentGhEmptyPrs: '최근 Pull Request 기록이 없습니다.',
+      recentGhEmptyCommits: '최근 커밋 기록이 없습니다.',
+      recentGhNoRepo: '연결된 GitHub 저장소가 없어 커밋·PR 활동을 조회할 수 없습니다.',
+      recentGhRateLimitNotice: 'GitHub API 요청 한도에 도달했습니다. 캐시된 활동이 있으면 아래에 표시됩니다.',
+      recentGhCachedBadge: '캐시됨',
+      recentGhErrorNotice: 'GitHub 활동을 일시적으로 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
+      recentGhViewOnGithub: 'GitHub에서 보기',
+      recentGhCommitsHeader: '최신 커밋',
+      recentGhPrsHeader: 'Pull Request',
     },
     submit: {
       title: '새 프로젝트 등록',
@@ -1735,6 +1835,23 @@ export const UI_STRINGS: Record<
       trending24hResetLanguage: 'All Languages',
       trending24hErrorTitle: 'Could not load 24h GitHub metrics',
       trending24hRetryButton: 'Retry',
+      githubTrendingTitle: 'GitHub Trending',
+      githubTrendingCategoryTag: 'AI',
+      githubTrendingTopLabel: 'Top 5',
+      githubTrendingSubtitle: 'Current top 5 trending repositories in the AI category via GitHub API',
+      githubTrendingRefresh: 'Refresh',
+      githubTrendingViewAll: 'Full Leaderboard',
+      githubTrendingDailySuffix: '/ day',
+      githubTrendingForksLabel: 'forks',
+      githubTrendingOpenCatalog: 'Details',
+      githubTrendingOpenGithub: 'GitHub',
+      githubTrendingUnavailableTitle: 'Data unavailable',
+      githubTrendingUnavailableBody: 'Live GitHub AI trending data is temporarily unavailable right now.',
+      githubTrendingErrorTitle: 'Could not load GitHub Trending',
+      githubTrendingEmptyTitle: 'No trending AI repositories available',
+      githubTrendingEmptyBody: 'Try refreshing in a moment.',
+      githubTrendingRetry: 'Retry',
+      githubTrendingCachedLabel: 'Cached',
       recentActivityTitle: 'Live Activity',
       recentActivitySubtitle: 'Real-time submissions, likes, and bookmarks',
       recentActivityFilterAll: 'All',
@@ -2097,6 +2214,16 @@ export const UI_STRINGS: Record<
       vibeScoreUnsyncedNote: 'GitHub not synced yet (external traction is 0 until synced)',
       vibeScoreReportsPenalty: 'Sentiment deduction from open reports',
       vibeScoreFormulaNote: 'Combines up to 75 internal W-Vibe health points with up to 25 synced GitHub traction points.',
+      vibeBadgeLabel: 'Vibe Score',
+      vibeBadgeBreakdownTitle: 'Vibe Score Breakdown',
+      vibeBadgeLikesLabel: 'Likes',
+      vibeBadgeBookmarksLabel: 'Bookmarks',
+      vibeBadgeActivityLabel: 'Recent Activity',
+      vibeBadgePerWeekSuffix: '/wk',
+      vibeBadgeGradeElectric: 'Electric',
+      vibeBadgeGradeVibrant: 'Vibrant',
+      vibeBadgeGradeSteady: 'Steady',
+      vibeBadgeGradeEmerging: 'Emerging',
       sharePromoteTitle: 'Promote & Share',
       copyDirectLink: 'Copy Share Link',
       copyPromoPitch: 'Copy Promo Copy',
@@ -2215,6 +2342,29 @@ export const UI_STRINGS: Record<
       mobileViewTitle: 'Mobile View Preview',
       mobileViewSubtitle: 'Inspect the project live demo wrapped inside a fixed smartphone screen aspect ratio.',
       mobileViewClose: 'Close Mobile View',
+      activityLiveBadge: 'Live',
+      timelineRateLimitNotice: 'GitHub API rate limit reached; showing catalog and creator milestone entries.',
+      recentGhTitle: 'Recent GitHub Activity',
+      recentGhSubtitle: 'Latest commits and pull requests fetched from the linked GitHub repository.',
+      recentGhFilterAll: 'All',
+      recentGhFilterCommits: 'Commits',
+      recentGhFilterPrs: 'Pull Requests',
+      recentGhRefresh: 'Refresh',
+      recentGhPrOpen: 'Open',
+      recentGhPrMerged: 'Merged',
+      recentGhPrClosed: 'Closed',
+      recentGhPrDraft: 'Draft',
+      recentGhLoading: 'Fetching latest commits and pull requests from GitHub...',
+      recentGhEmpty: 'No recent commits or pull requests found for this repository.',
+      recentGhEmptyPrs: 'No recent pull requests found.',
+      recentGhEmptyCommits: 'No recent commits found.',
+      recentGhNoRepo: 'No linked GitHub repository to load commits or pull requests.',
+      recentGhRateLimitNotice: 'GitHub API rate limit reached. Cached activity is shown below when available.',
+      recentGhCachedBadge: 'Cached',
+      recentGhErrorNotice: 'Unable to load GitHub activity right now. Please try again shortly.',
+      recentGhViewOnGithub: 'View on GitHub',
+      recentGhCommitsHeader: 'Commits',
+      recentGhPrsHeader: 'Pull Requests',
     },
     submit: {
       title: 'Submit a Project',
@@ -2544,6 +2694,23 @@ export const UI_STRINGS: Record<
       trending24hResetLanguage: '全部语言',
       trending24hErrorTitle: '无法加载 24 小时数据',
       trending24hRetryButton: '重试',
+      githubTrendingTitle: 'GitHub Trending',
+      githubTrendingCategoryTag: 'AI',
+      githubTrendingTopLabel: 'Top 5',
+      githubTrendingSubtitle: '通过 GitHub API 获取的 AI 分类热门前 5 仓库',
+      githubTrendingRefresh: '刷新',
+      githubTrendingViewAll: '完整星标榜',
+      githubTrendingDailySuffix: '/ 天',
+      githubTrendingForksLabel: '复刻',
+      githubTrendingOpenCatalog: '详情',
+      githubTrendingOpenGithub: 'GitHub',
+      githubTrendingUnavailableTitle: '数据暂不可用',
+      githubTrendingUnavailableBody: '暂时无法获取 GitHub AI 趋势数据，请稍后重试。',
+      githubTrendingErrorTitle: '无法加载 GitHub AI 趋势',
+      githubTrendingEmptyTitle: '暂无 AI 趋势仓库',
+      githubTrendingEmptyBody: '请稍后点击刷新重试。',
+      githubTrendingRetry: '重试',
+      githubTrendingCachedLabel: '缓存',
       recentActivityTitle: '实时社区动态',
       recentActivitySubtitle: '新提交、点赞与收藏的实时信息流',
       recentActivityFilterAll: '全部',
@@ -2906,6 +3073,16 @@ export const UI_STRINGS: Record<
       vibeScoreUnsyncedNote: 'GitHub 尚未同步（同步前外部牵引力计 0 分）',
       vibeScoreReportsPenalty: '来自问题反馈的情绪扣分',
       vibeScoreFormulaNote: '由最高 75 分的站内健康指标与最高 25 分的已同步外部 GitHub 指标透明计算。',
+      vibeBadgeLabel: 'Vibe Score',
+      vibeBadgeBreakdownTitle: 'Vibe Score 构成明细',
+      vibeBadgeLikesLabel: '点赞数',
+      vibeBadgeBookmarksLabel: '收藏数',
+      vibeBadgeActivityLabel: '近期活跃频率',
+      vibeBadgePerWeekSuffix: '次/周',
+      vibeBadgeGradeElectric: '极高',
+      vibeBadgeGradeVibrant: '活跃',
+      vibeBadgeGradeSteady: '平稳',
+      vibeBadgeGradeEmerging: '起步',
       sharePromoteTitle: '推广与分享',
       copyDirectLink: '复制直达链接',
       copyPromoPitch: '复制推广文案',
@@ -3024,6 +3201,29 @@ export const UI_STRINGS: Record<
       mobileViewTitle: '手机视图预览',
       mobileViewSubtitle: '在固定智能手机屏幕比例框架中实时预览项目在线演示。',
       mobileViewClose: '关闭手机视图',
+      activityLiveBadge: '实时',
+      timelineRateLimitNotice: 'GitHub API 请求速率已达上限，当前仅展示目录和作者里程碑记录。',
+      recentGhTitle: '近期 GitHub 动态',
+      recentGhSubtitle: '从关联 GitHub 仓库实时获取的最新代码提交与 Pull Request 列表。',
+      recentGhFilterAll: '全部',
+      recentGhFilterCommits: '提交记录',
+      recentGhFilterPrs: 'Pull Request',
+      recentGhRefresh: '刷新',
+      recentGhPrOpen: 'Open',
+      recentGhPrMerged: 'Merged',
+      recentGhPrClosed: 'Closed',
+      recentGhPrDraft: 'Draft',
+      recentGhLoading: '正在从 GitHub 获取最新提交与 PR...',
+      recentGhEmpty: '暂无最近的代码提交或 Pull Request。',
+      recentGhEmptyPrs: '暂无近期 Pull Request。',
+      recentGhEmptyCommits: '暂无近期代码提交。',
+      recentGhNoRepo: '尚未关联 GitHub 仓库，无法拉取提交与 PR 记录。',
+      recentGhRateLimitNotice: '已触发 GitHub API 请求速率限制，若存在缓存将在下方保留显示。',
+      recentGhCachedBadge: '缓存',
+      recentGhErrorNotice: '暂无法获取 GitHub 仓库动态，请稍后再试。',
+      recentGhViewOnGithub: '在 GitHub 查看',
+      recentGhCommitsHeader: '代码提交',
+      recentGhPrsHeader: 'Pull Request',
     },
     submit: {
       title: '提交新项目',
@@ -3353,6 +3553,23 @@ export const UI_STRINGS: Record<
       trending24hResetLanguage: 'すべて表示',
       trending24hErrorTitle: '24時間指標を読み込めませんでした',
       trending24hRetryButton: '再試行',
+      githubTrendingTitle: 'GitHub Trending',
+      githubTrendingCategoryTag: 'AI',
+      githubTrendingTopLabel: 'Top 5',
+      githubTrendingSubtitle: 'GitHub API から取得した AI カテゴリの注目上位 5 リポジトリ',
+      githubTrendingRefresh: '更新',
+      githubTrendingViewAll: 'スターランキング',
+      githubTrendingDailySuffix: '/ 日',
+      githubTrendingForksLabel: 'フォーク',
+      githubTrendingOpenCatalog: '詳細',
+      githubTrendingOpenGithub: 'GitHub',
+      githubTrendingUnavailableTitle: 'データを取得できません',
+      githubTrendingUnavailableBody: '現在 GitHub AI トレンドデータを利用できません。',
+      githubTrendingErrorTitle: 'GitHub AI トレンドの読み込みに失敗しました',
+      githubTrendingEmptyTitle: '表示可能な AI リポジトリがありません',
+      githubTrendingEmptyBody: 'しばらくしてから再試行してください。',
+      githubTrendingRetry: '再試行',
+      githubTrendingCachedLabel: 'キャッシュ',
       recentActivityTitle: 'ライブコミュニティ',
       recentActivitySubtitle: '新規投稿・いいね・ブックマークのリアルタイム履歴',
       recentActivityFilterAll: 'すべて',
@@ -3715,6 +3932,16 @@ export const UI_STRINGS: Record<
       vibeScoreUnsyncedNote: 'GitHub 未同期のため外部牽引力スコアは 0 点です',
       vibeScoreReportsPenalty: '問題報告による減点反映',
       vibeScoreFormulaNote: '内部エンゲージメント・健全度（最大75点）と同期済み外部 GitHub 指標（最大25点）を分離して合算しています。',
+      vibeBadgeLabel: 'Vibe Score',
+      vibeBadgeBreakdownTitle: 'Vibe Score 算出内訳',
+      vibeBadgeLikesLabel: 'いいね',
+      vibeBadgeBookmarksLabel: 'ブックマーク',
+      vibeBadgeActivityLabel: '直近の活動頻度',
+      vibeBadgePerWeekSuffix: '回/週',
+      vibeBadgeGradeElectric: '最高',
+      vibeBadgeGradeVibrant: '活発',
+      vibeBadgeGradeSteady: '安定',
+      vibeBadgeGradeEmerging: '初期',
       sharePromoteTitle: 'プロモーション · 共有',
       copyDirectLink: 'リンクをコピー',
       copyPromoPitch: '紹介文をコピー',
@@ -3833,6 +4060,29 @@ export const UI_STRINGS: Record<
       mobileViewTitle: 'モバイルビュープレビュー',
       mobileViewSubtitle: '固定スマートフォン画面比率フレーム内でプロジェクトのライブデモを確認します。',
       mobileViewClose: 'モバイルビューを閉じる',
+      activityLiveBadge: 'ライブ',
+      timelineRateLimitNotice: 'GitHub API のレート制限に達したため、カタログおよび作成者ログのみ表示しています。',
+      recentGhTitle: '最近の GitHub アクティビティ',
+      recentGhSubtitle: '連携された GitHub リポジトリの最新コミットと Pull Request 一覧を表示します。',
+      recentGhFilterAll: 'すべて',
+      recentGhFilterCommits: 'コミット',
+      recentGhFilterPrs: 'Pull Request',
+      recentGhRefresh: '更新',
+      recentGhPrOpen: 'Open',
+      recentGhPrMerged: 'Merged',
+      recentGhPrClosed: 'Closed',
+      recentGhPrDraft: 'Draft',
+      recentGhLoading: 'GitHub から最新コミットと PR を取得中...',
+      recentGhEmpty: '最近のコミットまたは Pull Request がありません。',
+      recentGhEmptyPrs: '最近の Pull Request はありません。',
+      recentGhEmptyCommits: '最近のコミットはありません。',
+      recentGhNoRepo: 'GitHub リポジトリが未連携のためアクティビティを取得できません。',
+      recentGhRateLimitNotice: 'GitHub API のレート制限に達しました。キャッシュ済みの履歴がある場合は下に表示します。',
+      recentGhCachedBadge: 'キャッシュ',
+      recentGhErrorNotice: 'GitHub アクティビティを取得できませんでした。しばらくしてから再試行してください。',
+      recentGhViewOnGithub: 'GitHub で開く',
+      recentGhCommitsHeader: 'コミット',
+      recentGhPrsHeader: 'Pull Request',
     },
     submit: {
       title: '新しいプロジェクトを登録',

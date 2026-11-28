@@ -34,6 +34,7 @@ import {
   selectTrendingByEngagement7d,
 } from '../lib/trendingEngagement';
 import { useVoiceSearch } from '../hooks/useVoiceSearch';
+import { HomeGithubTrendingSection } from './HomeGithubTrendingSection';
 import { HomeTrending24hSection } from './HomeTrending24hSection';
 import { PastelCategoryIcon } from './PastelCategoryIcon';
 import { ProjectCard } from './ProjectCard';
@@ -363,6 +364,14 @@ export function HomePage({
         firestoreActivities={firestoreActivities}
         localActivities={recentActivities}
         onOpenDetail={onOpenDetail}
+      />
+
+      {/* GitHub Trending: Top 5 AI Category Repositories */}
+      <HomeGithubTrendingSection
+        language={language}
+        catalogProjects={projects}
+        onOpenDetail={onOpenDetail}
+        onNavigate={onNavigate}
       />
 
       {/* Trending: 24h GitHub Star Growth */}

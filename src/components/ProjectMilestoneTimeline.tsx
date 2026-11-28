@@ -35,7 +35,8 @@ import {
   summarizeTimelineCounts,
 } from '../lib/projectTimeline';
 import { formatActivityTimestamp } from '../lib/communityActivity';
-import { fetchGitHubMilestones } from '../lib/githubApiClient';
+import { fetchGitHubMilestones, GitHubApiClientError } from '../lib/githubApiClient';
+import { formatRateLimitResetLabel, isRateLimitErrorMessage } from '../lib/recentGithubActivity';
 import { validateMilestoneLogInput } from '../lib/validation';
 
 const ADMIN_EMAIL = 'kwpark0047@iceu.kr';
@@ -138,6 +139,7 @@ export function ProjectMilestoneTimeline({
   const [githubData, setGithubData] = useState<GitHubMilestonesPayload | null>(null);
   const [githubLoading, setGithubLoading] = useState<boolean>(false);
   const [githubError, setGithubError] = useState<string | null>(null);
+  const [githubRateLimitResetIso, setGithubRateLimitResetIso] = useState<string | null>(null);
 
   const [kind, setKind] = useState<CreatorMilestoneKind>('release');
   const [versionTag, setVersionTag] = useState<string>('');
@@ -161,6 +163,7 @@ export function ProjectMilestoneTimeline({
     setFormError(null);
     setGithubData(null);
     setGithubError(null);
+    setGithubRateLimitResetIso(null);
 
     if (!project.githubRepo) {
       setGithubLoading(false);
@@ -178,9 +181,15 @@ export function ProjectMilestoneTimeline({
         });
         if (cancelled) return;
         setGithubData(json);
+        if (json.rateLimited) {
+          setGithubRateLimitResetIso(json.resetAtIso ?? null);
+        }
       } catch (err) {
         if (!cancelled && !(err instanceof DOMException && err.name === 'AbortError')) {
           setGithubError(err instanceof Error ? err.message : 'Failed to load repository milestones');
+          if (err instanceof GitHubApiClientError) {
+            setGithubRateLimitResetIso(err.resetAtIso);
+          }
         }
       } finally {
         if (!cancelled) setGithubLoading(false);
@@ -611,12 +620,24 @@ export function ProjectMilestoneTimeline({
       )}
 
       {/* Notices */}
-      {githubError && project.githubRepo && (
+      {(githubError || githubData?.rateLimited) && project.githubRepo && (
         <p
           role="status"
           className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
         >
-          {copy.timelineRepoErrorNotice}
+          {githubData?.rateLimited || isRateLimitErrorMessage(githubError)
+            ? `${copy.timelineRateLimitNotice}${
+                formatRateLimitResetLabel(
+                  githubRateLimitResetIso ?? githubData?.resetAtIso ?? null,
+                  language
+                )
+                  ? ` (${formatRateLimitResetLabel(
+                      githubRateLimitResetIso ?? githubData?.resetAtIso ?? null,
+                      language
+                    )})`
+                  : ''
+              }`
+            : copy.timelineRepoErrorNotice}
         </p>
       )}
       {!project.githubRepo && (

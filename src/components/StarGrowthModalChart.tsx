@@ -123,6 +123,11 @@ export function StarGrowthModalChart({
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => {
+    setRange('30d');
+    setSeriesMode('total');
+  }, [project.id]);
+
   // Ensure live synced projects write a snapshot into vibeatlas_star_snapshots_v1 cleanly
   useEffect(() => {
     if (project.githubRepo && project.lastSyncedAt && project.githubStars > 0) {
@@ -175,8 +180,8 @@ export function StarGrowthModalChart({
               {copy.starGrowthTitle}
             </h3>
             {project.githubRepo && (
-              <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                {project.githubRepo}
+              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                · {project.githubRepo}
               </span>
             )}
           </div>

@@ -7,9 +7,15 @@ export const KOREAN_MAKERS_IMAGE = '/src/assets/images/pastel_makers_studio_1795
 
 function makeSignalSeries(baseLikes: number, baseBookmarks: number): DailySignalPoint[] {
   const days = 14;
+  const now = new Date();
+  const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const anchorUtcMs = Math.max(Date.UTC(2026, 10, 28), todayUtcMs);
+  const anchorDate = new Date(anchorUtcMs);
   const out: DailySignalPoint[] = [];
   for (let i = days - 1; i >= 0; i -= 1) {
-    const d = new Date(Date.UTC(2026, 10, 20 - i));
+    const d = new Date(
+      Date.UTC(anchorDate.getUTCFullYear(), anchorDate.getUTCMonth(), anchorDate.getUTCDate() - i)
+    );
     const factor = (days - i) / days;
     out.push({
       date: d.toISOString().slice(0, 10),

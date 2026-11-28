@@ -14,13 +14,16 @@ import {
   isRetryableTranslationError,
   parseTranslationBatchResponse,
 } from './src/lib/repoDescriptionTranslator.ts';
+import { mapGitHubPullRequestsToEvents } from './src/lib/recentGithubActivity.ts';
 import { parseGitHubRepoSlug } from './src/lib/validation.ts';
 import type {
   AppLanguage,
   GitHubAiTrendingRepo,
   GitHubCommitEvent,
   GitHubMilestonesPayload,
+  GitHubPullRequestEvent,
   GitHubRankedRepo,
+  GitHubRecentActivityPayload,
   GitHubReleaseEvent,
   GitHubRepoMetadata,
   GitHubTopRepoPreset,
@@ -31,6 +34,7 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 const CACHE_TTL_MS = 15 * 60 * 1000;
+const DEFAULT_GH_RATE_LIMIT_COOLDOWN_MS = 60_000;
 
 interface CacheEntry {
   expiresAt: number;
@@ -48,10 +52,50 @@ interface MilestonesCacheEntry {
   data: GitHubMilestonesPayload;
 }
 
+interface RecentActivityCacheEntry {
+  expiresAt: number;
+  data: GitHubRecentActivityPayload;
+}
+
 const githubCache = new Map<string, CacheEntry>();
 const githubMilestonesCache = new Map<string, MilestonesCacheEntry>();
+const githubRecentActivityCache = new Map<string, RecentActivityCacheEntry>();
 const topStarredCache = new Map<GitHubTopRepoPreset, TopStarredCacheEntry>();
 const TOP_STARRED_CACHE_DIR = path.resolve(__dirname, '.cache');
+
+let serverRateLimitUntilMs = 0;
+let serverRateLimitResetIso: string | null = null;
+
+function parseGitHubResetAtIso(resp: globalThis.Response): string | null {
+  const resetHeader = resp.headers.get('x-ratelimit-reset');
+  const resetEpoch = resetHeader ? Number(resetHeader) : NaN;
+  return Number.isFinite(resetEpoch) && resetEpoch > 0
+    ? new Date(resetEpoch * 1000).toISOString()
+    : null;
+}
+
+function recordServerGitHubRateLimit(resp: globalThis.Response): string {
+  const now = Date.now();
+  const headerIso = parseGitHubResetAtIso(resp);
+  const parsedMs = headerIso ? Date.parse(headerIso) : NaN;
+  const boundedUntil =
+    Number.isFinite(parsedMs) && parsedMs > now
+      ? Math.min(parsedMs, now + CACHE_TTL_MS)
+      : now + DEFAULT_GH_RATE_LIMIT_COOLDOWN_MS;
+  serverRateLimitUntilMs = Math.max(serverRateLimitUntilMs, boundedUntil);
+  serverRateLimitResetIso = headerIso || new Date(serverRateLimitUntilMs).toISOString();
+  return serverRateLimitResetIso;
+}
+
+function getServerGitHubRateLimitState(): { active: boolean; resetAtIso: string | null } {
+  if (serverRateLimitUntilMs > Date.now()) {
+    return {
+      active: true,
+      resetAtIso: serverRateLimitResetIso || new Date(serverRateLimitUntilMs).toISOString(),
+    };
+  }
+  return { active: false, resetAtIso: null };
+}
 
 const TOP_STARRED_PRESET_QUERIES: Record<GitHubTopRepoPreset, string> = {
   all: 'stars:>50000',
@@ -302,21 +346,46 @@ function persistTranslationDiskCache(): void {
   }
 }
 
-async function fetchGitHubRepoFromApi(slug: string): Promise<{
+async function fetchGitHubRepoFromApi(
+  slug: string,
+  forceRefresh = false
+): Promise<{
   ok: true;
   data: GitHubRepoMetadata;
 } | {
   ok: false;
   status: number;
   error: string;
+  resetAtIso?: string | null;
 }> {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(slug)) {
     return { ok: false, status: 400, error: 'Invalid GitHub repository format (expected owner/repo).' };
   }
 
   const cached = githubCache.get(slug.toLowerCase());
-  if (cached && cached.expiresAt > Date.now()) {
+  if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
     return { ok: true, data: cached.data };
+  }
+
+  const cooldown = getServerGitHubRateLimitState();
+  if (cooldown.active) {
+    if (cached) {
+      return {
+        ok: true,
+        data: {
+          ...cached.data,
+          staleCache: true,
+          rateLimited: true,
+          resetAtIso: cooldown.resetAtIso,
+        },
+      };
+    }
+    return {
+      ok: false,
+      status: 429,
+      error: 'GitHub API rate limit reached. Try again later or configure GITHUB_TOKEN on the server.',
+      resetAtIso: cooldown.resetAtIso,
+    };
   }
 
   const [owner, repo] = slug.split('/');
@@ -343,13 +412,29 @@ async function fetchGitHubRepoFromApi(slug: string): Promise<{
       return { ok: false, status: 404, error: `GitHub repository "${slug}" was not found.` };
     }
     if (resp.status === 403 || resp.status === 429) {
+      const resetAtIso = recordServerGitHubRateLimit(resp);
+      if (cached) {
+        return {
+          ok: true,
+          data: {
+            ...cached.data,
+            staleCache: true,
+            rateLimited: true,
+            resetAtIso,
+          },
+        };
+      }
       return {
         ok: false,
         status: 429,
         error: 'GitHub API rate limit reached. Try again later or configure GITHUB_TOKEN on the server.',
+        resetAtIso,
       };
     }
     if (!resp.ok) {
+      if (cached) {
+        return { ok: true, data: { ...cached.data, staleCache: true } };
+      }
       return { ok: false, status: resp.status, error: `GitHub API returned status ${resp.status}.` };
     }
 
@@ -383,12 +468,49 @@ async function fetchGitHubRepoFromApi(slug: string): Promise<{
 
     return { ok: true, data: metadata };
   } catch (err) {
+    if (cached) {
+      return { ok: true, data: { ...cached.data, staleCache: true } };
+    }
     return {
       ok: false,
       status: 502,
       error: err instanceof Error ? err.message : 'Failed to reach GitHub API.',
     };
   }
+}
+
+function mapRawCommits(rawCommits: unknown[], slug: string): GitHubCommitEvent[] {
+  return rawCommits
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .slice(0, 10)
+    .map((item) => {
+      const sha = String(item.sha || '');
+      const commitObj = item.commit as Record<string, unknown> | null | undefined;
+      const commitAuthorObj = commitObj?.author as Record<string, unknown> | null | undefined;
+      const ghAuthorObj = item.author as Record<string, unknown> | null | undefined;
+      const rawMessage =
+        commitObj && typeof commitObj.message === 'string' ? commitObj.message : '';
+      const firstLine = rawMessage.split('\n')[0]?.trim() || 'Repository commit';
+      const dateIso =
+        commitAuthorObj && typeof commitAuthorObj.date === 'string' ? commitAuthorObj.date : '';
+      const authorName =
+        commitAuthorObj && typeof commitAuthorObj.name === 'string'
+          ? commitAuthorObj.name
+          : 'Contributor';
+      return {
+        sha,
+        shortSha: sha.slice(0, 7),
+        messageHeadline: firstLine.slice(0, 160),
+        authorLogin: ghAuthorObj && typeof ghAuthorObj.login === 'string' ? ghAuthorObj.login : '',
+        authorName: authorName.slice(0, 80),
+        htmlUrl:
+          typeof item.html_url === 'string'
+            ? item.html_url
+            : `https://github.com/${slug}/commit/${sha}`,
+        committedAtIso: dateIso,
+      };
+    })
+    .filter((c) => Boolean(c.sha && c.committedAtIso));
 }
 
 async function createApp() {
@@ -411,12 +533,21 @@ async function createApp() {
       return;
     }
 
-    const result = await fetchGitHubRepoFromApi(slug);
+    const forceRefresh = req.query.refresh === '1';
+    const result = await fetchGitHubRepoFromApi(slug, forceRefresh);
     if (!result.ok) {
-      res.status(result.status).json({ error: result.error });
+      res.status(result.status).json({
+        error: result.error,
+        resetAtIso: result.resetAtIso ?? null,
+      });
       return;
     }
-    res.json({ repo: result.data });
+    res.json({
+      repo: result.data,
+      staleCache: Boolean(result.data.staleCache),
+      rateLimited: Boolean(result.data.rateLimited),
+      resetAtIso: result.data.resetAtIso ?? null,
+    });
   });
 
   app.get('/api/github/milestones', async (req: Request, res: Response) => {
@@ -434,6 +565,25 @@ async function createApp() {
     const cached = githubMilestonesCache.get(cacheKey);
     if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
       res.json(cached.data);
+      return;
+    }
+
+    const cooldown = getServerGitHubRateLimitState();
+    if (cooldown.active) {
+      if (cached) {
+        res.json({
+          ...cached.data,
+          staleCache: true,
+          rateLimited: true,
+          resetAtIso: cooldown.resetAtIso,
+        });
+        return;
+      }
+      res.status(429).json({
+        error:
+          'GitHub API rate limit reached while fetching repository milestones. Try again shortly.',
+        resetAtIso: cooldown.resetAtIso,
+      });
       return;
     }
 
@@ -468,13 +618,17 @@ async function createApp() {
         commitsResp.status === 429;
 
       if (rateLimited) {
+        const limitedResp =
+          commitsResp.status === 403 || commitsResp.status === 429 ? commitsResp : releasesResp;
+        const resetAtIso = recordServerGitHubRateLimit(limitedResp);
         if (cached) {
-          res.json({ ...cached.data, staleCache: true });
+          res.json({ ...cached.data, staleCache: true, rateLimited: true, resetAtIso });
           return;
         }
         res.status(429).json({
           error:
             'GitHub API rate limit reached while fetching repository milestones. Try again shortly.',
+          resetAtIso,
         });
         return;
       }
@@ -525,40 +679,7 @@ async function createApp() {
       if (commitsResp.ok) {
         const rawCommits = (await commitsResp.json()) as unknown[];
         if (Array.isArray(rawCommits)) {
-          commits = rawCommits
-            .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
-            .slice(0, 10)
-            .map((item) => {
-              const sha = String(item.sha || '');
-              const commitObj = item.commit as Record<string, unknown> | null | undefined;
-              const commitAuthorObj = commitObj?.author as Record<string, unknown> | null | undefined;
-              const ghAuthorObj = item.author as Record<string, unknown> | null | undefined;
-              const rawMessage =
-                commitObj && typeof commitObj.message === 'string' ? commitObj.message : '';
-              const firstLine = rawMessage.split('\n')[0]?.trim() || 'Repository commit';
-              const dateIso =
-                commitAuthorObj && typeof commitAuthorObj.date === 'string'
-                  ? commitAuthorObj.date
-                  : '';
-              const authorName =
-                commitAuthorObj && typeof commitAuthorObj.name === 'string'
-                  ? commitAuthorObj.name
-                  : 'Contributor';
-              return {
-                sha,
-                shortSha: sha.slice(0, 7),
-                messageHeadline: firstLine.slice(0, 160),
-                authorLogin:
-                  ghAuthorObj && typeof ghAuthorObj.login === 'string' ? ghAuthorObj.login : '',
-                authorName: authorName.slice(0, 80),
-                htmlUrl:
-                  typeof item.html_url === 'string'
-                    ? item.html_url
-                    : `https://github.com/${slug}/commit/${sha}`,
-                committedAtIso: dateIso,
-              };
-            })
-            .filter((c) => Boolean(c.sha && c.committedAtIso));
+          commits = mapRawCommits(rawCommits, slug);
         }
       }
 
@@ -584,6 +705,162 @@ async function createApp() {
       }
       res.status(502).json({
         error: err instanceof Error ? err.message : 'Failed to fetch GitHub repository activity.',
+      });
+    }
+  });
+
+  app.get('/api/github/recent-activity', async (req: Request, res: Response) => {
+    const rawRepo = typeof req.query.repo === 'string' ? req.query.repo : '';
+    const slug = parseGitHubRepoSlug(rawRepo);
+    if (!slug) {
+      res.status(400).json({
+        error: 'Provide a valid GitHub repository (owner/repo or https://github.com/owner/repo).',
+      });
+      return;
+    }
+
+    const forceRefresh = req.query.refresh === '1';
+    const cacheKey = slug.toLowerCase();
+    const cached = githubRecentActivityCache.get(cacheKey);
+    if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
+      res.json(cached.data);
+      return;
+    }
+
+    const cooldown = getServerGitHubRateLimitState();
+    if (cooldown.active) {
+      if (cached) {
+        res.json({
+          ...cached.data,
+          staleCache: true,
+          rateLimited: true,
+          resetAtIso: cooldown.resetAtIso,
+        });
+        return;
+      }
+      res.status(429).json({
+        error: 'GitHub API rate limit reached while fetching recent commits & pull requests.',
+        resetAtIso: cooldown.resetAtIso,
+      });
+      return;
+    }
+
+    const [owner, repo] = slug.split('/');
+    const cachedMilestones = githubMilestonesCache.get(cacheKey);
+    const hasFreshCommitsFromMilestones = Boolean(
+      !forceRefresh &&
+        cachedMilestones &&
+        cachedMilestones.expiresAt > Date.now() &&
+        cachedMilestones.data.commits.length > 0
+    );
+
+    const commitsEndpoint = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits?per_page=8`;
+    const pullsEndpoint = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls?state=all&sort=updated&direction=desc&per_page=8`;
+
+    const headers: Record<string, string> = {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'VibeAtlas-Directory-Sync',
+      'X-GitHub-Api-Version': '2022-11-28',
+    };
+    const ghToken = process.env.GITHUB_TOKEN?.trim();
+    if (ghToken) {
+      headers.Authorization = `Bearer ${ghToken}`;
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8500);
+
+    try {
+      const [commitsResp, pullsResp] = await Promise.all([
+        hasFreshCommitsFromMilestones
+          ? Promise.resolve(null)
+          : fetch(commitsEndpoint, { headers, signal: controller.signal }),
+        fetch(pullsEndpoint, { headers, signal: controller.signal }),
+      ]);
+      clearTimeout(timeout);
+
+      const commitsRateLimited = Boolean(
+        commitsResp && (commitsResp.status === 403 || commitsResp.status === 429)
+      );
+      const pullsRateLimited = pullsResp.status === 403 || pullsResp.status === 429;
+
+      if ((commitsRateLimited || hasFreshCommitsFromMilestones) && pullsRateLimited) {
+        const limitedResp = pullsRateLimited ? pullsResp : commitsResp!;
+        const resetAtIso = recordServerGitHubRateLimit(limitedResp);
+        if (cached) {
+          res.json({ ...cached.data, staleCache: true, rateLimited: true, resetAtIso });
+          return;
+        }
+        res.status(429).json({
+          error: 'GitHub API rate limit reached while fetching recent commits & pull requests.',
+          resetAtIso,
+        });
+        return;
+      }
+
+      if ((!commitsResp || commitsResp.status === 404) && pullsResp.status === 404) {
+        res.status(404).json({ error: `GitHub repository "${slug}" was not found.` });
+        return;
+      }
+
+      let commits: GitHubCommitEvent[] = hasFreshCommitsFromMilestones
+        ? cachedMilestones!.data.commits.slice(0, 8)
+        : [];
+      if (commitsResp && commitsResp.ok) {
+        const rawCommits = (await commitsResp.json()) as unknown[];
+        if (Array.isArray(rawCommits)) {
+          commits = mapRawCommits(rawCommits, slug);
+        }
+      }
+
+      let pullRequests: GitHubPullRequestEvent[] = [];
+      if (pullsResp.ok) {
+        const rawPulls = (await pullsResp.json()) as unknown[];
+        if (Array.isArray(rawPulls)) {
+          pullRequests = mapGitHubPullRequestsToEvents(rawPulls, slug);
+        }
+      }
+
+      const partialRateLimited = commitsRateLimited || pullsRateLimited;
+      const resetAtIso = partialRateLimited
+        ? recordServerGitHubRateLimit(commitsRateLimited && commitsResp ? commitsResp : pullsResp)
+        : null;
+
+      if (commits.length === 0 && pullRequests.length === 0 && cached) {
+        res.json({
+          ...cached.data,
+          staleCache: true,
+          rateLimited: partialRateLimited,
+          resetAtIso,
+        });
+        return;
+      }
+
+      const payload: GitHubRecentActivityPayload = {
+        repo: slug,
+        fetchedAt: new Date().toISOString(),
+        commits,
+        pullRequests,
+        staleCache: false,
+        ...(partialRateLimited ? { rateLimited: true, resetAtIso } : {}),
+      };
+
+      if (!partialRateLimited && (commits.length > 0 || pullRequests.length > 0)) {
+        githubRecentActivityCache.set(cacheKey, {
+          expiresAt: Date.now() + CACHE_TTL_MS,
+          data: payload,
+        });
+      }
+
+      res.json(payload);
+    } catch (err) {
+      clearTimeout(timeout);
+      if (cached) {
+        res.json({ ...cached.data, staleCache: true });
+        return;
+      }
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Failed to fetch recent GitHub activity.',
       });
     }
   });
@@ -633,6 +910,27 @@ async function createApp() {
       return;
     }
 
+    const cooldown = getServerGitHubRateLimitState();
+    if (cooldown.active) {
+      if (cached && cached.items.length > 0) {
+        res.json({
+          preset,
+          fetchedAt: cached.fetchedAt,
+          staleCache: true,
+          rateLimited: true,
+          resetAtIso: cooldown.resetAtIso,
+          items: cached.items,
+        });
+        return;
+      }
+      res.status(429).json({
+        error:
+          'GitHub Search API rate limit reached. Try again shortly or configure GITHUB_TOKEN on the server.',
+        resetAtIso: cooldown.resetAtIso,
+      });
+      return;
+    }
+
     const query = TOP_STARRED_PRESET_QUERIES[preset];
     const endpoint = `https://api.github.com/search/repositories?q=${encodeURIComponent(query)}&sort=stars&order=desc&per_page=100&page=1`;
 
@@ -653,21 +951,18 @@ async function createApp() {
       clearTimeout(timeout);
 
       if (resp.status === 403 || resp.status === 429) {
+        const resetAtIso = recordServerGitHubRateLimit(resp);
         if (cached && cached.items.length > 0) {
           res.json({
             preset,
             fetchedAt: cached.fetchedAt,
             staleCache: true,
+            rateLimited: true,
+            resetAtIso,
             items: cached.items,
           });
           return;
         }
-        const resetHeader = resp.headers.get('x-ratelimit-reset');
-        const resetEpoch = resetHeader ? Number(resetHeader) : NaN;
-        const resetAtIso =
-          Number.isFinite(resetEpoch) && resetEpoch > 0
-            ? new Date(resetEpoch * 1000).toISOString()
-            : null;
         res.status(429).json({
           error:
             'GitHub Search API rate limit reached. Try again shortly or configure GITHUB_TOKEN on the server.',
@@ -793,6 +1088,8 @@ async function createApp() {
         res.json({
           fetchedAt: cached.fetchedAt,
           staleCache: true,
+          rateLimited: status === 429,
+          resetAtIso,
           items: cached.items,
         });
         return;
@@ -802,12 +1099,24 @@ async function createApp() {
         res.json({
           fetchedAt: derived.fetchedAt,
           staleCache: true,
+          rateLimited: status === 429,
+          resetAtIso,
           items: derived.items,
         });
         return;
       }
       res.status(status).json({ error: errorMessage, resetAtIso });
     };
+
+    const cooldown = getServerGitHubRateLimitState();
+    if (cooldown.active) {
+      serveFallback(
+        429,
+        'GitHub Search API rate limit reached. Try again shortly or configure GITHUB_TOKEN on the server.',
+        cooldown.resetAtIso
+      );
+      return;
+    }
 
     try {
       const controller = new AbortController();
@@ -819,12 +1128,7 @@ async function createApp() {
       clearTimeout(timeout);
 
       if (activeResp.status === 403 || activeResp.status === 429) {
-        const resetHeader = activeResp.headers.get('x-ratelimit-reset');
-        const resetEpoch = resetHeader ? Number(resetHeader) : NaN;
-        const resetAtIso =
-          Number.isFinite(resetEpoch) && resetEpoch > 0
-            ? new Date(resetEpoch * 1000).toISOString()
-            : null;
+        const resetAtIso = recordServerGitHubRateLimit(activeResp);
         serveFallback(
           429,
           'GitHub Search API rate limit reached. Try again shortly or configure GITHUB_TOKEN on the server.',

@@ -44,6 +44,7 @@ import {
 } from './lib/projectEdit';
 import {
   loadLocalProjectActivities,
+  LOCAL_ACTIVITY_STORAGE_KEY,
   recordLocalProjectActivity,
   removeLocalProjectActivity,
 } from './lib/communityActivity';
@@ -221,6 +222,9 @@ export default function App() {
     const onStorage = (ev: StorageEvent) => {
       if (!ev.key || ev.key === STAR_SNAPSHOTS_STORAGE_KEY) {
         setSnapshotRevision((v) => v + 1);
+      }
+      if (!ev.key || ev.key === LOCAL_ACTIVITY_STORAGE_KEY) {
+        setLocalActivities(loadLocalProjectActivities());
       }
     };
     window.addEventListener('storage', onStorage);
@@ -538,7 +542,11 @@ export default function App() {
         );
       }
       if (user) {
-        await toggleFirestoreLike(user, project, currentlyLiked);
+        try {
+          await toggleFirestoreLike(user, project, currentlyLiked);
+        } catch (err) {
+          console.error('Failed syncing like to Firestore:', err);
+        }
       }
     },
     [guestLikes, user]
@@ -569,7 +577,11 @@ export default function App() {
         );
       }
       if (user) {
-        await toggleFirestoreBookmark(user, project, currentlyBookmarked);
+        try {
+          await toggleFirestoreBookmark(user, project, currentlyBookmarked);
+        } catch (err) {
+          console.error('Failed syncing bookmark to Firestore:', err);
+        }
       }
       const next = new Set(guestBookmarks);
       if (currentlyBookmarked) next.delete(project.id);
@@ -589,7 +601,7 @@ export default function App() {
       if (!project.githubRepo) return;
       setSyncingProjectId(project.id);
       try {
-        const repo = await fetchGitHubRepoMetadata(project.githubRepo);
+        const repo = await fetchGitHubRepoMetadata(project.githubRepo, { forceRefresh: true });
         recordStarSnapshot(project.githubRepo, repo.fetchedAt, repo.stars);
         setSnapshotRevision((v) => v + 1);
         setGithubSyncedMap((prev) => ({ ...prev, [project.githubRepo]: repo }));
