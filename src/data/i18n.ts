@@ -646,6 +646,72 @@ export const UI_STRINGS: Record<
       recentGhViewOnGithub: string;
       recentGhCommitsHeader: string;
       recentGhPrsHeader: string;
+      licenseUnspecified: string;
+      starVelocityTrendingBadge: string;
+      starVelocityTrendingTooltip: string;
+      starVelocityTrendingBenchmarkTooltip: string;
+      starHistoryTitle: string;
+      starHistorySubtitle: string;
+      starHistoryModeGrowth: string;
+      starHistoryModeTotal: string;
+      starHistoryKpiGrowth30d: string;
+      starHistoryKpiLatest: string;
+      starHistoryKpiPace: string;
+      starHistoryKpiSnapshots: string;
+      starHistoryNoRepo: string;
+      starHistoryUnsynced: string;
+      starHistorySingleBaseline: string;
+      starHistoryTooltipGrowth: string;
+      starHistoryTooltipStars: string;
+      starHistoryTooltipDelta: string;
+      starHistorySnapshotTag: string;
+      maintenanceTitle: string;
+      maintenanceSubtitle: string;
+      maintenanceStatusActive: string;
+      maintenanceStatusModerate: string;
+      maintenanceStatusStale: string;
+      maintenanceStatusArchived: string;
+      maintenanceStatusUnknown: string;
+      maintenanceOpenIssuesLabel: string;
+      maintenanceOpenIssuesAction: string;
+      maintenanceLastCommitLabel: string;
+      maintenanceLastPushLabel: string;
+      maintenanceDefaultBranchLabel: string;
+      maintenanceWatchersLabel: string;
+      maintenanceContributorsLabel: string;
+      maintenanceContributorsAction: string;
+      maintenanceStarTrendLabel: string;
+      maintenanceStarTrendVs30d: string;
+      maintenanceStarTrendVsDays: string;
+      maintenanceStarTrendNoBaseline: string;
+      maintenanceStarTrendUnsynced: string;
+      maintenanceStarVelocityLabel: string;
+      maintenanceStarVelocityPerDayUnit: string;
+      maintenanceStarVelocityTierSurging: string;
+      maintenanceStarVelocityTierTrending: string;
+      maintenanceStarVelocityTierGrowing: string;
+      maintenanceStarVelocityTierFlat: string;
+      maintenanceStarVelocityTierCooling: string;
+      maintenanceStarVelocityAvg30d: string;
+      maintenanceStarVelocityAvgDays: string;
+      maintenanceRefresh: string;
+      maintenanceNoRepo: string;
+      maintenanceLoading: string;
+      maintenanceCommitFallbackNote: string;
+      maintenanceViewCommit: string;
+      languageChartTitle: string;
+      languageChartSubtitle: string;
+      languageChartNoRepo: string;
+      languageChartEmpty: string;
+      languageChartUnavailable: string;
+      languageChartLoading: string;
+      languageChartOther: string;
+      languageChartLanguagesUnit: string;
+      languageChartShareLabel: string;
+      languageChartBytesLabel: string;
+      languageChartPrimaryLabel: string;
+      languageChartTotalCodeLabel: string;
+      languageChartRefresh: string;
     };
     submit: {
       title: string;
@@ -1506,6 +1572,72 @@ export const UI_STRINGS: Record<
       recentGhViewOnGithub: 'GitHub에서 보기',
       recentGhCommitsHeader: '최신 커밋',
       recentGhPrsHeader: 'Pull Request',
+      licenseUnspecified: '라이선스 미지정',
+      starVelocityTrendingBadge: '트렌딩',
+      starVelocityTrendingTooltip: '스타 유입 속도 {velocity}★/일 (전체 평균 {avg}★/일 대비 {ratio}배)',
+      starVelocityTrendingBenchmarkTooltip: '스타 유입 속도 {velocity}★/일 — 빠른 상승세 기록 중',
+      starHistoryTitle: '스타 히스토리 (Star History)',
+      starHistorySubtitle: '저장된 일별 스타 스냅샷을 기반으로 최근 30일간의 저장소 스타 성장 추이를 시각화합니다.',
+      starHistoryModeGrowth: '30일 스타 성장 (+Δ)',
+      starHistoryModeTotal: '누적 스타 (★)',
+      starHistoryKpiGrowth30d: '30일 순성장',
+      starHistoryKpiLatest: '최신 스냅샷',
+      starHistoryKpiPace: '일평균 성장',
+      starHistoryKpiSnapshots: '30일 스냅샷',
+      starHistoryNoRepo: '연결된 GitHub 저장소가 없어 최근 30일 스타 히스토리를 표시할 수 없습니다.',
+      starHistoryUnsynced: '최근 30일 내에 기록된 스타 스냅샷이 없습니다. 지금 GitHub를 동기화해 기준 스냅샷을 기록하세요.',
+      starHistorySingleBaseline: '현재 단일 스냅샷만 기록되어 있습니다. 일별 스냅샷이 누적되면 30일 성장 라인 차트가 그려집니다.',
+      starHistoryTooltipGrowth: '30일 성장',
+      starHistoryTooltipStars: '전체 스타',
+      starHistoryTooltipDelta: '전일 대비',
+      starHistorySnapshotTag: '저장된 스냅샷',
+      maintenanceTitle: '프로젝트 유지보수 & 활성도 (GitHub Maintenance)',
+      maintenanceSubtitle: '열린 이슈 수, 기여자 수, 최근 커밋 날짜, 기본 브랜치 등 저장소의 현재 유지보수 및 커뮤니티 활성도를 요약합니다.',
+      maintenanceStatusActive: '활발히 유지보수됨',
+      maintenanceStatusModerate: '최근 업데이트됨',
+      maintenanceStatusStale: '업데이트 뜸함',
+      maintenanceStatusArchived: '보관됨 (Archived)',
+      maintenanceStatusUnknown: '상태 미확인',
+      maintenanceOpenIssuesLabel: '열린 이슈 (Open Issues)',
+      maintenanceOpenIssuesAction: '이슈 목록 보기',
+      maintenanceLastCommitLabel: '가장 최근 커밋',
+      maintenanceLastPushLabel: '최근 저장소 푸시',
+      maintenanceDefaultBranchLabel: '기본 브랜치',
+      maintenanceWatchersLabel: '워처 (Watchers)',
+      maintenanceContributorsLabel: '기여자 (Contributors)',
+      maintenanceContributorsAction: '기여자 보기',
+      maintenanceStarTrendLabel: '30일 스타 추이',
+      maintenanceStarTrendVs30d: '30일 전 대비',
+      maintenanceStarTrendVsDays: '{days}일 전 대비',
+      maintenanceStarTrendNoBaseline: '30일 스냅샷 누적 중',
+      maintenanceStarTrendUnsynced: '동기화 필요',
+      maintenanceStarVelocityLabel: '스타 유입 속도 (30일)',
+      maintenanceStarVelocityPerDayUnit: '/일',
+      maintenanceStarVelocityTierSurging: '급상승',
+      maintenanceStarVelocityTierTrending: '트렌딩',
+      maintenanceStarVelocityTierGrowing: '꾸준한 성장',
+      maintenanceStarVelocityTierFlat: '보합',
+      maintenanceStarVelocityTierCooling: '감소세',
+      maintenanceStarVelocityAvg30d: '30일 일평균',
+      maintenanceStarVelocityAvgDays: '{days}일 일평균',
+      maintenanceRefresh: '지표 새로고침',
+      maintenanceNoRepo: '연결된 GitHub 저장소가 없어 열린 이슈 및 커밋 유지보수 지표를 조회할 수 없습니다.',
+      maintenanceLoading: 'GitHub 저장소의 열린 이슈와 최근 커밋 지표를 불러오는 중...',
+      maintenanceCommitFallbackNote: '커밋 상세 조회가 제한되어 저장소의 마지막 푸시 일자를 기준으로 표시합니다.',
+      maintenanceViewCommit: '커밋 보기',
+      languageChartTitle: '프로그래밍 언어 분포 (Language Distribution)',
+      languageChartSubtitle: 'GitHub 저장소 메타데이터의 바이트 비중을 기반으로 주요 프로그래밍 언어 구성을 막대 차트로 시각화합니다.',
+      languageChartNoRepo: '연결된 GitHub 저장소가 없어 프로그래밍 언어 분포를 표시할 수 없습니다.',
+      languageChartEmpty: '저장소에 감지된 소스 코드 언어 바이트 데이터가 없습니다.',
+      languageChartUnavailable: '언어 분포 데이터를 아직 불러오지 못했습니다. 새로고침해 GitHub 언어 통계를 조회하세요.',
+      languageChartLoading: 'GitHub 저장소의 프로그래밍 언어 비율을 불러오는 중...',
+      languageChartOther: '기타 언어',
+      languageChartLanguagesUnit: '개 언어',
+      languageChartShareLabel: '비중',
+      languageChartBytesLabel: '코드 크기',
+      languageChartPrimaryLabel: '주력 언어',
+      languageChartTotalCodeLabel: '전체 코드량',
+      languageChartRefresh: '언어 새로고침',
     },
     submit: {
       title: '새 프로젝트 등록',
@@ -2365,6 +2497,72 @@ export const UI_STRINGS: Record<
       recentGhViewOnGithub: 'View on GitHub',
       recentGhCommitsHeader: 'Commits',
       recentGhPrsHeader: 'Pull Requests',
+      licenseUnspecified: 'No License',
+      starVelocityTrendingBadge: 'Trending',
+      starVelocityTrendingTooltip: 'Star velocity {velocity}★/day ({ratio}× catalog avg of {avg}★/day)',
+      starVelocityTrendingBenchmarkTooltip: 'Star velocity {velocity}★/day — gaining rapid momentum',
+      starHistoryTitle: 'Star History',
+      starHistorySubtitle: 'Last 30 days of repository star growth derived from stored daily star snapshots.',
+      starHistoryModeGrowth: '30d Growth (+Δ)',
+      starHistoryModeTotal: 'Total Stars (★)',
+      starHistoryKpiGrowth30d: '30d Star Growth',
+      starHistoryKpiLatest: 'Latest Snapshot',
+      starHistoryKpiPace: 'Avg Daily Pace',
+      starHistoryKpiSnapshots: 'Snapshots (30d)',
+      starHistoryNoRepo: 'No GitHub repository linked to display 30-day star history.',
+      starHistoryUnsynced: 'No star snapshots recorded in the last 30 days yet. Sync GitHub now to capture the first baseline snapshot.',
+      starHistorySingleBaseline: 'Single snapshot recorded so far. The 30-day growth line builds as daily snapshots accumulate.',
+      starHistoryTooltipGrowth: '30d Growth',
+      starHistoryTooltipStars: 'Total Stars',
+      starHistoryTooltipDelta: 'Daily Delta',
+      starHistorySnapshotTag: 'Stored Snapshot',
+      maintenanceTitle: 'GitHub Maintenance Snapshot',
+      maintenanceSubtitle: 'Live open issue count, total contributors, most recent commit date, and repository maintenance health.',
+      maintenanceStatusActive: 'Active Maintenance',
+      maintenanceStatusModerate: 'Recently Updated',
+      maintenanceStatusStale: 'Low Recent Activity',
+      maintenanceStatusArchived: 'Archived',
+      maintenanceStatusUnknown: 'Status Unknown',
+      maintenanceOpenIssuesLabel: 'Open Issues',
+      maintenanceOpenIssuesAction: 'Browse Issues',
+      maintenanceLastCommitLabel: 'Most Recent Commit',
+      maintenanceLastPushLabel: 'Last Repo Push',
+      maintenanceDefaultBranchLabel: 'Default Branch',
+      maintenanceWatchersLabel: 'Watchers',
+      maintenanceContributorsLabel: 'Contributors',
+      maintenanceContributorsAction: 'View Graph',
+      maintenanceStarTrendLabel: '30d Star Trend',
+      maintenanceStarTrendVs30d: 'vs 30d ago',
+      maintenanceStarTrendVsDays: 'vs {days}d ago',
+      maintenanceStarTrendNoBaseline: 'Building 30d baseline',
+      maintenanceStarTrendUnsynced: 'Sync required',
+      maintenanceStarVelocityLabel: 'Star Velocity (30d)',
+      maintenanceStarVelocityPerDayUnit: '/day',
+      maintenanceStarVelocityTierSurging: 'Surging',
+      maintenanceStarVelocityTierTrending: 'Trending',
+      maintenanceStarVelocityTierGrowing: 'Steady Growth',
+      maintenanceStarVelocityTierFlat: 'Flat',
+      maintenanceStarVelocityTierCooling: 'Cooling',
+      maintenanceStarVelocityAvg30d: '30d daily avg',
+      maintenanceStarVelocityAvgDays: '{days}d daily avg',
+      maintenanceRefresh: 'Refresh',
+      maintenanceNoRepo: 'No linked GitHub repository to track open issues or commit recency.',
+      maintenanceLoading: 'Fetching live open issues and latest commit date from GitHub...',
+      maintenanceCommitFallbackNote: 'Showing latest repository push timestamp while commit details are unavailable.',
+      maintenanceViewCommit: 'View Commit',
+      languageChartTitle: 'Language Distribution',
+      languageChartSubtitle: 'Breakdown of programming languages in this repository by code byte share from GitHub metadata.',
+      languageChartNoRepo: 'No linked GitHub repository to analyze programming language distribution.',
+      languageChartEmpty: 'GitHub did not detect source code language bytes for this repository.',
+      languageChartUnavailable: 'Language breakdown is not synced yet. Refresh GitHub metrics to fetch language shares.',
+      languageChartLoading: 'Fetching repository programming language distribution from GitHub...',
+      languageChartOther: 'Other',
+      languageChartLanguagesUnit: 'languages',
+      languageChartShareLabel: 'Share',
+      languageChartBytesLabel: 'Code Size',
+      languageChartPrimaryLabel: 'Primary Language',
+      languageChartTotalCodeLabel: 'Indexed Code',
+      languageChartRefresh: 'Refresh',
     },
     submit: {
       title: 'Submit a Project',
@@ -3224,6 +3422,72 @@ export const UI_STRINGS: Record<
       recentGhViewOnGithub: '在 GitHub 查看',
       recentGhCommitsHeader: '代码提交',
       recentGhPrsHeader: 'Pull Request',
+      licenseUnspecified: '未指定协议',
+      starVelocityTrendingBadge: '热门趋势',
+      starVelocityTrendingTooltip: 'Star 增速 {velocity}★/天（为目录均值 {avg}★/天的 {ratio} 倍）',
+      starVelocityTrendingBenchmarkTooltip: 'Star 增速 {velocity}★/天 — 正快速升温',
+      starHistoryTitle: '星标历史 (Star History)',
+      starHistorySubtitle: '基于已保存的每日星标快照，可视化该仓库最近 30 天的星标增长曲线。',
+      starHistoryModeGrowth: '30天增长 (+Δ)',
+      starHistoryModeTotal: '累计星标 (★)',
+      starHistoryKpiGrowth30d: '30天净增长',
+      starHistoryKpiLatest: '最新快照',
+      starHistoryKpiPace: '日均增速',
+      starHistoryKpiSnapshots: '30天快照数',
+      starHistoryNoRepo: '未关联 GitHub 仓库，暂无法展示 30 天星标历史。',
+      starHistoryUnsynced: '最近 30 天内暂无星标快照记录。请立即同步 GitHub 以保存基准快照。',
+      starHistorySingleBaseline: '当前仅记录 1 条基准快照，随着每日快照累积将形成完整的 30 天增长折线。',
+      starHistoryTooltipGrowth: '30天增长',
+      starHistoryTooltipStars: '累计星标',
+      starHistoryTooltipDelta: '单日变化',
+      starHistorySnapshotTag: '已记录快照',
+      maintenanceTitle: '项目维护与活跃快照',
+      maintenanceSubtitle: '展示仓库的开放 Issue 数量、贡献者人数、最近一次提交日期及默认分支等维护活跃指标。',
+      maintenanceStatusActive: '活跃维护中',
+      maintenanceStatusModerate: '近期有更新',
+      maintenanceStatusStale: '更新较少',
+      maintenanceStatusArchived: '已归档 (Archived)',
+      maintenanceStatusUnknown: '状态未知',
+      maintenanceOpenIssuesLabel: '开放 Issue 数',
+      maintenanceOpenIssuesAction: '查看 Issue',
+      maintenanceLastCommitLabel: '最近一次提交',
+      maintenanceLastPushLabel: '最近仓库推送',
+      maintenanceDefaultBranchLabel: '默认分支',
+      maintenanceWatchersLabel: '关注者 (Watchers)',
+      maintenanceContributorsLabel: '贡献者 (Contributors)',
+      maintenanceContributorsAction: '查看贡献者',
+      maintenanceStarTrendLabel: '30天 Star 趋势',
+      maintenanceStarTrendVs30d: '较30天前',
+      maintenanceStarTrendVsDays: '较{days}天前',
+      maintenanceStarTrendNoBaseline: '累计30天快照中',
+      maintenanceStarTrendUnsynced: '需要同步',
+      maintenanceStarVelocityLabel: 'Star 增速 (30天)',
+      maintenanceStarVelocityPerDayUnit: '/天',
+      maintenanceStarVelocityTierSurging: '高速增长',
+      maintenanceStarVelocityTierTrending: '上升趋势',
+      maintenanceStarVelocityTierGrowing: '稳定增长',
+      maintenanceStarVelocityTierFlat: '持平',
+      maintenanceStarVelocityTierCooling: '回落',
+      maintenanceStarVelocityAvg30d: '30天日均',
+      maintenanceStarVelocityAvgDays: '{days}天日均',
+      maintenanceRefresh: '刷新指标',
+      maintenanceNoRepo: '暂未关联 GitHub 仓库，无法查询开放 Issue 与最近提交时间。',
+      maintenanceLoading: '正在从 GitHub 获取开放 Issue 与最新提交日期...',
+      maintenanceCommitFallbackNote: '提交详情暂不可用，当前基于仓库最近推送时间显示。',
+      maintenanceViewCommit: '查看提交',
+      languageChartTitle: '编程语言分布 (Language Distribution)',
+      languageChartSubtitle: '基于 GitHub 仓库代码字节统计，展示该项目的编程语言构成柱状图。',
+      languageChartNoRepo: '暂未关联 GitHub 仓库，无法分析编程语言分布。',
+      languageChartEmpty: '该仓库暂无可统计的源代码语言字节数据。',
+      languageChartUnavailable: '尚未获取到语言分布数据，请刷新以拉取 GitHub 语言统计。',
+      languageChartLoading: '正在从 GitHub 获取仓库编程语言分布...',
+      languageChartOther: '其他语言',
+      languageChartLanguagesUnit: '种语言',
+      languageChartShareLabel: '占比',
+      languageChartBytesLabel: '代码体积',
+      languageChartPrimaryLabel: '主要语言',
+      languageChartTotalCodeLabel: '代码总计',
+      languageChartRefresh: '刷新语言',
     },
     submit: {
       title: '提交新项目',
@@ -4083,6 +4347,72 @@ export const UI_STRINGS: Record<
       recentGhViewOnGithub: 'GitHub で開く',
       recentGhCommitsHeader: 'コミット',
       recentGhPrsHeader: 'Pull Request',
+      licenseUnspecified: 'ライセンス未設定',
+      starVelocityTrendingBadge: 'トレンド',
+      starVelocityTrendingTooltip: 'スター獲得速度 {velocity}★/日（全体平均 {avg}★/日の {ratio} 倍）',
+      starVelocityTrendingBenchmarkTooltip: 'スター獲得速度 {velocity}★/日 — 急速に注目を集めています',
+      starHistoryTitle: 'スター履歴 (Star History)',
+      starHistorySubtitle: '保存されたスタースナップショットに基づき、過去30日間のスター成長推移を表示します。',
+      starHistoryModeGrowth: '30日間の増加 (+Δ)',
+      starHistoryModeTotal: '累計スター (★)',
+      starHistoryKpiGrowth30d: '30日純増',
+      starHistoryKpiLatest: '最新スナップショット',
+      starHistoryKpiPace: '日平均ペース',
+      starHistoryKpiSnapshots: '30日スナップショット',
+      starHistoryNoRepo: 'GitHub リポジトリが未設定のため30日間のスター履歴を表示できません。',
+      starHistoryUnsynced: '過去30日間のスタースナップショットがありません。今すぐ GitHub 同期して基準値を記録してください。',
+      starHistorySingleBaseline: '現在は基準スナップショットが1件のみです。日次スナップショットが蓄積すると30日間の成長曲線が表示されます。',
+      starHistoryTooltipGrowth: '30日間の成長',
+      starHistoryTooltipStars: '累計スター',
+      starHistoryTooltipDelta: '前日比',
+      starHistorySnapshotTag: '記録済みスナップショット',
+      maintenanceTitle: 'メンテナンス状況スナップショット',
+      maintenanceSubtitle: 'GitHub リポジトリの未解決 Issue 数・コントリビューター数・最新コミット日などの保守・コミュニティ状況を表示します。',
+      maintenanceStatusActive: '活発にメンテナンス中',
+      maintenanceStatusModerate: '最近更新あり',
+      maintenanceStatusStale: '更新頻度低下',
+      maintenanceStatusArchived: 'アーカイブ済み',
+      maintenanceStatusUnknown: 'ステータス不明',
+      maintenanceOpenIssuesLabel: '未解決 Issue',
+      maintenanceOpenIssuesAction: 'Issue を開く',
+      maintenanceLastCommitLabel: '最新コミット日',
+      maintenanceLastPushLabel: '最終プッシュ日',
+      maintenanceDefaultBranchLabel: 'デフォルトブランチ',
+      maintenanceWatchersLabel: 'ウォッチャー',
+      maintenanceContributorsLabel: 'コントリビューター',
+      maintenanceContributorsAction: '一覧を見る',
+      maintenanceStarTrendLabel: '30日間スター推移',
+      maintenanceStarTrendVs30d: '30日前比',
+      maintenanceStarTrendVsDays: '{days}日前比',
+      maintenanceStarTrendNoBaseline: '30日スナップショット蓄積中',
+      maintenanceStarTrendUnsynced: '同期が必要',
+      maintenanceStarVelocityLabel: 'スター獲得速度 (30日)',
+      maintenanceStarVelocityPerDayUnit: '/日',
+      maintenanceStarVelocityTierSurging: '急上昇',
+      maintenanceStarVelocityTierTrending: '注目上昇',
+      maintenanceStarVelocityTierGrowing: '安定成長',
+      maintenanceStarVelocityTierFlat: '横ばい',
+      maintenanceStarVelocityTierCooling: '減少傾向',
+      maintenanceStarVelocityAvg30d: '30日平均',
+      maintenanceStarVelocityAvgDays: '{days}日平均',
+      maintenanceRefresh: '更新',
+      maintenanceNoRepo: 'GitHub リポジトリが未連携のため、Issue 数や最新コミット日を取得できません。',
+      maintenanceLoading: 'GitHub から未解決 Issue 数と最新コミット日を取得中...',
+      maintenanceCommitFallbackNote: 'コミット詳細を取得できないため、リポジトリの最終プッシュ日時を表示しています。',
+      maintenanceViewCommit: 'コミットを見る',
+      languageChartTitle: 'プログラミング言語分布',
+      languageChartSubtitle: 'GitHub リポジトリのソースコードバイト数に基づく使用言語の内訳を棒グラフで表示します。',
+      languageChartNoRepo: 'GitHub リポジトリが未連携のため言語分布を表示できません。',
+      languageChartEmpty: 'このリポジトリで検出されたコード言語データはありません。',
+      languageChartUnavailable: '言語分布データをまだ取得できていません。更新ボタンから再取得してください。',
+      languageChartLoading: 'GitHub からプログラミング言語分布を取得中...',
+      languageChartOther: 'その他',
+      languageChartLanguagesUnit: '言語',
+      languageChartShareLabel: '割合',
+      languageChartBytesLabel: 'コード量',
+      languageChartPrimaryLabel: '主要言語',
+      languageChartTotalCodeLabel: '総コード量',
+      languageChartRefresh: '言語を更新',
     },
     submit: {
       title: '新しいプロジェクトを登録',

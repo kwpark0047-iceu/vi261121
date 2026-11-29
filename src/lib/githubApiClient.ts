@@ -1,4 +1,6 @@
+import { parseGitHubContributorsCount } from './githubMaintenance';
 import { computeDailyStarMetric } from './githubTrendingBubbles';
+import { parseGitHubLanguagesMap } from './languageDistribution';
 import {
   isRateLimitErrorMessage,
   mapGitHubPullRequestsToEvents,
@@ -438,6 +440,13 @@ export function mapGitHubRepoToMetadata(raw: Record<string, unknown>, slug: stri
     htmlUrl: String(raw.html_url || `https://github.com/${slug}`),
     stars: Number(raw.stargazers_count || 0),
     forks: Number(raw.forks_count || 0),
+    openIssues: Number(raw.open_issues_count || 0),
+    watchers:
+      typeof raw.subscribers_count === 'number'
+        ? raw.subscribers_count
+        : Number(raw.watchers_count || 0),
+    defaultBranch: typeof raw.default_branch === 'string' ? raw.default_branch : '',
+    archived: Boolean(raw.archived),
     license:
       licenseObj && typeof licenseObj.spdx_id === 'string' && licenseObj.spdx_id !== 'NOASSERTION'
         ? licenseObj.spdx_id
@@ -1026,14 +1035,29 @@ export async function fetchAiTrendingRepos(options?: {
 
 export async function fetchGitHubRepoMetadata(
   slug: string,
-  options?: { forceRefresh?: boolean; signal?: AbortSignal; fetchImpl?: typeof fetch }
+  options?: {
+    forceRefresh?: boolean;
+    includeContributors?: boolean;
+    includeLanguages?: boolean;
+    signal?: AbortSignal;
+    fetchImpl?: typeof fetch;
+  }
 ): Promise<GitHubRepoMetadata> {
   const fetchFn = options?.fetchImpl ?? fetch;
   const forceRefresh = Boolean(options?.forceRefresh);
+  const includeContributors = options?.includeContributors ?? true;
+  const includeLanguages = options?.includeLanguages ?? true;
   const cacheKey = `repo:${slug.toLowerCase()}`;
   const cached = readClientObjectCache<GitHubRepoMetadata>(cacheKey);
 
-  if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
+  if (
+    !forceRefresh &&
+    cached &&
+    cached.expiresAt > Date.now() &&
+    typeof cached.value.openIssues === 'number' &&
+    (!includeContributors || cached.value.contributorsCount !== undefined) &&
+    (!includeLanguages || cached.value.languages !== undefined)
+  ) {
     return { ...cached.value, staleCache: false };
   }
 
@@ -1041,8 +1065,10 @@ export async function fetchGitHubRepoMetadata(
   let backendRateLimited: { error: string; resetAtIso: string | null } | null = null;
   try {
     const refreshParam = forceRefresh ? '&refresh=1' : '';
+    const contributorsParam = includeContributors ? '' : '&includeContributors=0';
+    const languagesParam = includeLanguages ? '' : '&includeLanguages=0';
     const backendUrl = buildBackendApiUrl(
-      `/api/github/repo?repo=${encodeURIComponent(slug)}${refreshParam}`
+      `/api/github/repo?repo=${encodeURIComponent(slug)}${refreshParam}${contributorsParam}${languagesParam}`
     );
     const resp = await fetchFn(backendUrl, { signal: options?.signal });
     const parsed = await readJsonResponseSafely<{
@@ -1113,12 +1139,28 @@ export async function fetchGitHubRepoMetadata(
   }
 
   const endpoint = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  const contributorsEndpoint = `${endpoint}/contributors?per_page=1`;
+  const languagesEndpoint = `${endpoint}/languages`;
   const { signal, cleanup } = createLinkedAbortSignal(options?.signal, 8500);
   try {
-    const resp = await fetchFn(endpoint, {
-      headers: { Accept: 'application/vnd.github+json' },
-      signal,
-    });
+    const [resp, contributorsResp, languagesResp] = await Promise.all([
+      fetchFn(endpoint, {
+        headers: { Accept: 'application/vnd.github+json' },
+        signal,
+      }),
+      includeContributors
+        ? fetchFn(contributorsEndpoint, {
+            headers: { Accept: 'application/vnd.github+json' },
+            signal,
+          }).catch(() => null)
+        : Promise.resolve(null),
+      includeLanguages
+        ? fetchFn(languagesEndpoint, {
+            headers: { Accept: 'application/vnd.github+json' },
+            signal,
+          }).catch(() => null)
+        : Promise.resolve(null),
+    ]);
     if (resp.status === 404) {
       throw new GitHubApiClientError(`GitHub repository "${slug}" was not found.`, 404, null, 'NOT_FOUND');
     }
@@ -1153,6 +1195,50 @@ export async function fetchGitHubRepoMetadata(
       throw new GitHubApiClientError(parsed.error || 'Invalid repository payload from GitHub.', 502);
     }
     const mapped = mapGitHubRepoToMetadata(parsed.data, slug);
+    if (includeContributors) {
+      let parsedContributors: number | null = null;
+      if (contributorsResp) {
+        const linkHeader = contributorsResp.headers.get('link');
+        let bodyJson: unknown = null;
+        if (
+          contributorsResp.ok &&
+          contributorsResp.status !== 204 &&
+          !/rel=["']last["']/i.test(linkHeader || '')
+        ) {
+          bodyJson = await contributorsResp.json().catch(() => null);
+        }
+        parsedContributors = parseGitHubContributorsCount({
+          status: contributorsResp.status,
+          linkHeader,
+          bodyJson,
+        });
+      }
+      mapped.contributorsCount =
+        parsedContributors !== null
+          ? parsedContributors
+          : typeof cached?.value.contributorsCount === 'number'
+            ? cached.value.contributorsCount
+            : null;
+    } else if (cached?.value.contributorsCount !== undefined) {
+      mapped.contributorsCount = cached.value.contributorsCount;
+    }
+
+    if (includeLanguages) {
+      let parsedLanguages: Record<string, number> | null = null;
+      if (languagesResp && languagesResp.ok) {
+        const languagesJson = await languagesResp.json().catch(() => null);
+        parsedLanguages = parseGitHubLanguagesMap(languagesJson);
+      }
+      mapped.languages =
+        parsedLanguages !== null
+          ? parsedLanguages
+          : cached?.value.languages && typeof cached.value.languages === 'object'
+            ? cached.value.languages
+            : null;
+    } else if (cached?.value.languages !== undefined) {
+      mapped.languages = cached.value.languages;
+    }
+
     writeClientObjectCache(cacheKey, mapped.fetchedAt, mapped);
     return mapped;
   } catch (err) {

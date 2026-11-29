@@ -219,8 +219,14 @@ export interface GitHubRepoMetadata {
   htmlUrl: string;
   stars: number;
   forks: number;
+  openIssues?: number;
+  watchers?: number;
+  contributorsCount?: number | null;
+  defaultBranch?: string;
+  archived?: boolean;
   license: string;
   language: string;
+  languages?: Record<string, number> | null;
   topics: string[];
   ownerLogin: string;
   pushedAt: string;

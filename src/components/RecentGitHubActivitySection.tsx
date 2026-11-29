@@ -30,11 +30,19 @@ import { sanitizeExternalUrl } from '../lib/validation';
 interface RecentGitHubActivitySectionProps {
   project: CatalogProject;
   language: AppLanguage;
+  refreshTrigger?: number;
+  onActivityStateChange?: (state: {
+    payload: GitHubRecentActivityPayload | null;
+    loading: boolean;
+    error: string | null;
+  }) => void;
 }
 
 export function RecentGitHubActivitySection({
   project,
   language,
+  refreshTrigger = 0,
+  onActivityStateChange,
 }: RecentGitHubActivitySectionProps) {
   const copy = UI_STRINGS[language].detail;
 
@@ -106,6 +114,20 @@ export function RecentGitHubActivitySection({
       activeAbortRef.current?.abort();
     };
   }, [project.id, project.githubRepo, loadRecentActivity]);
+
+  const prevRefreshTriggerRef = useRef(refreshTrigger);
+  useEffect(() => {
+    if (refreshTrigger !== prevRefreshTriggerRef.current) {
+      prevRefreshTriggerRef.current = refreshTrigger;
+      if (refreshTrigger > 0) {
+        void loadRecentActivity(true);
+      }
+    }
+  }, [refreshTrigger, loadRecentActivity]);
+
+  useEffect(() => {
+    onActivityStateChange?.({ payload, loading, error });
+  }, [payload, loading, error, onActivityStateChange]);
 
   const mergedItems = useMemo(() => {
     if (!payload) return [];

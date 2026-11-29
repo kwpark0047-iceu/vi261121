@@ -14,6 +14,8 @@ import {
   isRetryableTranslationError,
   parseTranslationBatchResponse,
 } from './src/lib/repoDescriptionTranslator.ts';
+import { parseGitHubContributorsCount } from './src/lib/githubMaintenance.ts';
+import { parseGitHubLanguagesMap } from './src/lib/languageDistribution.ts';
 import { mapGitHubPullRequestsToEvents } from './src/lib/recentGithubActivity.ts';
 import { parseGitHubRepoSlug } from './src/lib/validation.ts';
 import type {
@@ -348,7 +350,9 @@ function persistTranslationDiskCache(): void {
 
 async function fetchGitHubRepoFromApi(
   slug: string,
-  forceRefresh = false
+  forceRefresh = false,
+  includeContributors = true,
+  includeLanguages = true
 ): Promise<{
   ok: true;
   data: GitHubRepoMetadata;
@@ -363,7 +367,14 @@ async function fetchGitHubRepoFromApi(
   }
 
   const cached = githubCache.get(slug.toLowerCase());
-  if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
+  if (
+    !forceRefresh &&
+    cached &&
+    cached.expiresAt > Date.now() &&
+    typeof cached.data.openIssues === 'number' &&
+    (!includeContributors || cached.data.contributorsCount !== undefined) &&
+    (!includeLanguages || cached.data.languages !== undefined)
+  ) {
     return { ok: true, data: cached.data };
   }
 
@@ -390,6 +401,8 @@ async function fetchGitHubRepoFromApi(
 
   const [owner, repo] = slug.split('/');
   const endpoint = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  const contributorsEndpoint = `${endpoint}/contributors?per_page=1`;
+  const languagesEndpoint = `${endpoint}/languages`;
 
   const headers: Record<string, string> = {
     Accept: 'application/vnd.github+json',
@@ -405,7 +418,15 @@ async function fetchGitHubRepoFromApi(
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
-    const resp = await fetch(endpoint, { headers, signal: controller.signal });
+    const [resp, contributorsResp, languagesResp] = await Promise.all([
+      fetch(endpoint, { headers, signal: controller.signal }),
+      includeContributors
+        ? fetch(contributorsEndpoint, { headers, signal: controller.signal }).catch(() => null)
+        : Promise.resolve(null),
+      includeLanguages
+        ? fetch(languagesEndpoint, { headers, signal: controller.signal }).catch(() => null)
+        : Promise.resolve(null),
+    ]);
     clearTimeout(timeout);
 
     if (resp.status === 404) {
@@ -442,6 +463,46 @@ async function fetchGitHubRepoFromApi(
     const licenseObj = raw.license as Record<string, unknown> | null | undefined;
     const ownerObj = raw.owner as Record<string, unknown> | null | undefined;
 
+    let contributorsCount: number | null | undefined = cached?.data.contributorsCount;
+    if (includeContributors) {
+      let parsedContributors: number | null = null;
+      if (contributorsResp) {
+        const linkHeader = contributorsResp.headers.get('link');
+        let contributorsJson: unknown = null;
+        if (contributorsResp.ok && contributorsResp.status !== 204 && !/rel=["']last["']/i.test(linkHeader || '')) {
+          contributorsJson = await contributorsResp.json().catch(() => null);
+        }
+        parsedContributors = parseGitHubContributorsCount({
+          status: contributorsResp.status,
+          linkHeader,
+          bodyJson: contributorsJson,
+        });
+      }
+      if (parsedContributors !== null) {
+        contributorsCount = parsedContributors;
+      } else if (typeof cached?.data.contributorsCount === 'number') {
+        contributorsCount = cached.data.contributorsCount;
+      } else {
+        contributorsCount = null;
+      }
+    }
+
+    let languages: Record<string, number> | null | undefined = cached?.data.languages;
+    if (includeLanguages) {
+      let parsedLanguages: Record<string, number> | null = null;
+      if (languagesResp && languagesResp.ok) {
+        const languagesJson = await languagesResp.json().catch(() => null);
+        parsedLanguages = parseGitHubLanguagesMap(languagesJson);
+      }
+      if (parsedLanguages !== null) {
+        languages = parsedLanguages;
+      } else if (cached?.data.languages && typeof cached.data.languages === 'object') {
+        languages = cached.data.languages;
+      } else {
+        languages = null;
+      }
+    }
+
     const metadata: GitHubRepoMetadata = {
       fullName: String(raw.full_name || slug),
       name: String(raw.name || repo),
@@ -450,11 +511,20 @@ async function fetchGitHubRepoFromApi(
       htmlUrl: String(raw.html_url || `https://github.com/${slug}`),
       stars: Number(raw.stargazers_count || 0),
       forks: Number(raw.forks_count || 0),
+      openIssues: Number(raw.open_issues_count || 0),
+      watchers:
+        typeof raw.subscribers_count === 'number'
+          ? raw.subscribers_count
+          : Number(raw.watchers_count || 0),
+      ...(contributorsCount !== undefined ? { contributorsCount } : {}),
+      defaultBranch: typeof raw.default_branch === 'string' ? raw.default_branch : '',
+      archived: Boolean(raw.archived),
       license:
         licenseObj && typeof licenseObj.spdx_id === 'string' && licenseObj.spdx_id !== 'NOASSERTION'
           ? licenseObj.spdx_id
           : 'Unknown',
       language: typeof raw.language === 'string' ? raw.language : '',
+      ...(languages !== undefined ? { languages } : {}),
       topics: Array.isArray(raw.topics) ? raw.topics.slice(0, 8).map(String) : [],
       ownerLogin: ownerObj && typeof ownerObj.login === 'string' ? ownerObj.login : owner,
       pushedAt: typeof raw.pushed_at === 'string' ? raw.pushed_at : new Date().toISOString(),
@@ -534,7 +604,14 @@ async function createApp() {
     }
 
     const forceRefresh = req.query.refresh === '1';
-    const result = await fetchGitHubRepoFromApi(slug, forceRefresh);
+    const includeContributors = req.query.includeContributors !== '0';
+    const includeLanguages = req.query.includeLanguages !== '0';
+    const result = await fetchGitHubRepoFromApi(
+      slug,
+      forceRefresh,
+      includeContributors,
+      includeLanguages
+    );
     if (!result.ok) {
       res.status(result.status).json({
         error: result.error,
@@ -882,7 +959,7 @@ async function createApp() {
 
     await Promise.all(
       slugs.map(async (slug: string) => {
-        const result = await fetchGitHubRepoFromApi(slug);
+        const result = await fetchGitHubRepoFromApi(slug, false, false, false);
         if (result.ok) {
           results[slug] = result.data;
         } else {

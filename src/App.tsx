@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import {
   getRedirectResult,
@@ -596,6 +596,9 @@ export default function App() {
     [effectiveBookmarks, guestBookmarks, user]
   );
 
+  const autoSyncedReposRef = useRef<Set<string>>(new Set());
+  const [autoSyncingRepo, setAutoSyncingRepo] = useState<string | null>(null);
+
   const handleSyncSingleGithub = useCallback(
     async (project: CatalogProject) => {
       if (!project.githubRepo) return;
@@ -616,6 +619,46 @@ export default function App() {
     },
     [user]
   );
+
+  useEffect(() => {
+    const repoSlug = selectedProject?.githubRepo?.trim();
+    if (!repoSlug) return;
+    const existingMeta = githubSyncedMap[repoSlug];
+    if (
+      existingMeta &&
+      typeof existingMeta.openIssues === 'number' &&
+      existingMeta.contributorsCount !== undefined &&
+      existingMeta.languages !== undefined
+    ) {
+      return;
+    }
+    if (autoSyncedReposRef.current.has(repoSlug)) return;
+
+    autoSyncedReposRef.current.add(repoSlug);
+    const controller = new AbortController();
+    setAutoSyncingRepo(repoSlug);
+
+    void fetchGitHubRepoMetadata(repoSlug, { signal: controller.signal })
+      .then((repo) => {
+        if (controller.signal.aborted) return;
+        recordStarSnapshot(repoSlug, repo.fetchedAt, repo.stars);
+        setSnapshotRevision((v) => v + 1);
+        setGithubSyncedMap((prev) => ({ ...prev, [repoSlug]: repo }));
+      })
+      .catch(() => {
+        // Non-fatal auto-sync fallback (rate limit or offline)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setAutoSyncingRepo((curr) => (curr === repoSlug ? null : curr));
+        }
+      });
+
+    return () => {
+      controller.abort();
+      setAutoSyncingRepo((curr) => (curr === repoSlug ? null : curr));
+    };
+  }, [selectedProject?.githubRepo, githubSyncedMap]);
 
   const handleUpdateFilters = useCallback((patch: Partial<SearchFilters>) => {
     setFilters((prev) => ({ ...prev, ...patch }));
@@ -852,6 +895,12 @@ export default function App() {
             isLiked={selectedProject ? guestLikes.has(selectedProject.id) : false}
             isBookmarked={selectedProject ? effectiveBookmarks.has(selectedProject.id) : false}
             isSyncing={Boolean(selectedProject && syncingProjectId === selectedProject.id)}
+            repoMetadata={
+              selectedProject?.githubRepo ? githubSyncedMap[selectedProject.githubRepo] ?? null : null
+            }
+            isLoadingRepoMetadata={Boolean(
+              selectedProject?.githubRepo && autoSyncingRepo === selectedProject.githubRepo
+            )}
             snapshotRevision={snapshotRevision}
             localActivities={localActivities}
             userReports={userReports}

@@ -85,10 +85,10 @@ export function recordStarSnapshot(
     const existing = parsed[repoKey] && typeof parsed[repoKey] === 'object' ? { ...parsed[repoKey] } : {};
     existing[day] = Math.round(stars);
 
-    // Keep at most the most recent 30 daily snapshots per repository
+    // Keep at most the most recent 35 daily snapshots per repository so 30-day comparisons remain intact
     const sortedEntries = Object.entries(existing)
       .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-30);
+      .slice(-35);
     parsed[repoKey] = Object.fromEntries(sortedEntries);
     storage.setItem(STAR_SNAPSHOTS_STORAGE_KEY, JSON.stringify(parsed));
   } catch {

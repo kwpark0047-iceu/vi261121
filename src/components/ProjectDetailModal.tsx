@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   AlertTriangle,
@@ -17,15 +17,19 @@ import {
   Pencil,
   RefreshCw,
   RotateCw,
+  Scale,
   ShieldCheck,
   Smartphone,
   Star,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type {
   AppLanguage,
   CatalogProject,
+  GitHubRecentActivityPayload,
+  GitHubRepoMetadata,
   MobileDemoOrientation,
   OwnershipClaimRecord,
   ProjectActivityRecord,
@@ -71,6 +75,7 @@ import {
   hasMobileDemoSupport,
   resolveProjectDemoIframeUrl,
 } from '../lib/mobileAppDemo';
+import { GitHubMaintenanceSection } from './GitHubMaintenanceSection';
 import { MakerTrustPanel, MakerVerificationBadge } from './MakerVerificationBadge';
 import { MobileDeviceDemoViewer } from './MobileDeviceDemoViewer';
 import { PastelCategoryIcon } from './PastelCategoryIcon';
@@ -80,11 +85,33 @@ import { ProjectHighlightBadges } from './ProjectHighlightBadges';
 import { ProjectInsightsDashboard } from './ProjectInsightsDashboard';
 import { ProjectMilestoneTimeline } from './ProjectMilestoneTimeline';
 import { RecentGitHubActivitySection } from './RecentGitHubActivitySection';
+import { RepositoryLanguageChart } from './RepositoryLanguageChart';
+import {
+  computeStarVelocityTrendingStatus,
+  formatStarVelocityRate,
+} from '../lib/githubMaintenance';
+import {
+  classifyLicenseTone,
+  formatLicenseBadgeLabel,
+  type LicenseBadgeTone,
+} from '../lib/licenseBadge';
 import { ResilientProjectImage } from './ResilientProjectImage';
 import { StarGrowthModalChart } from './StarGrowthModalChart';
+import { StarHistoryLineChart } from './StarHistoryLineChart';
 import { VibeScoreHeaderControl } from './VibeScoreBadge';
 import { VibeScoreGauge } from './VibeScoreGauge';
 import { VibeVolatilityTrendChart } from './VibeVolatilityTrendChart';
+
+const LICENSE_BADGE_STYLES: Record<LicenseBadgeTone, string> = {
+  permissive:
+    'border-emerald-300/90 bg-emerald-50 text-emerald-900 dark:border-emerald-700/80 dark:bg-emerald-950/70 dark:text-emerald-200',
+  copyleft:
+    'border-indigo-300/90 bg-indigo-50 text-indigo-900 dark:border-indigo-700/80 dark:bg-indigo-950/70 dark:text-indigo-200',
+  proprietary:
+    'border-amber-300/90 bg-amber-50 text-amber-900 dark:border-amber-700/80 dark:bg-amber-950/70 dark:text-amber-200',
+  neutral:
+    'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
+};
 
 interface ProjectDetailModalProps {
   project: CatalogProject | null;
@@ -94,6 +121,8 @@ interface ProjectDetailModalProps {
   isLiked: boolean;
   isBookmarked: boolean;
   isSyncing: boolean;
+  repoMetadata?: GitHubRepoMetadata | null;
+  isLoadingRepoMetadata?: boolean;
   localActivities?: ReadonlyArray<ProjectActivityRecord>;
   userReports?: ReadonlyArray<ProjectReportRecord>;
   userClaims?: ReadonlyArray<OwnershipClaimRecord>;
@@ -127,6 +156,8 @@ export function ProjectDetailModal({
   isLiked,
   isBookmarked,
   isSyncing,
+  repoMetadata = null,
+  isLoadingRepoMetadata = false,
   localActivities = [],
   userReports = [],
   userClaims = [],
@@ -164,6 +195,23 @@ export function ProjectDetailModal({
     useState<MobileDemoOrientation>('portrait');
   const [mobileIframeLoaded, setMobileIframeLoaded] = useState(false);
   const [viewerMode, setViewerMode] = useState<'card' | 'iframe'>('card');
+  const [activityRefreshTick, setActivityRefreshTick] = useState(0);
+  const [recentActivityState, setRecentActivityState] = useState<{
+    payload: GitHubRecentActivityPayload | null;
+    loading: boolean;
+    error: string | null;
+  }>({ payload: null, loading: false, error: null });
+
+  const handleActivityStateChange = useCallback(
+    (state: {
+      payload: GitHubRecentActivityPayload | null;
+      loading: boolean;
+      error: string | null;
+    }) => {
+      setRecentActivityState(state);
+    },
+    []
+  );
 
   useEffect(() => {
     if (promoCopied === 'none') return;
@@ -190,6 +238,8 @@ export function ProjectDetailModal({
     setMobileViewOrientation('portrait');
     setMobileIframeLoaded(false);
     setViewerMode('card');
+    setActivityRefreshTick(0);
+    setRecentActivityState({ payload: null, loading: false, error: null });
   }, [project?.id]);
 
   useEffect(() => {
@@ -258,6 +308,25 @@ export function ProjectDetailModal({
     [allProjects]
   );
 
+  const starVelocityTrending = useMemo(() => {
+    void snapshotRevision;
+    if (!project) {
+      return {
+        isTrending: false,
+        reason: 'unsynced' as const,
+        projectVelocity: null,
+        averageVelocity: null,
+        sampleSize: 0,
+        ratioToAverage: null,
+      };
+    }
+    return computeStarVelocityTrendingStatus({
+      project,
+      allProjects,
+      repoMetadata,
+    });
+  }, [project, allProjects, repoMetadata, snapshotRevision]);
+
   if (!project) return null;
 
   const copy = UI_STRINGS[language].detail;
@@ -285,6 +354,25 @@ export function ProjectDetailModal({
     activities: communityActivities,
     maxBadges: 3,
   });
+  const formattedLicenseLabel = formatLicenseBadgeLabel(project.license);
+  const licenseBadgeText =
+    formattedLicenseLabel ??
+    (project.githubRepo && project.lastSyncedAt ? copy.licenseUnspecified : null);
+  const licenseBadgeTone = formattedLicenseLabel
+    ? classifyLicenseTone(project.license)
+    : 'neutral';
+  const starVelocityRateText = formatStarVelocityRate(starVelocityTrending.projectVelocity);
+  const starTrendingTooltip =
+    starVelocityTrending.isTrending && starVelocityTrending.projectVelocity !== null
+      ? starVelocityTrending.reason === 'above_catalog_average' &&
+        starVelocityTrending.averageVelocity !== null &&
+        starVelocityTrending.ratioToAverage !== null
+        ? copy.starVelocityTrendingTooltip
+            .replace('{velocity}', starVelocityRateText)
+            .replace('{avg}', formatStarVelocityRate(starVelocityTrending.averageVelocity))
+            .replace('{ratio}', String(starVelocityTrending.ratioToAverage))
+        : copy.starVelocityTrendingBenchmarkTooltip.replace('{velocity}', starVelocityRateText)
+      : '';
 
   const handleReportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -649,20 +737,46 @@ export function ProjectDetailModal({
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-900">
               <p className="text-xs text-slate-500 dark:text-slate-400">{cardCopy.githubStars}</p>
-              <p
-                className={`mt-1 inline-flex items-center gap-1.5 text-slate-900 dark:text-white ${
-                  project.githubRepo && project.lastSyncedAt
-                    ? 'font-mono text-lg font-bold tabular-nums'
-                    : 'font-sans text-sm font-semibold'
-                }`}
-              >
-                <Star className="h-4 w-4 text-amber-500" />
-                {project.githubRepo
-                  ? project.lastSyncedAt
-                    ? formatCompactCount(project.githubStars)
-                    : cardCopy.notSynced
-                  : 'N/A'}
-              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <p
+                  data-testid="detail-star-count"
+                  className={`inline-flex items-center gap-1.5 text-slate-900 dark:text-white ${
+                    project.githubRepo && project.lastSyncedAt
+                      ? 'font-mono text-lg font-bold tabular-nums'
+                      : 'font-sans text-sm font-semibold'
+                  }`}
+                >
+                  <Star className="h-4 w-4 text-amber-500" />
+                  {project.githubRepo
+                    ? project.lastSyncedAt
+                      ? formatCompactCount(project.githubStars)
+                      : cardCopy.notSynced
+                    : 'N/A'}
+                </p>
+                {starVelocityTrending.isTrending && starTrendingTooltip && (
+                  <span
+                    data-testid="detail-star-velocity-trending-badge"
+                    data-velocity-reason={starVelocityTrending.reason}
+                    title={starTrendingTooltip}
+                    aria-label={`${copy.starVelocityTrendingBadge}: ${starTrendingTooltip}`}
+                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-orange-300 bg-orange-50/95 px-2 py-0.5 text-[11px] font-bold tracking-tight text-orange-900 dark:border-orange-800/80 dark:bg-orange-950/60 dark:text-orange-200"
+                  >
+                    <TrendingUp className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{copy.starVelocityTrendingBadge}</span>
+                  </span>
+                )}
+                {licenseBadgeText && (
+                  <span
+                    data-testid="detail-license-badge"
+                    title={`${copy.licenseLabel}: ${licenseBadgeText}`}
+                    aria-label={`${copy.licenseLabel}: ${licenseBadgeText}`}
+                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-0.5 font-mono text-[11px] font-bold tracking-tight ${LICENSE_BADGE_STYLES[licenseBadgeTone]}`}
+                  >
+                    <Scale className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{licenseBadgeText}</span>
+                  </span>
+                )}
+              </div>
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-900">
               <p className="text-xs text-slate-500 dark:text-slate-400">GitHub Forks</p>
@@ -769,6 +883,15 @@ export function ProjectDetailModal({
               onModeChange={setViewerMode}
             />
           )}
+
+          {/* Recharts 30-Day Star History Line Chart (from stored snapshots) */}
+          <StarHistoryLineChart
+            project={project}
+            language={language}
+            isSyncing={isSyncing}
+            snapshotRevision={snapshotRevision}
+            onSyncSingleGithub={onSyncSingleGithub}
+          />
 
           {/* Recharts Star Growth Historical Snapshot Chart */}
           <StarGrowthModalChart
@@ -1192,8 +1315,37 @@ export function ProjectDetailModal({
             onSyncSingleGithub={onSyncSingleGithub}
           />
 
+          {/* GitHub Maintenance Snapshot (Open Issues, Contributors, 30d Star Trend, Commit, Branch & Watchers) */}
+          <GitHubMaintenanceSection
+            project={project}
+            language={language}
+            repoMetadata={repoMetadata}
+            latestCommit={recentActivityState.payload?.commits?.[0] ?? null}
+            isLoadingMetadata={isSyncing || isLoadingRepoMetadata}
+            isLoadingActivity={recentActivityState.loading}
+            snapshotRevision={snapshotRevision}
+            onRefresh={() => {
+              onSyncSingleGithub(project);
+              setActivityRefreshTick((t) => t + 1);
+            }}
+          />
+
+          {/* Repository Programming Language Distribution (Recharts Bar Chart) */}
+          <RepositoryLanguageChart
+            project={project}
+            language={language}
+            repoMetadata={repoMetadata}
+            isLoadingMetadata={isSyncing || isLoadingRepoMetadata}
+            onRefresh={() => onSyncSingleGithub(project)}
+          />
+
           {/* Recent GitHub Activity (Latest Commits & Pull Requests) */}
-          <RecentGitHubActivitySection project={project} language={language} />
+          <RecentGitHubActivitySection
+            project={project}
+            language={language}
+            refreshTrigger={activityRefreshTick}
+            onActivityStateChange={handleActivityStateChange}
+          />
 
           {/* Vertical Timeline Visualization (GitHub Activity + Creator Logs + Provenance) */}
           <ProjectMilestoneTimeline

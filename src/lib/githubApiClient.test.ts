@@ -478,3 +478,191 @@ test('fetchGitHubRecentActivity catches Rate exceeded 403/429, applies cooldown,
 
   resetGitHubClientRateLimitForTesting();
 });
+
+test('fetchGitHubRepoMetadata fetches contributorsCount via Link pagination without failing on 403 contributors error', async () => {
+  const mockWithContributors: typeof fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.includes('/api/github/repo')) {
+      return new Response('<!doctype html><html></html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      });
+    }
+    if (url.includes('/contributors')) {
+      return new Response(JSON.stringify([{ login: 'alice' }]), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          Link: '<https://api.github.com/repositories/1/contributors?per_page=1&page=2>; rel="next", <https://api.github.com/repositories/1/contributors?per_page=1&page=193>; rel="last"',
+        },
+      });
+    }
+    return new Response(
+      JSON.stringify({
+        full_name: 'acme/awesome-ai',
+        name: 'awesome-ai',
+        description: 'Awesome AI',
+        html_url: 'https://github.com/acme/awesome-ai',
+        stargazers_count: 5400,
+        forks_count: 420,
+        open_issues_count: 19,
+        subscribers_count: 88,
+        default_branch: 'main',
+        archived: false,
+        license: { spdx_id: 'MIT' },
+        owner: { login: 'acme' },
+        pushed_at: '2026-11-28T00:00:00Z',
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  const withContributors = await fetchGitHubRepoMetadata('acme/awesome-ai', {
+    fetchImpl: mockWithContributors,
+  });
+  assert.equal(withContributors.contributorsCount, 193);
+  assert.equal(withContributors.openIssues, 19);
+
+  const mockTooLargeContributors: typeof fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.includes('/api/github/repo')) {
+      return new Response('<!doctype html><html></html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      });
+    }
+    if (url.includes('/contributors')) {
+      return new Response(
+        JSON.stringify({ message: 'The history or contributor list is too large to list contributors' }),
+        { status: 403, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response(
+      JSON.stringify({
+        full_name: 'torvalds/linux',
+        name: 'linux',
+        description: 'Linux kernel',
+        html_url: 'https://github.com/torvalds/linux',
+        stargazers_count: 180000,
+        forks_count: 54000,
+        open_issues_count: 410,
+        subscribers_count: 8500,
+        default_branch: 'master',
+        archived: false,
+        license: { spdx_id: 'GPL-2.0' },
+        owner: { login: 'torvalds' },
+        pushed_at: '2026-11-28T00:00:00Z',
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  const tooLarge = await fetchGitHubRepoMetadata('torvalds/linux', {
+    fetchImpl: mockTooLargeContributors,
+  });
+  assert.equal(tooLarge.openIssues, 410);
+  assert.equal(tooLarge.contributorsCount, null);
+});
+
+test('fetchGitHubRepoMetadata parses repository languages byte map and survives /languages failure', async () => {
+  const mockWithLanguages: typeof fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.includes('/api/github/repo')) {
+      return new Response('<!doctype html><html></html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      });
+    }
+    if (url.includes('/contributors')) {
+      return new Response(JSON.stringify([{ login: 'bob' }]), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (url.includes('/languages')) {
+      return new Response(
+        JSON.stringify({
+          TypeScript: 245000,
+          Python: 82000,
+          Rust: 41000,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response(
+      JSON.stringify({
+        full_name: 'acme/polyglot-ai',
+        name: 'polyglot-ai',
+        description: 'Polyglot toolkit',
+        html_url: 'https://github.com/acme/polyglot-ai',
+        stargazers_count: 1800,
+        forks_count: 140,
+        open_issues_count: 8,
+        subscribers_count: 42,
+        default_branch: 'main',
+        archived: false,
+        license: { spdx_id: 'MIT' },
+        language: 'TypeScript',
+        owner: { login: 'acme' },
+        pushed_at: '2026-11-28T00:00:00Z',
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  const withLangs = await fetchGitHubRepoMetadata('acme/polyglot-ai', {
+    fetchImpl: mockWithLanguages,
+  });
+  assert.deepEqual(withLangs.languages, {
+    TypeScript: 245000,
+    Python: 82000,
+    Rust: 41000,
+  });
+
+  const mockFailedLanguages: typeof fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.includes('/api/github/repo')) {
+      return new Response('<!doctype html><html></html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      });
+    }
+    if (url.includes('/contributors')) {
+      return new Response(JSON.stringify([]), {
+        status: 204,
+      });
+    }
+    if (url.includes('/languages')) {
+      return new Response(JSON.stringify({ message: 'Forbidden' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(
+      JSON.stringify({
+        full_name: 'acme/no-lang-endpoint',
+        name: 'no-lang-endpoint',
+        description: 'Repo',
+        html_url: 'https://github.com/acme/no-lang-endpoint',
+        stargazers_count: 90,
+        forks_count: 5,
+        open_issues_count: 2,
+        subscribers_count: 10,
+        default_branch: 'main',
+        archived: false,
+        license: { spdx_id: 'Apache-2.0' },
+        language: 'Rust',
+        owner: { login: 'acme' },
+        pushed_at: '2026-11-28T00:00:00Z',
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  const failedLangs = await fetchGitHubRepoMetadata('acme/no-lang-endpoint', {
+    fetchImpl: mockFailedLanguages,
+  });
+  assert.equal(failedLangs.language, 'Rust');
+  assert.equal(failedLangs.languages, null);
+});
+
