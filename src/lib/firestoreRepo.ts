@@ -4,6 +4,7 @@ import {
   deleteField,
   doc,
   getDoc,
+  getDocs,
   increment,
   limit,
   onSnapshot,
@@ -19,19 +20,28 @@ import {
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from './firebase';
+import { isFixedAdminEmail } from './adminAuth';
 import { normalizeMobileConfig, parseMobileConfigFromFirestore } from './mobileAppDemo';
 import type {
+  ActivePage,
   AppLanguage,
   CatalogProject,
   CommunityActivityType,
   CreatorMilestoneKind,
   DailySignalPoint,
+  MemberRecord,
+  MemberRole,
+  MemberStatus,
   OwnershipClaimRecord,
   ProjectActivityRecord,
   ProjectMilestoneRecord,
   ProjectReportRecord,
+  VerificationStatus,
+  VisitorDeviceType,
+  VisitorSessionRecord,
 } from '../types/vibeatlas';
 import type { FirestoreProjectUpdatePayload } from './projectEdit';
+import type { VisitorVisitPayload } from './visitorTracker';
 
 function parseHistoricalSignals(raw: unknown): DailySignalPoint[] | undefined {
   if (!Array.isArray(raw)) return undefined;
@@ -76,17 +86,127 @@ function sanitizeActivityDocId(prefix: string, suffix: string): string {
   return raw.slice(0, 128);
 }
 
-export async function syncSignedInUserProfile(user: User): Promise<void> {
+function sanitizePhotoUrl(raw: string | null | undefined): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed || trimmed.length > 500 || !/^https?:\/\/.+/.test(trimmed)) return '';
+  return trimmed;
+}
+
+function resolveAuthProvider(user: User): MemberRecord['provider'] {
+  const pid = user.providerData?.[0]?.providerId || '';
+  if (pid === 'google.com') return 'google.com';
+  if (pid === 'password') return 'password';
+  return 'other';
+}
+
+function mapMemberDoc(id: string, data: Record<string, unknown>): MemberRecord {
+  const role: MemberRole = data.role === 'admin' ? 'admin' : 'member';
+  const status: MemberStatus =
+    data.status === 'suspended' || data.status === 'deleted' ? data.status : 'active';
+  const provider: MemberRecord['provider'] =
+    data.provider === 'google.com' || data.provider === 'password' ? data.provider : 'other';
+  const pageRaw = String(data.lastPage || 'home');
+  const lastPage: ActivePage =
+    pageRaw === 'projects' ||
+    pageRaw === 'discover' ||
+    pageRaw === 'stars' ||
+    pageRaw === 'maker' ||
+    pageRaw === 'submit' ||
+    pageRaw === 'admin'
+      ? pageRaw
+      : 'home';
+
+  return {
+    uid: String(data.uid || id),
+    email: String(data.email || ''),
+    displayName: String(data.displayName || 'W-Vibe Member'),
+    handle: String(data.handle || ''),
+    photoUrl: String(data.photoUrl || ''),
+    provider,
+    role,
+    status,
+    suspensionReason: String(data.suspensionReason || ''),
+    suspendedBy: String(data.suspendedBy || ''),
+    suspendedAtIso: String(data.suspendedAtIso || ''),
+    loginCount: Math.max(1, Number(data.loginCount) || 1),
+    lastPage,
+    createdAtIso: toIsoString(data.createdAt),
+    lastLoginAtIso: toIsoString(data.lastLoginAt),
+    updatedAtIso: toIsoString(data.updatedAt),
+  };
+}
+
+export async function syncSignedInUserProfile(
+  user: User,
+  lastPage: ActivePage = 'home'
+): Promise<void> {
+  const memberPath = `memberDirectory/${user.uid}`;
   const publicPath = `users/${user.uid}/public/profile`;
   const privatePath = `users/${user.uid}/private/info`;
+  const email = (user.email || 'unknown@example.com').slice(0, 200);
+  const displayName = (user.displayName || email.split('@')[0] || 'W-Vibe Maker').slice(0, 100);
+  const handle = user.email ? `@${user.email.split('@')[0].slice(0, 50)}` : '';
+  const photoUrl = sanitizePhotoUrl(user.photoURL);
+  const provider = resolveAuthProvider(user);
+  const isSuperAdmin = isFixedAdminEmail(user.email);
+
+  let memberIsSuspended = false;
+  try {
+    const memberRef = doc(db, 'memberDirectory', user.uid);
+    const existingMember = await getDoc(memberRef);
+    if (!existingMember.exists()) {
+      await setDoc(memberRef, {
+        uid: user.uid,
+        email,
+        displayName,
+        handle,
+        photoUrl,
+        provider,
+        role: isSuperAdmin ? 'admin' : 'member',
+        status: 'active',
+        suspensionReason: '',
+        suspendedBy: '',
+        suspendedAtIso: '',
+        loginCount: 1,
+        lastPage,
+        createdAt: serverTimestamp(),
+        lastLoginAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const mData = existingMember.data();
+      const currentStatus = String(mData.status || 'active');
+      if (!isSuperAdmin && currentStatus !== 'active') {
+        memberIsSuspended = true;
+      } else {
+        await updateDoc(memberRef, {
+          displayName,
+          handle,
+          photoUrl,
+          provider,
+          lastPage,
+          lastLoginAt: serverTimestamp(),
+          loginCount: increment(1),
+          updatedAt: serverTimestamp(),
+          ...(isSuperAdmin && mData.role !== 'admin' ? { role: 'admin', status: 'active' } : {}),
+        });
+      }
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, memberPath);
+  }
+
+  if (memberIsSuspended) {
+    return;
+  }
 
   try {
     await setDoc(
       doc(db, 'users', user.uid, 'public', 'profile'),
       {
         uid: user.uid,
-        displayName: (user.displayName || 'W-Vibe Maker').slice(0, 100),
-        handle: user.email ? `@${user.email.split('@')[0].slice(0, 50)}` : '',
+        displayName,
+        handle,
         bio: '',
         country: 'KR',
         updatedAt: serverTimestamp(),
@@ -103,7 +223,7 @@ export async function syncSignedInUserProfile(user: User): Promise<void> {
     if (!existing.exists()) {
       await setDoc(privateRef, {
         uid: user.uid,
-        email: (user.email || 'unknown@example.com').slice(0, 200),
+        email,
         createdAt: serverTimestamp(),
       });
     }
@@ -181,6 +301,23 @@ export function subscribeToUserBookmarks(
 ): Unsubscribe {
   const path = `users/${userId}/bookmarks`;
   const q = query(collection(db, 'users', userId, 'bookmarks'), where('userId', '==', userId));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(new Set(snap.docs.map((d) => d.id)));
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export function subscribeToUserLikes(
+  userId: string,
+  onData: (projectIds: Set<string>) => void
+): Unsubscribe {
+  const path = `users/${userId}/likes`;
+  const q = query(collection(db, 'users', userId, 'likes'), where('userId', '==', userId));
   return onSnapshot(
     q,
     (snap) => {
@@ -317,6 +454,16 @@ export async function deleteFirestoreProject(projectId: string): Promise<void> {
   }
 }
 
+function safeEngagementSlug(project: Pick<CatalogProject, 'id' | 'slug'>): string {
+  const raw = (project.slug || project.id || 'pr').trim().slice(0, 120);
+  return raw.length >= 2 ? raw : raw.padEnd(2, '_');
+}
+
+function safeEngagementName(project: Pick<CatalogProject, 'name' | 'slug'>): string {
+  const raw = (project.name || project.slug || 'Project').trim().slice(0, 120);
+  return raw.length >= 1 ? raw : 'Project';
+}
+
 export async function toggleFirestoreBookmark(
   user: User,
   project: CatalogProject,
@@ -330,6 +477,8 @@ export async function toggleFirestoreBookmark(
     sanitizeActivityDocId('act_bookmark', `${project.id}_${user.uid}`)
   );
   const parentRef = doc(db, 'projects', project.id);
+  const projectSlug = safeEngagementSlug(project);
+  const projectName = safeEngagementName(project);
 
   try {
     const batch = writeBatch(db);
@@ -347,14 +496,14 @@ export async function toggleFirestoreBookmark(
     } else {
       batch.set(bookmarkRef, {
         projectId: project.id,
-        projectSlug: project.slug.slice(0, 120),
-        projectName: project.name.slice(0, 120),
+        projectSlug,
+        projectName,
         userId: user.uid,
         createdAt: serverTimestamp(),
       });
       batch.set(activityRef, {
         projectId: project.id.slice(0, 128),
-        projectSlug: project.slug.slice(0, 120),
+        projectSlug,
         ...actor,
         type: 'bookmark',
         reportReason: '',
@@ -378,64 +527,63 @@ export async function toggleFirestoreLike(
   project: CatalogProject,
   currentlyLiked: boolean
 ): Promise<void> {
-  const likePath = `projects/${project.id}/likes/${user.uid}`;
+  const userLikePath = `users/${user.uid}/likes/${project.id}`;
+  const userLikeRef = doc(db, 'users', user.uid, 'likes', project.id);
   const activityRef = doc(
     db,
     'projectActivities',
     sanitizeActivityDocId('act_like', `${project.id}_${user.uid}`)
   );
   const actor = buildPublicActorFields(user);
+  const projectSlug = safeEngagementSlug(project);
+  const projectName = safeEngagementName(project);
 
   try {
-    if (project.isCuratedSeed) {
-      if (currentlyLiked) {
-        await deleteDoc(activityRef);
-      } else {
-        await setDoc(activityRef, {
-          projectId: project.id.slice(0, 128),
-          projectSlug: project.slug.slice(0, 120),
-          ...actor,
-          type: 'like',
-          reportReason: '',
-          createdAt: serverTimestamp(),
-        });
-      }
-      return;
-    }
-
     const batch = writeBatch(db);
-    const likeRef = doc(db, 'projects', project.id, 'likes', user.uid);
+    const projectLikeRef = doc(db, 'projects', project.id, 'likes', user.uid);
     const parentRef = doc(db, 'projects', project.id);
 
     if (currentlyLiked) {
-      batch.delete(likeRef);
+      batch.delete(userLikeRef);
       batch.delete(activityRef);
-      batch.update(parentRef, {
-        likesCount: increment(-1),
-        updatedAt: serverTimestamp(),
-      });
+      if (!project.isCuratedSeed) {
+        batch.delete(projectLikeRef);
+        batch.update(parentRef, {
+          likesCount: increment(-1),
+          updatedAt: serverTimestamp(),
+        });
+      }
     } else {
-      batch.set(likeRef, {
+      batch.set(userLikeRef, {
         projectId: project.id,
+        projectSlug,
+        projectName,
         userId: user.uid,
         createdAt: serverTimestamp(),
       });
       batch.set(activityRef, {
         projectId: project.id.slice(0, 128),
-        projectSlug: project.slug.slice(0, 120),
+        projectSlug,
         ...actor,
         type: 'like',
         reportReason: '',
         createdAt: serverTimestamp(),
       });
-      batch.update(parentRef, {
-        likesCount: increment(1),
-        updatedAt: serverTimestamp(),
-      });
+      if (!project.isCuratedSeed) {
+        batch.set(projectLikeRef, {
+          projectId: project.id,
+          userId: user.uid,
+          createdAt: serverTimestamp(),
+        });
+        batch.update(parentRef, {
+          likesCount: increment(1),
+          updatedAt: serverTimestamp(),
+        });
+      }
     }
     await batch.commit();
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, likePath);
+    handleFirestoreError(err, OperationType.WRITE, userLikePath);
   }
 }
 
@@ -771,4 +919,337 @@ export async function deleteProjectMilestoneInFirestore(milestoneId: string): Pr
     handleFirestoreError(err, OperationType.DELETE, path);
   }
 }
+
+export function subscribeToCurrentMemberRecord(
+  uid: string,
+  onData: (member: MemberRecord | null) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = `memberDirectory/${uid}`;
+  return onSnapshot(
+    doc(db, 'memberDirectory', uid),
+    (snap) => {
+      if (!snap.exists()) {
+        onData(null);
+        return;
+      }
+      onData(mapMemberDoc(snap.id, snap.data() as Record<string, unknown>));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    }
+  );
+}
+
+export function subscribeToAllMembers(
+  onData: (members: MemberRecord[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = 'memberDirectory';
+  const q = query(collection(db, 'memberDirectory'), orderBy('lastLoginAt', 'desc'));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(snap.docs.map((d) => mapMemberDoc(d.id, d.data() as Record<string, unknown>)));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    }
+  );
+}
+
+export async function adminUpdateMemberStatus(
+  memberUid: string,
+  status: 'active' | 'suspended',
+  reason: string,
+  adminEmail: string
+): Promise<void> {
+  const path = `memberDirectory/${memberUid}`;
+  try {
+    await updateDoc(doc(db, 'memberDirectory', memberUid), {
+      status,
+      suspensionReason: status === 'suspended' ? reason.trim().slice(0, 400) : '',
+      suspendedBy: status === 'suspended' ? adminEmail.trim().slice(0, 200) : '',
+      suspendedAtIso: status === 'suspended' ? new Date().toISOString() : '',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function adminDeleteMember(
+  memberUid: string,
+  options: { deleteOwnedProjects?: boolean; ownedProjectIds?: string[] } = {}
+): Promise<void> {
+  const path = `memberDirectory/${memberUid}`;
+  try {
+    const deleteRefs = [
+      doc(db, 'memberDirectory', memberUid),
+      doc(db, 'users', memberUid, 'public', 'profile'),
+      doc(db, 'users', memberUid, 'private', 'info'),
+    ];
+
+    const [bookmarksSnap, likesSnap] = await Promise.all([
+      getDocs(query(collection(db, 'users', memberUid, 'bookmarks'), where('userId', '==', memberUid))),
+      getDocs(query(collection(db, 'users', memberUid, 'likes'), where('userId', '==', memberUid))),
+    ]);
+
+    for (const d of bookmarksSnap.docs) deleteRefs.push(d.ref);
+    for (const d of likesSnap.docs) deleteRefs.push(d.ref);
+
+    if (options.deleteOwnedProjects && Array.isArray(options.ownedProjectIds)) {
+      for (const projId of options.ownedProjectIds) {
+        if (projId) deleteRefs.push(doc(db, 'projects', projId));
+      }
+    }
+
+    for (let i = 0; i < deleteRefs.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const ref of deleteRefs.slice(i, i + 400)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export function subscribeToAllReports(
+  onData: (reports: ProjectReportRecord[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = 'reports';
+  const q = query(collection(db, 'reports'), orderBy('createdAt', 'desc'));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(
+        snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            projectId: String(data.projectId || ''),
+            projectSlug: String(data.projectSlug || ''),
+            reporterUid: String(data.reporterUid || ''),
+            reason: data.reason || 'broken_link',
+            details: String(data.details || ''),
+            status: data.status || 'open',
+            createdAtIso: toIsoString(data.createdAt),
+          };
+        })
+      );
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    }
+  );
+}
+
+export async function adminUpdateReportStatus(
+  reportId: string,
+  status: ProjectReportRecord['status']
+): Promise<void> {
+  const path = `reports/${reportId}`;
+  try {
+    await updateDoc(doc(db, 'reports', reportId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export function subscribeToAllClaims(
+  onData: (claims: OwnershipClaimRecord[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = 'ownershipClaims';
+  const q = query(collection(db, 'ownershipClaims'), orderBy('createdAt', 'desc'));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(
+        snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            projectId: String(data.projectId || ''),
+            projectSlug: String(data.projectSlug || ''),
+            claimantUid: String(data.claimantUid || ''),
+            verificationMethod: data.verificationMethod || 'github_repo',
+            proofNote: String(data.proofNote || ''),
+            status: data.status || 'pending',
+            createdAtIso: toIsoString(data.createdAt),
+          };
+        })
+      );
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    }
+  );
+}
+
+export async function adminResolveClaim(
+  claimId: string,
+  projectId: string,
+  status: 'approved' | 'rejected'
+): Promise<void> {
+  const path = `ownershipClaims/${claimId}`;
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'ownershipClaims', claimId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+    if (status === 'approved' && projectId) {
+      batch.update(doc(db, 'projects', projectId), {
+        verificationStatus: 'verified',
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function adminUpdateProjectVerification(
+  projectId: string,
+  verificationStatus: VerificationStatus
+): Promise<void> {
+  const path = `projects/${projectId}`;
+  try {
+    await updateDoc(doc(db, 'projects', projectId), {
+      verificationStatus,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function syncVisitorSessionToFirestore(
+  user: User,
+  payload: VisitorVisitPayload
+): Promise<void> {
+  if (!user.uid || user.emailVerified === false) return;
+  const sessionId = payload.sessionId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+  const path = `visitorSessions/${sessionId}`;
+  try {
+    const ref = doc(db, 'visitorSessions', sessionId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        sessionId,
+        dateKey: payload.dateKey,
+        uid: user.uid,
+        isAuthenticated: true,
+        deviceType: payload.deviceType,
+        language: payload.language,
+        lastPage: payload.page,
+        visitedPages: [payload.page],
+        pageViews: 1,
+        referrerHost: payload.referrerHost.slice(0, 120),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const existingData = snap.data();
+      const prevPages = Array.isArray(existingData.visitedPages)
+        ? existingData.visitedPages.map(String)
+        : [];
+      const visitedPages = Array.from(new Set([...prevPages, payload.page])).slice(0, 10);
+      const nextViews = Math.min(1000, Math.max(1, Number(existingData.pageViews || 1) + 1));
+      await updateDoc(ref, {
+        language: payload.language,
+        lastPage: payload.page,
+        visitedPages,
+        pageViews: nextViews,
+        deviceType: payload.deviceType,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch {
+    // Non-fatal telemetry sync failure
+  }
+}
+
+export function subscribeToVisitorSessions(
+  onData: (sessions: VisitorSessionRecord[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = 'visitorSessions';
+  const q = query(collection(db, 'visitorSessions'), orderBy('updatedAt', 'desc'), limit(250));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(
+        snap.docs.map((d) => {
+          const data = d.data();
+          const deviceRaw = String(data.deviceType || 'desktop');
+          const deviceType: VisitorDeviceType =
+            deviceRaw === 'mobile' || deviceRaw === 'tablet' ? deviceRaw : 'desktop';
+          const langRaw = String(data.language || 'ko');
+          const language: AppLanguage =
+            langRaw === 'en' || langRaw === 'zh' || langRaw === 'ja' ? langRaw : 'ko';
+          const lastPageRaw = String(data.lastPage || 'home');
+          const lastPage: ActivePage =
+            lastPageRaw === 'projects' ||
+            lastPageRaw === 'discover' ||
+            lastPageRaw === 'stars' ||
+            lastPageRaw === 'maker' ||
+            lastPageRaw === 'submit' ||
+            lastPageRaw === 'admin'
+              ? lastPageRaw
+              : 'home';
+          const visitedPages = Array.isArray(data.visitedPages)
+            ? data.visitedPages.map((p) => String(p) as ActivePage)
+            : [lastPage];
+          return {
+            sessionId: String(data.sessionId || d.id),
+            dateKey: String(data.dateKey || ''),
+            uid: String(data.uid || ''),
+            isAuthenticated: Boolean(data.isAuthenticated),
+            deviceType,
+            language,
+            lastPage,
+            visitedPages,
+            pageViews: Math.max(1, Number(data.pageViews || 1)),
+            referrerHost: String(data.referrerHost || ''),
+            createdAtIso: toIsoString(data.createdAt),
+            updatedAtIso: toIsoString(data.updatedAt),
+          };
+        })
+      );
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    }
+  );
+}
+
 

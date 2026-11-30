@@ -326,6 +326,36 @@
       },
       "required": ["projectId", "projectSlug", "projectName", "userId", "createdAt"]
     },
+    "UserLike": {
+      "title": "UserLike",
+      "description": "Per-user authenticated like entry referencing a project.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectSlug": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "projectName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["projectId", "projectSlug", "projectName", "userId", "createdAt"]
+    },
     "ProjectReport": {
       "title": "ProjectReport",
       "description": "User-submitted data quality, broken link, or abuse report.",
@@ -562,6 +592,172 @@
         "occurredAtIso",
         "createdAt"
       ]
+    },
+    "MemberRecord": {
+      "title": "MemberRecord",
+      "description": "Admin-managed member directory record synced on sign-in with role and suspension status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "handle": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["google.com", "password", "other"]
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "member"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended", "deleted"]
+        },
+        "suspensionReason": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "suspendedBy": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "suspendedAtIso": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "loginCount": {
+          "type": "number"
+        },
+        "lastPage": {
+          "type": "string",
+          "enum": ["home", "projects", "discover", "stars", "maker", "submit", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "handle",
+        "photoUrl",
+        "provider",
+        "role",
+        "status",
+        "suspensionReason",
+        "suspendedBy",
+        "suspendedAtIso",
+        "loginCount",
+        "lastPage",
+        "createdAt",
+        "lastLoginAt",
+        "updatedAt"
+      ]
+    },
+    "VisitorSession": {
+      "title": "VisitorSession",
+      "description": "Authenticated session telemetry record for admin visitor analytics.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "isAuthenticated": {
+          "type": "boolean"
+        },
+        "deviceType": {
+          "type": "string",
+          "enum": ["desktop", "mobile", "tablet"]
+        },
+        "language": {
+          "type": "string",
+          "enum": ["ko", "en", "zh", "ja"]
+        },
+        "lastPage": {
+          "type": "string",
+          "enum": ["home", "projects", "discover", "stars", "maker", "submit", "admin"]
+        },
+        "visitedPages": {
+          "type": "array",
+          "description": "Up to 10 distinct pages visited in session"
+        },
+        "pageViews": {
+          "type": "number"
+        },
+        "referrerHost": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sessionId",
+        "dateKey",
+        "uid",
+        "isAuthenticated",
+        "deviceType",
+        "language",
+        "lastPage",
+        "visitedPages",
+        "pageViews",
+        "referrerHost",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -585,6 +781,10 @@
       "schema": { "$ref": "#/entities/UserBookmark" },
       "description": "Private user bookmarks."
     },
+    "/users/{userId}/likes/{projectId}": {
+      "schema": { "$ref": "#/entities/UserLike" },
+      "description": "Private authenticated user likes."
+    },
     "/reports/{reportId}": {
       "schema": { "$ref": "#/entities/ProjectReport" },
       "description": "Project metadata inaccuracy or abuse reports."
@@ -604,6 +804,14 @@
     "/projectMilestones/{milestoneId}": {
       "schema": { "$ref": "#/entities/ProjectMilestone" },
       "description": "Creator-published project milestone and release timeline entries."
+    },
+    "/memberDirectory/{userId}": {
+      "schema": { "$ref": "#/entities/MemberRecord" },
+      "description": "Admin-readable member directory tracking role, login metadata, and suspension state."
+    },
+    "/visitorSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/VisitorSession" },
+      "description": "Authenticated visitor session analytics readable only by session owner or admin."
     }
   }
 }

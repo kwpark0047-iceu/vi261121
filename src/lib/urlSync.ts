@@ -154,7 +154,12 @@ export function parseUrlState(searchString: string): RouteUrlState {
   const params = new URLSearchParams(searchString.startsWith('?') ? searchString.slice(1) : searchString);
   const tabParam = params.get('tab');
   const tab: ActivePage =
-    tabParam === 'discover' || tabParam === 'stars' || tabParam === 'maker' || tabParam === 'submit'
+    tabParam === 'projects' ||
+    tabParam === 'discover' ||
+    tabParam === 'stars' ||
+    tabParam === 'maker' ||
+    tabParam === 'submit' ||
+    tabParam === 'admin'
       ? tabParam
       : 'home';
 

@@ -15,9 +15,11 @@ export const UI_STRINGS: Record<
   {
     nav: {
       home: string;
+      projects: string;
       discover: string;
       githubStars: string;
       makers: string;
+      admin: string;
       submit: string;
       primaryCta: string;
       searchPlaceholder: string;
@@ -177,6 +179,10 @@ export const UI_STRINGS: Record<
       clearTags: string;
       activeTagsPrefix: string;
       tagsHint: string;
+      tagCloudLabel: string;
+      tagCloudAll: string;
+      tagCloudScrollLeft: string;
+      tagCloudScrollRight: string;
       filterPlatform: string;
       filterHosting: string;
       filterBackend: string;
@@ -349,8 +355,13 @@ export const UI_STRINGS: Record<
       openSourceTooltip: string;
       openSourceWithLicenseTooltip: string;
       verifiedTooltip: string;
+      verifiedMakerTooltip: string;
       pendingTooltip: string;
       unverifiedTooltip: string;
+      verificationTrendingLabel: string;
+      trendingStarGrowth7dTooltip: string;
+      trendingStarGrowthDaysTooltip: string;
+      trendingRateUnit: string;
     };
     highlights: {
       containerLabel: string;
@@ -722,6 +733,34 @@ export const UI_STRINGS: Record<
       languageChartPrimaryLabel: string;
       languageChartTotalCodeLabel: string;
       languageChartRefresh: string;
+      roadmapTitle: string;
+      roadmapSubtitle: string;
+      roadmapVerifiedBadge: string;
+      roadmapProgressLabel: string;
+      roadmapCompletedOfTotal: string;
+      roadmapFilterAll: string;
+      roadmapStatusCompleted: string;
+      roadmapStatusInProgress: string;
+      roadmapStatusPlanned: string;
+      roadmapEmptyFilter: string;
+      roadmapUnverifiedTitle: string;
+      roadmapUnverifiedBody: string;
+      roadmapPendingBody: string;
+      roadmapVerifyCta: string;
+      roadmapAddButton: string;
+      roadmapCloseForm: string;
+      roadmapMilestoneTitleLabel: string;
+      roadmapMilestoneSummaryLabel: string;
+      roadmapMilestoneQuarterLabel: string;
+      roadmapMilestoneStatusLabel: string;
+      roadmapMilestoneCategoryLabel: string;
+      roadmapMilestoneLinkLabel: string;
+      roadmapSaveButton: string;
+      roadmapCycleStatusHint: string;
+      roadmapDeleteButton: string;
+      roadmapOpenLink: string;
+      roadmapValidationTitleRequired: string;
+      roadmapValidationUrlInvalid: string;
     };
     submit: {
       title: string;
@@ -939,14 +978,212 @@ export const UI_STRINGS: Record<
       showTranslated: string;
       translationErrorNotice: string;
     };
+    submittedProjects: {
+      title: string;
+      subtitle: string;
+      badgeLabel: string;
+      kpiTotalLabel: string;
+      kpiDemoReadyLabel: string;
+      kpiTotalLikesLabel: string;
+      kpiTotalBookmarksLabel: string;
+      searchPlaceholder: string;
+      sortLabel: string;
+      sortRecentAdded: string;
+      sortRecentUpdated: string;
+      sortMostLikes: string;
+      sortMostBookmarks: string;
+      sortMostStars: string;
+      allTypesTab: string;
+      showingAllSuffix: string;
+      submitCtaButton: string;
+      emptyTitle: string;
+      emptyBody: string;
+      emptyFilteredTitle: string;
+      emptyFilteredBody: string;
+      resetFilterButton: string;
+      registeredOnlyNotice: string;
+    };
+    authGate: {
+      likeTitle: string;
+      likeBody: string;
+      bookmarkTitle: string;
+      bookmarkBody: string;
+      projectContextPrefix: string;
+      signInButton: string;
+      cancelButton: string;
+      signInRequiredTooltip: string;
+      bookmarksSignInNotice: string;
+      likeSignInBadge: string;
+      suspendedTitle: string;
+      suspendedBody: string;
+      suspendedReasonLabel: string;
+    };
+    admin: {
+      pageTitle: string;
+      pageSubtitle: string;
+      badgeFixedAdmin: string;
+      accessDeniedTitle: string;
+      accessDeniedBody: string;
+      accessDeniedRequiredAccount: string;
+      backHomeButton: string;
+      refreshButton: string;
+      tabs: {
+        overview: string;
+        members: string;
+        projects: string;
+        visitors: string;
+      };
+      kpi: {
+        totalMembers: string;
+        activeMembers: string;
+        suspendedMembers: string;
+        newLast7Days: string;
+        liveProjects: string;
+        curatedSeeds: string;
+        totalEngagement: string;
+        todayVisitors: string;
+        todayPageViews: string;
+        last7dVisitors: string;
+        avgViewsPerSession: string;
+        openModeration: string;
+      };
+      overview: {
+        visitorTrendTitle: string;
+        submissionsTrendTitle: string;
+        moderationQueueTitle: string;
+        topProjectsTitle: string;
+        categoryMixTitle: string;
+        noModerationItems: string;
+        visitorsLegend: string;
+        pageViewsLegend: string;
+        submissionsLegend: string;
+      };
+      members: {
+        searchPlaceholder: string;
+        statusFilterAll: string;
+        statusFilterActive: string;
+        statusFilterSuspended: string;
+        roleFilterAll: string;
+        roleFilterAdmin: string;
+        roleFilterMember: string;
+        sortLastLogin: string;
+        sortNewest: string;
+        sortMostLogins: string;
+        sortName: string;
+        colMember: string;
+        colRole: string;
+        colStatus: string;
+        colProjects: string;
+        colLogins: string;
+        colLastLogin: string;
+        colActions: string;
+        roleAdmin: string;
+        roleMember: string;
+        statusActive: string;
+        statusSuspended: string;
+        statusDeleted: string;
+        actionDetail: string;
+        actionSuspend: string;
+        actionReactivate: string;
+        actionDelete: string;
+        protectedAdminLabel: string;
+        emptyMessage: string;
+        detailTitle: string;
+        detailUid: string;
+        detailEmail: string;
+        detailProvider: string;
+        detailJoined: string;
+        detailLastLogin: string;
+        detailLastPage: string;
+        detailLoginCount: string;
+        detailSuspensionInfo: string;
+        detailReason: string;
+        detailSuspendedBy: string;
+        detailSuspendedAt: string;
+        detailOwnedProjects: string;
+        detailNoOwnedProjects: string;
+        detailUserReportsClaims: string;
+        suspendModalTitle: string;
+        suspendModalSubtitle: string;
+        suspendReasonLabel: string;
+        suspendReasonPlaceholder: string;
+        suspendPresetSpam: string;
+        suspendPresetAbuse: string;
+        suspendPresetPolicy: string;
+        suspendConfirmButton: string;
+        reactivateConfirmNotice: string;
+        deleteModalTitle: string;
+        deleteModalWarning: string;
+        deleteCascadeProjectsLabel: string;
+        deleteConfirmButton: string;
+        cancelButton: string;
+        closeButton: string;
+      };
+      projects: {
+        searchPlaceholder: string;
+        filterAll: string;
+        filterLiveOnly: string;
+        filterSeedsOnly: string;
+        colProject: string;
+        colMaker: string;
+        colType: string;
+        colVerification: string;
+        colEngagement: string;
+        colUpdated: string;
+        colActions: string;
+        liveBadge: string;
+        seedBadge: string;
+        verifyVerified: string;
+        verifyPending: string;
+        verifyUnverified: string;
+        actionView: string;
+        actionEdit: string;
+        actionDelete: string;
+        deleteConfirmLabel: string;
+        claimsQueueTitle: string;
+        reportsQueueTitle: string;
+        approveClaim: string;
+        rejectClaim: string;
+        markReviewed: string;
+        markResolved: string;
+        reopenReport: string;
+        emptyProjects: string;
+        emptyClaims: string;
+        emptyReports: string;
+      };
+      visitors: {
+        dailyTrendTitle: string;
+        pageBreakdownTitle: string;
+        deviceBreakdownTitle: string;
+        languageBreakdownTitle: string;
+        authSplitTitle: string;
+        recentSessionsTitle: string;
+        authLabel: string;
+        guestLabel: string;
+        deviceDesktop: string;
+        deviceMobile: string;
+        deviceTablet: string;
+        colSession: string;
+        colVisitorType: string;
+        colDeviceLang: string;
+        colLastPage: string;
+        colPageViews: string;
+        colReferrer: string;
+        colLastSeen: string;
+        directReferrer: string;
+        emptySessions: string;
+      };
+    };
   }
 > = {
   ko: {
     nav: {
       home: '홈',
+      projects: '프로젝트',
       discover: '탐색',
       githubStars: 'GitHub 스타',
       makers: '메이커',
+      admin: '관리',
       submit: '등록하기',
       primaryCta: '프로젝트 등록',
       searchPlaceholder: '프로젝트 · 태그 검색...',
@@ -974,7 +1211,7 @@ export const UI_STRINGS: Record<
       authErrorClose: '닫기',
       authUnauthorizedTitle: '현재 배포 도메인이 Firebase 인증 허용 도메인에 등록되지 않았습니다',
       authUnauthorizedBody:
-        'GitHub(GitHub Pages / Vercel 등)에 새로 배포한 도메인에서 Google 로그인을 사용하려면 Firebase 콘솔의 승인된 도메인 목록에 아래 호스트를 추가해야 합니다. 비로그인 상태에서도 탐색·좋아요·북마크는 계속 이용할 수 있습니다.',
+        'GitHub(GitHub Pages / Vercel 등)에 새로 배포한 도메인에서 Google 로그인을 사용하려면 Firebase 콘솔의 승인된 도메인 목록에 아래 호스트를 추가해야 합니다. 비로그인 상태에서는 프로젝트 탐색이 가능하며, 좋아요·북마크·프로젝트 등록은 Google 로그인 후 이용할 수 있습니다.',
       authUnauthorizedSteps:
         'Firebase 콘솔 → Authentication → Settings → Authorized domains → Add domain',
       authUnauthorizedCopyDomain: '도메인 복사',
@@ -1110,6 +1347,10 @@ export const UI_STRINGS: Record<
       clearTags: '태그 해제',
       activeTagsPrefix: '선택된 태그',
       tagsHint: '여러 태그를 조합해 조건을 좁힐 수 있습니다.',
+      tagCloudLabel: '태그 클라우드',
+      tagCloudAll: '전체 태그',
+      tagCloudScrollLeft: '태그 왼쪽으로 스크롤',
+      tagCloudScrollRight: '태그 오른쪽으로 스크롤',
       filterPlatform: '개발 플랫폼',
       filterHosting: '호스팅',
       filterBackend: '백엔드',
@@ -1282,8 +1523,13 @@ export const UI_STRINGS: Record<
       openSourceTooltip: '오픈소스 코드로 공개된 프로젝트입니다.',
       openSourceWithLicenseTooltip: '오픈소스 프로젝트 ({license} 라이선스)',
       verifiedTooltip: '저장소 및 메타데이터 검증이 완료된 프로젝트입니다.',
+      verifiedMakerTooltip: '저장소 메타데이터와 공식 메이커 소유권 검증이 완료된 프로젝트입니다.',
       pendingTooltip: '메타데이터 및 소유권 검증이 진행 중입니다.',
       unverifiedTooltip: '아직 공식 메타데이터 검증이 완료되지 않았습니다.',
+      verificationTrendingLabel: '검증 및 스타 성장 하이라이트',
+      trendingStarGrowth7dTooltip: '최근 7일간 GitHub 스타 +{stars}개 급상승 ({rate}★/일)',
+      trendingStarGrowthDaysTooltip: '최근 {days}일간 GitHub 스타 +{stars}개 상승 ({rate}★/일)',
+      trendingRateUnit: '★/일',
     },
     highlights: {
       containerLabel: '프로젝트 주요 배지',
@@ -1658,6 +1904,34 @@ export const UI_STRINGS: Record<
       languageChartPrimaryLabel: '주력 언어',
       languageChartTotalCodeLabel: '전체 코드량',
       languageChartRefresh: '언어 새로고침',
+      roadmapTitle: '개발 로드맵 (Roadmap)',
+      roadmapSubtitle: '검증된 프로젝트의 핵심 개발 마일스톤과 진행 상태 라벨을 투명하게 공개합니다.',
+      roadmapVerifiedBadge: '검증된 공개 로드맵',
+      roadmapProgressLabel: '진행률',
+      roadmapCompletedOfTotal: '{total}개 중 {completed}개 완료',
+      roadmapFilterAll: '전체',
+      roadmapStatusCompleted: '완료됨',
+      roadmapStatusInProgress: '진행 중',
+      roadmapStatusPlanned: '예정됨',
+      roadmapEmptyFilter: '선택한 상태에 해당하는 로드맵 마일스톤이 아직 없습니다.',
+      roadmapUnverifiedTitle: '검증 프로젝트 전용 개발 로드맵',
+      roadmapUnverifiedBody: '마일스톤 진위성과 개발 투명성을 보장하기 위해 공개 로드맵은 검증된 프로젝트에만 표시됩니다.',
+      roadmapPendingBody: '현재 프로젝트 검증 심사가 진행 중입니다. 검증이 완료되면 주요 마일스톤과 상태 라벨이 공개됩니다.',
+      roadmapVerifyCta: '소유권·검증 요청하기',
+      roadmapAddButton: '마일스톤 추가',
+      roadmapCloseForm: '입력 닫기',
+      roadmapMilestoneTitleLabel: '마일스톤 제목 *',
+      roadmapMilestoneSummaryLabel: '세부 설명 (선택)',
+      roadmapMilestoneQuarterLabel: '목표 분기',
+      roadmapMilestoneStatusLabel: '상태 라벨',
+      roadmapMilestoneCategoryLabel: '영역 (선택)',
+      roadmapMilestoneLinkLabel: '참고 URL / 이슈 (선택)',
+      roadmapSaveButton: '로드맵에 추가',
+      roadmapCycleStatusHint: '클릭해 상태 변경',
+      roadmapDeleteButton: '마일스톤 삭제',
+      roadmapOpenLink: '상세 보기',
+      roadmapValidationTitleRequired: '마일스톤 제목은 최소 3자 이상 입력하세요.',
+      roadmapValidationUrlInvalid: '올바른 http:// 또는 https:// URL 형식을 입력하세요.',
     },
     submit: {
       title: '새 프로젝트 등록',
@@ -1875,13 +2149,211 @@ export const UI_STRINGS: Record<
       showTranslated: '번역 보기',
       translationErrorNotice: '실시간 번역 서비스 연결이 원활하지 않아 GitHub 원문 설명을 표시하고 있습니다.',
     },
+    submittedProjects: {
+      title: '등록된 프로젝트 전체 보기',
+      subtitle: '사이트 내 "등록하기"를 통해 메이커가 직접 등록한 프로젝트만 선별해 한눈에 모두 보여줍니다.',
+      badgeLabel: '사이트 등록 프로젝트',
+      kpiTotalLabel: '전체 등록 프로젝트',
+      kpiDemoReadyLabel: '라이브 데모 지원',
+      kpiTotalLikesLabel: '누적 좋아요',
+      kpiTotalBookmarksLabel: '누적 북마크',
+      searchPlaceholder: '등록된 프로젝트명, 메이커, 태그 검색...',
+      sortLabel: '정렬 기준',
+      sortRecentAdded: '최신 등록순',
+      sortRecentUpdated: '최근 업데이트순',
+      sortMostLikes: '좋아요 많은순',
+      sortMostBookmarks: '북마크 많은순',
+      sortMostStars: 'GitHub 스타순',
+      allTypesTab: '전체',
+      showingAllSuffix: '개 프로젝트 전체 표시 중',
+      submitCtaButton: '새 프로젝트 등록',
+      emptyTitle: '아직 사이트에 직접 등록된 프로젝트가 없습니다',
+      emptyBody: '상단의 "프로젝트 등록" 버튼으로 첫 번째 프로젝트를 등록하면 이 황금색 프로젝트 모음에서 바로 확인할 수 있습니다.',
+      emptyFilteredTitle: '검색 및 필터 조건에 맞는 등록 프로젝트가 없습니다',
+      emptyFilteredBody: '검색어나 유형 필터를 초기화해 사이트에 등록된 모든 프로젝트를 확인해 보세요.',
+      resetFilterButton: '필터 초기화',
+      registeredOnlyNotice: '큐레이션 시드나 외부 GitHub Top 100 자동 수집 항목을 제외하고, 사이트에서 "등록하기"로 등록된 프로젝트만 표시합니다.',
+    },
+    authGate: {
+      likeTitle: '좋아요는 로그인 사용자만 이용할 수 있습니다',
+      likeBody: 'Google 계정으로 로그인하면 프로젝트에 좋아요를 남기고 커뮤니티 인기 지표에 실시간으로 반영할 수 있습니다.',
+      bookmarkTitle: '북마크는 로그인 사용자만 이용할 수 있습니다',
+      bookmarkBody: 'Google 계정으로 로그인하면 관심 프로젝트를 계정에 안전하게 저장하고 어느 기기에서든 이어서 확인할 수 있습니다.',
+      projectContextPrefix: '선택한 프로젝트',
+      signInButton: 'Google 로그인',
+      cancelButton: '닫기',
+      signInRequiredTooltip: '로그인 필요',
+      bookmarksSignInNotice: '북마크 목록과 좋아요 기록은 Google 로그인 사용자에게만 제공됩니다. 로그인 후 프로젝트를 저장해 보세요.',
+      likeSignInBadge: '로그인 후 좋아요·북마크 가능',
+      suspendedTitle: '계정 이용 권한이 정지되었습니다',
+      suspendedBody: '관리자에 의해 프로젝트 등록·수정·좋아요·북마크·신고 기능이 제한되었습니다. 문의가 필요한 경우 운영팀에 연락해 주세요.',
+      suspendedReasonLabel: '정지 사유',
+    },
+    admin: {
+      pageTitle: '통합 관리 콘솔',
+      pageSubtitle: '회원 권한 제어, 등록 프로젝트 검수·통계, 실시간 방문자 트래픽을 단일 대시보드에서 관리합니다.',
+      badgeFixedAdmin: '최고 관리자',
+      accessDeniedTitle: '관리자 전용 페이지입니다',
+      accessDeniedBody: '이 관리 콘솔은 지정된 최고 관리자 계정으로 로그인하고 이메일 인증이 완료된 경우에만 접근할 수 있습니다.',
+      accessDeniedRequiredAccount: '허용된 관리자 계정',
+      backHomeButton: '홈으로 돌아가기',
+      refreshButton: '통계 새로고침',
+      tabs: {
+        overview: '운영 개요',
+        members: '회원 관리',
+        projects: '프로젝트·모더레이션',
+        visitors: '방문자 통계',
+      },
+      kpi: {
+        totalMembers: '전체 회원',
+        activeMembers: '정상 회원',
+        suspendedMembers: '권한 정지',
+        newLast7Days: '최근 7일 가입',
+        liveProjects: '등록 프로젝트',
+        curatedSeeds: '큐레이션 시드',
+        totalEngagement: '누적 좋아요·북마크',
+        todayVisitors: '오늘 방문자',
+        todayPageViews: '오늘 페이지뷰',
+        last7dVisitors: '최근 7일 방문자',
+        avgViewsPerSession: '세션당 평균 조회',
+        openModeration: '미처리 신고·인증',
+      },
+      overview: {
+        visitorTrendTitle: '최근 14일 방문자 및 페이지뷰 추이',
+        submissionsTrendTitle: '최근 14일 신규 프로젝트 등록 추이',
+        moderationQueueTitle: '대기 중인 모더레이션 큐',
+        topProjectsTitle: '상위 참여도 등록 프로젝트',
+        categoryMixTitle: '등록 프로젝트 유형 분포',
+        noModerationItems: '대기 중인 신고나 소유권 인증 요청이 없습니다.',
+        visitorsLegend: '순 방문 세션',
+        pageViewsLegend: '페이지뷰',
+        submissionsLegend: '신규 등록',
+      },
+      members: {
+        searchPlaceholder: '이름, 이메일, 핸들, UID 검색...',
+        statusFilterAll: '전체 상태',
+        statusFilterActive: '정상',
+        statusFilterSuspended: '권한 정지',
+        roleFilterAll: '전체 역할',
+        roleFilterAdmin: '관리자',
+        roleFilterMember: '일반 회원',
+        sortLastLogin: '최근 접속순',
+        sortNewest: '최근 가입순',
+        sortMostLogins: '로그인 많은순',
+        sortName: '이름순',
+        colMember: '회원 정보',
+        colRole: '역할',
+        colStatus: '상태',
+        colProjects: '등록 프로젝트',
+        colLogins: '접속 횟수',
+        colLastLogin: '최근 접속',
+        colActions: '관리',
+        roleAdmin: '관리자',
+        roleMember: '회원',
+        statusActive: '정상',
+        statusSuspended: '권한 정지',
+        statusDeleted: '삭제됨',
+        actionDetail: '상세',
+        actionSuspend: '권한정지',
+        actionReactivate: '권한복구',
+        actionDelete: '삭제',
+        protectedAdminLabel: '보호됨',
+        emptyMessage: '조건에 일치하는 회원이 없습니다.',
+        detailTitle: '회원 상세 정보',
+        detailUid: 'Firebase UID',
+        detailEmail: '이메일',
+        detailProvider: '로그인 공급자',
+        detailJoined: '최초 가입일',
+        detailLastLogin: '최근 로그인',
+        detailLastPage: '마지막 방문 탭',
+        detailLoginCount: '누적 로그인',
+        detailSuspensionInfo: '권한 정지 이력',
+        detailReason: '사유',
+        detailSuspendedBy: '처리 관리자',
+        detailSuspendedAt: '처리 일시',
+        detailOwnedProjects: '소유 프로젝트',
+        detailNoOwnedProjects: '아직 등록한 프로젝트가 없습니다.',
+        detailUserReportsClaims: '신고 · 소유권 인증 이력',
+        suspendModalTitle: '회원 사용 권한 정지',
+        suspendModalSubtitle: '권한을 정지하면 즉시 프로젝트 등록, 수정, 좋아요, 북마크 및 신고 작성이 차단됩니다.',
+        suspendReasonLabel: '정지 사유 입력',
+        suspendReasonPlaceholder: '예: 스팸성 프로젝트 반복 등록, 운영 정책 위반 등',
+        suspendPresetSpam: '스팸·광고성 게시',
+        suspendPresetAbuse: '비정상 활동·어뷰징',
+        suspendPresetPolicy: '커뮤니티 가이드라인 위반',
+        suspendConfirmButton: '권한 정지 적용',
+        reactivateConfirmNotice: '해당 회원의 사용 권한을 즉시 정상 복구했습니다.',
+        deleteModalTitle: '회원 계정 데이터 삭제',
+        deleteModalWarning: '회원 디렉터리, 프로필, 좋아요·북마크 데이터가 영구 삭제됩니다. 이 작업은 되돌릴 수 없습니다.',
+        deleteCascadeProjectsLabel: '이 회원이 등록한 프로젝트도 함께 삭제',
+        deleteConfirmButton: '영구 삭제 실행',
+        cancelButton: '취소',
+        closeButton: '닫기',
+      },
+      projects: {
+        searchPlaceholder: '프로젝트명, 슬러그, 메이커 검색...',
+        filterAll: '전체 프로젝트',
+        filterLiveOnly: '사용자 등록만',
+        filterSeedsOnly: '큐레이션 시드만',
+        colProject: '프로젝트',
+        colMaker: '메이커',
+        colType: '유형',
+        colVerification: '검증 상태',
+        colEngagement: '참여 · 스타',
+        colUpdated: '최근 수정',
+        colActions: '작업',
+        liveBadge: '등록됨',
+        seedBadge: '시드',
+        verifyVerified: '인증됨',
+        verifyPending: '심사중',
+        verifyUnverified: '미인증',
+        actionView: '보기',
+        actionEdit: '수정',
+        actionDelete: '삭제',
+        deleteConfirmLabel: '삭제 확인',
+        claimsQueueTitle: '소유권 인증 요청',
+        reportsQueueTitle: '프로젝트 신고 내역',
+        approveClaim: '승인',
+        rejectClaim: '거절',
+        markReviewed: '검토중',
+        markResolved: '해결됨',
+        reopenReport: '다시 열기',
+        emptyProjects: '조건에 일치하는 프로젝트가 없습니다.',
+        emptyClaims: '접수된 소유권 인증 요청이 없습니다.',
+        emptyReports: '접수된 신고 내역이 없습니다.',
+      },
+      visitors: {
+        dailyTrendTitle: '일별 방문자 · 페이지뷰 추이 (최근 14일)',
+        pageBreakdownTitle: '페이지별 방문 분포',
+        deviceBreakdownTitle: '디바이스별 접속 비율',
+        languageBreakdownTitle: '언어별 방문 분포',
+        authSplitTitle: '로그인 회원 vs 비로그인 방문자',
+        recentSessionsTitle: '최근 방문 세션 로그',
+        authLabel: '로그인 회원',
+        guestLabel: '비로그인 방문자',
+        deviceDesktop: '데스크톱',
+        deviceMobile: '모바일',
+        deviceTablet: '태블릿',
+        colSession: '세션 ID',
+        colVisitorType: '구분',
+        colDeviceLang: '디바이스 · 언어',
+        colLastPage: '방문 페이지',
+        colPageViews: '조회수',
+        colReferrer: '유입 경로',
+        colLastSeen: '최근 활동',
+        directReferrer: '직접 접속',
+        emptySessions: '기록된 방문 세션이 아직 없습니다.',
+      },
+    },
   },
   en: {
     nav: {
       home: 'Home',
+      projects: 'Projects',
       discover: 'Discover',
       githubStars: 'GitHub Stars',
       makers: 'Makers',
+      admin: 'Admin',
       submit: 'Submit',
       primaryCta: 'Submit Project',
       searchPlaceholder: 'Search projects or tags...',
@@ -1909,7 +2381,7 @@ export const UI_STRINGS: Record<
       authErrorClose: 'Dismiss',
       authUnauthorizedTitle: 'This deployed domain is not yet authorized in Firebase Authentication',
       authUnauthorizedBody:
-        'To enable Google Sign-In on a newly deployed GitHub / Vercel domain, add the hostname below to Authorized domains in the Firebase Console. Browsing, likes, and local bookmarks still work without signing in.',
+        'To enable Google Sign-In on a newly deployed GitHub / Vercel domain, add the hostname below to Authorized domains in the Firebase Console. Browsing remains available, while Likes, Bookmarks, and submissions require Google Sign-In.',
       authUnauthorizedSteps:
         'Firebase Console → Authentication → Settings → Authorized domains → Add domain',
       authUnauthorizedCopyDomain: 'Copy domain',
@@ -2045,6 +2517,10 @@ export const UI_STRINGS: Record<
       clearTags: 'Clear tags',
       activeTagsPrefix: 'Active tags',
       tagsHint: 'Select multiple tags to narrow results.',
+      tagCloudLabel: 'Tag Cloud',
+      tagCloudAll: 'All Tags',
+      tagCloudScrollLeft: 'Scroll tags left',
+      tagCloudScrollRight: 'Scroll tags right',
       filterPlatform: 'Dev Platform',
       filterHosting: 'Hosting',
       filterBackend: 'Backend',
@@ -2217,8 +2693,13 @@ export const UI_STRINGS: Record<
       openSourceTooltip: 'Published as an open-source project.',
       openSourceWithLicenseTooltip: 'Open-source project ({license} license)',
       verifiedTooltip: 'Repository and metadata have been verified.',
+      verifiedMakerTooltip: 'Repository metadata and official maker ownership are both verified.',
       pendingTooltip: 'Metadata and ownership verification is in progress.',
       unverifiedTooltip: 'Not yet officially verified.',
+      verificationTrendingLabel: 'Verification and star growth highlight',
+      trendingStarGrowth7dTooltip: 'Gained +{stars} GitHub stars over 7 days ({rate}★/day)',
+      trendingStarGrowthDaysTooltip: 'Gained +{stars} GitHub stars over {days} days ({rate}★/day)',
+      trendingRateUnit: '★/d',
     },
     highlights: {
       containerLabel: 'Project highlights',
@@ -2593,6 +3074,34 @@ export const UI_STRINGS: Record<
       languageChartPrimaryLabel: 'Primary Language',
       languageChartTotalCodeLabel: 'Indexed Code',
       languageChartRefresh: 'Refresh',
+      roadmapTitle: 'Development Roadmap',
+      roadmapSubtitle: 'Key milestones and transparent delivery status labels published for verified projects.',
+      roadmapVerifiedBadge: 'Verified Roadmap',
+      roadmapProgressLabel: 'Completion',
+      roadmapCompletedOfTotal: '{completed} of {total} completed',
+      roadmapFilterAll: 'All',
+      roadmapStatusCompleted: 'Completed',
+      roadmapStatusInProgress: 'In Progress',
+      roadmapStatusPlanned: 'Planned',
+      roadmapEmptyFilter: 'No roadmap milestones match this status filter yet.',
+      roadmapUnverifiedTitle: 'Roadmap Available for Verified Projects',
+      roadmapUnverifiedBody: 'To uphold milestone authenticity and transparency, public development roadmaps are displayed for verified projects.',
+      roadmapPendingBody: 'Verification is currently in progress for this listing. Key milestones and status labels unlock once verified.',
+      roadmapVerifyCta: 'Request Verification',
+      roadmapAddButton: 'Add Milestone',
+      roadmapCloseForm: 'Close',
+      roadmapMilestoneTitleLabel: 'Milestone Title *',
+      roadmapMilestoneSummaryLabel: 'Details (optional)',
+      roadmapMilestoneQuarterLabel: 'Target Quarter',
+      roadmapMilestoneStatusLabel: 'Status Label',
+      roadmapMilestoneCategoryLabel: 'Area (optional)',
+      roadmapMilestoneLinkLabel: 'Spec / Issue URL (optional)',
+      roadmapSaveButton: 'Add to Roadmap',
+      roadmapCycleStatusHint: 'Click to cycle status',
+      roadmapDeleteButton: 'Delete milestone',
+      roadmapOpenLink: 'View spec',
+      roadmapValidationTitleRequired: 'Milestone title must be at least 3 characters.',
+      roadmapValidationUrlInvalid: 'Enter a valid http:// or https:// URL.',
     },
     submit: {
       title: 'Submit a Project',
@@ -2810,13 +3319,211 @@ export const UI_STRINGS: Record<
       showTranslated: 'Translated',
       translationErrorNotice: 'Showing original GitHub descriptions because live translation is currently unavailable.',
     },
+    submittedProjects: {
+      title: 'Site-Registered Projects',
+      subtitle: 'All projects registered directly through W-Vibe Submit, displayed cleanly in one complete view.',
+      badgeLabel: 'Registered on Site',
+      kpiTotalLabel: 'Registered Projects',
+      kpiDemoReadyLabel: 'Live Demo Ready',
+      kpiTotalLikesLabel: 'Total Likes',
+      kpiTotalBookmarksLabel: 'Total Bookmarks',
+      searchPlaceholder: 'Search registered projects, makers, or tags...',
+      sortLabel: 'Sort by',
+      sortRecentAdded: 'Recently Registered',
+      sortRecentUpdated: 'Recently Updated',
+      sortMostLikes: 'Most Liked',
+      sortMostBookmarks: 'Most Bookmarked',
+      sortMostStars: 'Most GitHub Stars',
+      allTypesTab: 'All',
+      showingAllSuffix: 'projects shown in full',
+      submitCtaButton: 'Register Project',
+      emptyTitle: 'No site-registered projects yet',
+      emptyBody: 'Submit your first project via Register Project and it will appear right away in this dedicated collection.',
+      emptyFilteredTitle: 'No registered projects match your filters',
+      emptyFilteredBody: 'Reset your search or category filter to view all projects registered on this site.',
+      resetFilterButton: 'Reset Filters',
+      registeredOnlyNotice: 'Excludes curated seed items and external GitHub Top 100 entries—showing only projects registered via Submit.',
+    },
+    authGate: {
+      likeTitle: 'Sign in required to like projects',
+      likeBody: 'Likes are reserved for signed-in members so community signals stay authentic and tied to verified accounts.',
+      bookmarkTitle: 'Sign in required to bookmark projects',
+      bookmarkBody: 'Sign in with Google to save projects to your personal bookmark library and sync them across sessions.',
+      projectContextPrefix: 'Selected project',
+      signInButton: 'Google Sign In',
+      cancelButton: 'Close',
+      signInRequiredTooltip: 'Sign in required',
+      bookmarksSignInNotice: 'Bookmarks and likes are available to signed-in users only. Sign in with Google to save projects.',
+      likeSignInBadge: 'Sign in required to like or bookmark',
+      suspendedTitle: 'Your account access has been suspended',
+      suspendedBody: 'An administrator has restricted submitting, editing, liking, bookmarking, and reporting on this account.',
+      suspendedReasonLabel: 'Reason',
+    },
+    admin: {
+      pageTitle: 'Admin Operations Console',
+      pageSubtitle: 'Manage member permissions, moderate submitted projects, and monitor real-time visitor traffic in one workspace.',
+      badgeFixedAdmin: 'Super Admin',
+      accessDeniedTitle: 'Administrator Access Required',
+      accessDeniedBody: 'This operations console is strictly restricted to the designated verified super-admin account.',
+      accessDeniedRequiredAccount: 'Authorized Admin Account',
+      backHomeButton: 'Back to Home',
+      refreshButton: 'Refresh Analytics',
+      tabs: {
+        overview: 'Overview',
+        members: 'Members',
+        projects: 'Projects & Moderation',
+        visitors: 'Visitor Analytics',
+      },
+      kpi: {
+        totalMembers: 'Total Members',
+        activeMembers: 'Active Members',
+        suspendedMembers: 'Suspended',
+        newLast7Days: 'Joined (7d)',
+        liveProjects: 'Registered Projects',
+        curatedSeeds: 'Curated Seeds',
+        totalEngagement: 'Total Likes & Saves',
+        todayVisitors: 'Visitors Today',
+        todayPageViews: 'Page Views Today',
+        last7dVisitors: 'Visitors (7d)',
+        avgViewsPerSession: 'Avg Views / Session',
+        openModeration: 'Open Queue',
+      },
+      overview: {
+        visitorTrendTitle: '14-Day Visitors & Page Views',
+        submissionsTrendTitle: '14-Day New Project Submissions',
+        moderationQueueTitle: 'Pending Moderation Queue',
+        topProjectsTitle: 'Top Engaged Registered Projects',
+        categoryMixTitle: 'Registered Projects by Type',
+        noModerationItems: 'All reports and ownership claims are cleared.',
+        visitorsLegend: 'Unique Sessions',
+        pageViewsLegend: 'Page Views',
+        submissionsLegend: 'Submissions',
+      },
+      members: {
+        searchPlaceholder: 'Search name, email, handle, UID...',
+        statusFilterAll: 'All Statuses',
+        statusFilterActive: 'Active',
+        statusFilterSuspended: 'Suspended',
+        roleFilterAll: 'All Roles',
+        roleFilterAdmin: 'Admin',
+        roleFilterMember: 'Member',
+        sortLastLogin: 'Last Active',
+        sortNewest: 'Newest Joined',
+        sortMostLogins: 'Most Logins',
+        sortName: 'Name (A-Z)',
+        colMember: 'Member',
+        colRole: 'Role',
+        colStatus: 'Status',
+        colProjects: 'Projects',
+        colLogins: 'Logins',
+        colLastLogin: 'Last Login',
+        colActions: 'Actions',
+        roleAdmin: 'Admin',
+        roleMember: 'Member',
+        statusActive: 'Active',
+        statusSuspended: 'Suspended',
+        statusDeleted: 'Deleted',
+        actionDetail: 'Inspect',
+        actionSuspend: 'Suspend',
+        actionReactivate: 'Restore',
+        actionDelete: 'Delete',
+        protectedAdminLabel: 'Protected',
+        emptyMessage: 'No members match the current filters.',
+        detailTitle: 'Member Profile & Activity',
+        detailUid: 'Firebase UID',
+        detailEmail: 'Email',
+        detailProvider: 'Auth Provider',
+        detailJoined: 'Joined At',
+        detailLastLogin: 'Last Login',
+        detailLastPage: 'Last Tab',
+        detailLoginCount: 'Total Logins',
+        detailSuspensionInfo: 'Suspension Record',
+        detailReason: 'Reason',
+        detailSuspendedBy: 'Actioned By',
+        detailSuspendedAt: 'Actioned At',
+        detailOwnedProjects: 'Owned Projects',
+        detailNoOwnedProjects: 'No submitted projects yet.',
+        detailUserReportsClaims: 'Reports & Claims History',
+        suspendModalTitle: 'Suspend Member Access',
+        suspendModalSubtitle: 'Suspending immediately blocks project creation, editing, liking, bookmarking, and reporting.',
+        suspendReasonLabel: 'Suspension Reason',
+        suspendReasonPlaceholder: 'e.g. Repeated spam submissions or policy violation',
+        suspendPresetSpam: 'Spam / Promotional abuse',
+        suspendPresetAbuse: 'Suspicious activity / Abuse',
+        suspendPresetPolicy: 'Community policy violation',
+        suspendConfirmButton: 'Confirm Suspension',
+        reactivateConfirmNotice: 'Member access restored to active.',
+        deleteModalTitle: 'Delete Member Records',
+        deleteModalWarning: 'Permanently removes member directory record, profile, likes, and bookmarks from Firestore. This cannot be undone.',
+        deleteCascadeProjectsLabel: 'Also delete all projects owned by this member',
+        deleteConfirmButton: 'Delete Permanently',
+        cancelButton: 'Cancel',
+        closeButton: 'Close',
+      },
+      projects: {
+        searchPlaceholder: 'Search project name, slug, maker...',
+        filterAll: 'All Catalog',
+        filterLiveOnly: 'Registered Only',
+        filterSeedsOnly: 'Curated Seeds Only',
+        colProject: 'Project',
+        colMaker: 'Maker',
+        colType: 'Type',
+        colVerification: 'Verification',
+        colEngagement: 'Signals',
+        colUpdated: 'Updated',
+        colActions: 'Actions',
+        liveBadge: 'Live',
+        seedBadge: 'Seed',
+        verifyVerified: 'Verified',
+        verifyPending: 'Pending',
+        verifyUnverified: 'Unverified',
+        actionView: 'View',
+        actionEdit: 'Edit',
+        actionDelete: 'Delete',
+        deleteConfirmLabel: 'Confirm',
+        claimsQueueTitle: 'Ownership Verification Claims',
+        reportsQueueTitle: 'Submitted Reports',
+        approveClaim: 'Approve',
+        rejectClaim: 'Reject',
+        markReviewed: 'Reviewing',
+        markResolved: 'Resolve',
+        reopenReport: 'Reopen',
+        emptyProjects: 'No matching projects found.',
+        emptyClaims: 'No ownership claims submitted yet.',
+        emptyReports: 'No project reports submitted yet.',
+      },
+      visitors: {
+        dailyTrendTitle: 'Daily Visitors & Page Views (14 Days)',
+        pageBreakdownTitle: 'Traffic by Navigation Tab',
+        deviceBreakdownTitle: 'Sessions by Device Type',
+        languageBreakdownTitle: 'Sessions by UI Language',
+        authSplitTitle: 'Signed-in vs Guest Visitors',
+        recentSessionsTitle: 'Recent Visitor Sessions',
+        authLabel: 'Signed-in',
+        guestLabel: 'Guest',
+        deviceDesktop: 'Desktop',
+        deviceMobile: 'Mobile',
+        deviceTablet: 'Tablet',
+        colSession: 'Session ID',
+        colVisitorType: 'Visitor',
+        colDeviceLang: 'Device · Lang',
+        colLastPage: 'Pages Visited',
+        colPageViews: 'Views',
+        colReferrer: 'Referrer',
+        colLastSeen: 'Last Seen',
+        directReferrer: 'Direct',
+        emptySessions: 'No visitor sessions recorded yet.',
+      },
+    },
   },
   zh: {
     nav: {
       home: '首页',
+      projects: '项目',
       discover: '探索',
       githubStars: 'GitHub 星标',
       makers: '创作者',
+      admin: '管理后台',
       submit: '提交项目',
       primaryCta: '提交项目',
       searchPlaceholder: '搜索项目或标签...',
@@ -2844,7 +3551,7 @@ export const UI_STRINGS: Record<
       authErrorClose: '关闭',
       authUnauthorizedTitle: '当前部署域名尚未添加到 Firebase 授权域名列表',
       authUnauthorizedBody:
-        '在 GitHub Pages 或 Vercel 等新部署域名中使用 Google 登录时，需要在 Firebase 控制台的授权域名中添加下方主机名。未登录状态下仍可继续浏览、点赞与本地收藏。',
+        '在 GitHub Pages 或 Vercel 等新部署域名中使用 Google 登录时，需要在 Firebase 控制台的授权域名中添加下方主机名。未登录状态下仅支持浏览，点赞、收藏与提交项目需先完成 Google 登录。',
       authUnauthorizedSteps:
         'Firebase 控制台 → Authentication → Settings → Authorized domains → Add domain',
       authUnauthorizedCopyDomain: '复制域名',
@@ -2980,6 +3687,10 @@ export const UI_STRINGS: Record<
       clearTags: '清除标签',
       activeTagsPrefix: '已选标签',
       tagsHint: '可组合多个标签以缩小筛选范围。',
+      tagCloudLabel: '标签云',
+      tagCloudAll: '全部标签',
+      tagCloudScrollLeft: '向左滚动标签',
+      tagCloudScrollRight: '向右滚动标签',
       filterPlatform: '开发平台',
       filterHosting: '托管服务',
       filterBackend: '后端技术',
@@ -3152,8 +3863,13 @@ export const UI_STRINGS: Record<
       openSourceTooltip: '该项目以开源形式发布。',
       openSourceWithLicenseTooltip: '开源项目（{license} 协议）',
       verifiedTooltip: '仓库与元数据已完成验证。',
+      verifiedMakerTooltip: '仓库元数据与官方作者归属均已完成验证。',
       pendingTooltip: '正在审核元数据与归属验证。',
       unverifiedTooltip: '尚未完成官方元数据验证。',
+      verificationTrendingLabel: '验证状态与星标增长标识',
+      trendingStarGrowth7dTooltip: '近 7 天 GitHub 星标增长 +{stars}（{rate}★/天）',
+      trendingStarGrowthDaysTooltip: '近 {days} 天 GitHub 星标增长 +{stars}（{rate}★/天）',
+      trendingRateUnit: '★/天',
     },
     highlights: {
       containerLabel: '项目亮点徽章',
@@ -3528,6 +4244,34 @@ export const UI_STRINGS: Record<
       languageChartPrimaryLabel: '主要语言',
       languageChartTotalCodeLabel: '代码总计',
       languageChartRefresh: '刷新语言',
+      roadmapTitle: '开发路线图 (Roadmap)',
+      roadmapSubtitle: '为已验证项目公开关键开发里程碑及进度状态标签，提升开发透明度。',
+      roadmapVerifiedBadge: '已验证路线图',
+      roadmapProgressLabel: '完成进度',
+      roadmapCompletedOfTotal: '已完成 {completed} / {total}',
+      roadmapFilterAll: '全部',
+      roadmapStatusCompleted: '已完成',
+      roadmapStatusInProgress: '进行中',
+      roadmapStatusPlanned: '计划中',
+      roadmapEmptyFilter: '当前状态筛选下暂无路线图里程碑。',
+      roadmapUnverifiedTitle: '已验证项目专属开发路线图',
+      roadmapUnverifiedBody: '为确保里程碑真实性与开发透明度，公开开发路线图仅向已通过验证的项目展示。',
+      roadmapPendingBody: '该项目正在审核验证中，验证通过后将展示关键开发里程碑与状态标签。',
+      roadmapVerifyCta: '申请所有权验证',
+      roadmapAddButton: '添加里程碑',
+      roadmapCloseForm: '收起',
+      roadmapMilestoneTitleLabel: '里程碑标题 *',
+      roadmapMilestoneSummaryLabel: '详细说明（可选）',
+      roadmapMilestoneQuarterLabel: '目标季度',
+      roadmapMilestoneStatusLabel: '状态标签',
+      roadmapMilestoneCategoryLabel: '模块领域（可选）',
+      roadmapMilestoneLinkLabel: '参考链接 / Issue（可选）',
+      roadmapSaveButton: '添加至路线图',
+      roadmapCycleStatusHint: '点击切换状态',
+      roadmapDeleteButton: '删除里程碑',
+      roadmapOpenLink: '查看详情',
+      roadmapValidationTitleRequired: '里程碑标题至少需要 3 个字符。',
+      roadmapValidationUrlInvalid: '请输入有效的 http:// 或 https:// 链接。',
     },
     submit: {
       title: '提交新项目',
@@ -3745,13 +4489,211 @@ export const UI_STRINGS: Record<
       showTranslated: '查看译文',
       translationErrorNotice: '实时翻译服务暂不可用，当前显示 GitHub 原始简介。',
     },
+    submittedProjects: {
+      title: '站内注册项目全览',
+      subtitle: '仅集中展示通过本站“提交项目”直接注册的项目，无需翻页即可一次看全。',
+      badgeLabel: '站内注册项目',
+      kpiTotalLabel: '已注册项目数',
+      kpiDemoReadyLabel: '支持在线演示',
+      kpiTotalLikesLabel: '累计点赞',
+      kpiTotalBookmarksLabel: '累计收藏',
+      searchPlaceholder: '搜索已注册项目名称、作者或标签...',
+      sortLabel: '排序方式',
+      sortRecentAdded: '最新注册',
+      sortRecentUpdated: '最近更新',
+      sortMostLikes: '点赞最多',
+      sortMostBookmarks: '收藏最多',
+      sortMostStars: 'GitHub 星标最多',
+      allTypesTab: '全部',
+      showingAllSuffix: '个站内项目全部显示中',
+      submitCtaButton: '注册新项目',
+      emptyTitle: '暂无通过本站提交注册的项目',
+      emptyBody: '点击上方“提交项目”即可在此金色专栏中立刻查看您发布的项目。',
+      emptyFilteredTitle: '没有符合筛选条件的站内注册项目',
+      emptyFilteredBody: '请重置搜索关键词或类型筛选，以查看全部站内注册项目。',
+      resetFilterButton: '重置筛选',
+      registeredOnlyNotice: '已排除精选种子与外部 GitHub Top 100 自动收录条目，仅显示通过本站提交注册的项目。',
+    },
+    authGate: {
+      likeTitle: '仅登录用户可进行点赞',
+      likeBody: '使用 Google 账号登录后即可为喜欢的应用点赞，并实时计入社区互动榜单。',
+      bookmarkTitle: '仅登录用户可进行收藏',
+      bookmarkBody: '使用 Google 账号登录后即可将心仪项目安全保存至个人收藏库并跨设备同步。',
+      projectContextPrefix: '当前项目',
+      signInButton: 'Google 登录',
+      cancelButton: '关闭',
+      signInRequiredTooltip: '需要登录',
+      bookmarksSignInNotice: '收藏夹与点赞功能仅面向已登录用户开放，请先使用 Google 账号登录。',
+      likeSignInBadge: '登录后可点赞与收藏',
+      suspendedTitle: '您的账号权限已被暂停',
+      suspendedBody: '管理员已限制此账号的项目提交、编辑、点赞、收藏及举报功能。如有疑问请联系运营团队。',
+      suspendedReasonLabel: '暂停原因',
+    },
+    admin: {
+      pageTitle: '管理员运营控制台',
+      pageSubtitle: '在一个控制台内集中管理会员权限、审核项目与统计，以及监控访客流量趋势。',
+      badgeFixedAdmin: '超级管理员',
+      accessDeniedTitle: '仅限管理员访问',
+      accessDeniedBody: '此运营控制台仅向已验证的指定超级管理员账号开放。',
+      accessDeniedRequiredAccount: '授权管理员账号',
+      backHomeButton: '返回首页',
+      refreshButton: '刷新统计',
+      tabs: {
+        overview: '运营概览',
+        members: '会员管理',
+        projects: '项目与审核',
+        visitors: '访客统计',
+      },
+      kpi: {
+        totalMembers: '会员总数',
+        activeMembers: '正常会员',
+        suspendedMembers: '已停权',
+        newLast7Days: '近7天新增',
+        liveProjects: '已注册项目',
+        curatedSeeds: '精选示例',
+        totalEngagement: '累计点赞与收藏',
+        todayVisitors: '今日访客',
+        todayPageViews: '今日浏览量',
+        last7dVisitors: '近7天访客',
+        avgViewsPerSession: '单次平均浏览',
+        openModeration: '待处理审核',
+      },
+      overview: {
+        visitorTrendTitle: '近14天访客与浏览量趋势',
+        submissionsTrendTitle: '近14天新增项目提交趋势',
+        moderationQueueTitle: '待处理审核队列',
+        topProjectsTitle: '高互动已注册项目',
+        categoryMixTitle: '已注册项目类型分布',
+        noModerationItems: '暂无待处理的举报或所有权申领。',
+        visitorsLegend: '独立会话',
+        pageViewsLegend: '浏览量',
+        submissionsLegend: '新增提交',
+      },
+      members: {
+        searchPlaceholder: '搜索姓名、邮箱、代号、UID...',
+        statusFilterAll: '全部状态',
+        statusFilterActive: '正常',
+        statusFilterSuspended: '已停权',
+        roleFilterAll: '全部角色',
+        roleFilterAdmin: '管理员',
+        roleFilterMember: '普通会员',
+        sortLastLogin: '最近登录',
+        sortNewest: '最新加入',
+        sortMostLogins: '登录次数最多',
+        sortName: '按名称排序',
+        colMember: '会员信息',
+        colRole: '角色',
+        colStatus: '状态',
+        colProjects: '项目数',
+        colLogins: '登录次数',
+        colLastLogin: '最近登录',
+        colActions: '操作',
+        roleAdmin: '管理员',
+        roleMember: '会员',
+        statusActive: '正常',
+        statusSuspended: '已停权',
+        statusDeleted: '已删除',
+        actionDetail: '详情',
+        actionSuspend: '停权',
+        actionReactivate: '恢复',
+        actionDelete: '删除',
+        protectedAdminLabel: '受保护',
+        emptyMessage: '没有符合筛选条件的会员。',
+        detailTitle: '会员详细信息',
+        detailUid: 'Firebase UID',
+        detailEmail: '邮箱',
+        detailProvider: '登录方式',
+        detailJoined: '加入时间',
+        detailLastLogin: '最近登录',
+        detailLastPage: '最后访问页',
+        detailLoginCount: '累计登录',
+        detailSuspensionInfo: '停权记录',
+        detailReason: '原因',
+        detailSuspendedBy: '操作管理员',
+        detailSuspendedAt: '操作时间',
+        detailOwnedProjects: '名下项目',
+        detailNoOwnedProjects: '暂无已提交项目。',
+        detailUserReportsClaims: '举报与申领记录',
+        suspendModalTitle: '暂停会员使用权限',
+        suspendModalSubtitle: '停权后将立即禁止该会员发布/编辑项目、点赞、收藏及提交举报。',
+        suspendReasonLabel: '停权原因',
+        suspendReasonPlaceholder: '例如：多次发布垃圾信息或违反社区规范',
+        suspendPresetSpam: '垃圾/广告内容',
+        suspendPresetAbuse: '异常滥用行为',
+        suspendPresetPolicy: '违反社区准则',
+        suspendConfirmButton: '确认停权',
+        reactivateConfirmNotice: '已恢复该会员的正常使用权限。',
+        deleteModalTitle: '永久删除会员数据',
+        deleteModalWarning: '将从 Firestore 永久删除该会员目录、资料、点赞及收藏记录，此操作不可撤销。',
+        deleteCascadeProjectsLabel: '同时删除该会员名下的所有项目',
+        deleteConfirmButton: '确认永久删除',
+        cancelButton: '取消',
+        closeButton: '关闭',
+      },
+      projects: {
+        searchPlaceholder: '搜索项目名称、Slug、创作者...',
+        filterAll: '全部项目',
+        filterLiveOnly: '仅用户提交',
+        filterSeedsOnly: '仅精选示例',
+        colProject: '项目',
+        colMaker: '创作者',
+        colType: '类型',
+        colVerification: '认证状态',
+        colEngagement: '互动 · 星标',
+        colUpdated: '更新时间',
+        colActions: '操作',
+        liveBadge: '已注册',
+        seedBadge: '示例',
+        verifyVerified: '已认证',
+        verifyPending: '审核中',
+        verifyUnverified: '未认证',
+        actionView: '查看',
+        actionEdit: '编辑',
+        actionDelete: '删除',
+        deleteConfirmLabel: '确认删除',
+        claimsQueueTitle: '所有权认证申请',
+        reportsQueueTitle: '项目举报记录',
+        approveClaim: '通过',
+        rejectClaim: '拒绝',
+        markReviewed: '审核中',
+        markResolved: '已解决',
+        reopenReport: '重新打开',
+        emptyProjects: '未找到匹配的项目。',
+        emptyClaims: '暂无所有权认证申请。',
+        emptyReports: '暂无项目举报记录。',
+      },
+      visitors: {
+        dailyTrendTitle: '每日访客与浏览量趋势（近14天）',
+        pageBreakdownTitle: '各导航页访问分布',
+        deviceBreakdownTitle: '设备类型分布',
+        languageBreakdownTitle: '界面语言分布',
+        authSplitTitle: '已登录会员 vs 访客',
+        recentSessionsTitle: '最近访问会话记录',
+        authLabel: '已登录会员',
+        guestLabel: '未登录访客',
+        deviceDesktop: '桌面端',
+        deviceMobile: '移动端',
+        deviceTablet: '平板端',
+        colSession: '会话 ID',
+        colVisitorType: '访客类型',
+        colDeviceLang: '设备 · 语言',
+        colLastPage: '访问页面',
+        colPageViews: '浏览数',
+        colReferrer: '来源域名',
+        colLastSeen: '最近活跃',
+        directReferrer: '直接访问',
+        emptySessions: '暂无访客会话记录。',
+      },
+    },
   },
   ja: {
     nav: {
       home: 'ホーム',
+      projects: 'プロジェクト',
       discover: '探索',
       githubStars: 'GitHub スター',
       makers: 'メイカー',
+      admin: '管理',
       submit: '登録',
       primaryCta: 'プロジェクト登録',
       searchPlaceholder: 'プロジェクト・タグ検索...',
@@ -3779,7 +4721,7 @@ export const UI_STRINGS: Record<
       authErrorClose: '閉じる',
       authUnauthorizedTitle: 'このデプロイ先ドメインは Firebase 認証の承認済みドメインに未登録です',
       authUnauthorizedBody:
-        'GitHub Pages や Vercel などのデプロイ先ドメインで Google ログインを利用するには、下のホスト名を Firebase コンソールの承認済みドメインに追加する必要があります。未ログインでも閲覧・いいね・ブックマークは利用できます。',
+        'GitHub Pages や Vercel などのデプロイ先ドメインで Google ログインを利用するには、下のホスト名を Firebase コンソールの承認済みドメインに追加する必要があります。未ログインでも閲覧は可能ですが、いいね・ブックマーク・登録には Google ログインが必要です。',
       authUnauthorizedSteps:
         'Firebase コンソール → Authentication → Settings → Authorized domains → Add domain',
       authUnauthorizedCopyDomain: 'ドメインをコピー',
@@ -3915,6 +4857,10 @@ export const UI_STRINGS: Record<
       clearTags: 'タグ解除',
       activeTagsPrefix: '選択中のタグ',
       tagsHint: '複数タグの組み合わせで絞り込めます。',
+      tagCloudLabel: 'タグクラウド',
+      tagCloudAll: 'すべてのタグ',
+      tagCloudScrollLeft: 'タグを左にスクロール',
+      tagCloudScrollRight: 'タグを右にスクロール',
       filterPlatform: '開発プラットフォーム',
       filterHosting: 'ホスティング',
       filterBackend: 'バックエンド',
@@ -4087,8 +5033,13 @@ export const UI_STRINGS: Record<
       openSourceTooltip: 'オープンソースとして公開されているプロジェクトです。',
       openSourceWithLicenseTooltip: 'オープンソースプロジェクト（{license} ライセンス）',
       verifiedTooltip: 'リポジトリおよびメタデータの検証が完了しています。',
+      verifiedMakerTooltip: 'リポジトリのメタデータと公式メイカー所有権の両方が検証済みです。',
       pendingTooltip: 'メタデータと所有権の検証が進行中です。',
       unverifiedTooltip: '公式のメタデータ検証はまだ完了していません。',
+      verificationTrendingLabel: '検証・スター成長ハイライト',
+      trendingStarGrowth7dTooltip: '過去 7 日間で GitHub スター +{stars} 増加（{rate}★/日）',
+      trendingStarGrowthDaysTooltip: '過去 {days} 日間で GitHub スター +{stars} 増加（{rate}★/日）',
+      trendingRateUnit: '★/日',
     },
     highlights: {
       containerLabel: 'プロジェクト注目バッジ',
@@ -4463,6 +5414,34 @@ export const UI_STRINGS: Record<
       languageChartPrimaryLabel: '主要言語',
       languageChartTotalCodeLabel: '総コード量',
       languageChartRefresh: '言語を更新',
+      roadmapTitle: '開発ロードマップ (Roadmap)',
+      roadmapSubtitle: '認証済みプロジェクトの主要マイルストーンと進捗ステータスを公開し、開発の透明性を高めます。',
+      roadmapVerifiedBadge: '認証済みロードマップ',
+      roadmapProgressLabel: '進捗率',
+      roadmapCompletedOfTotal: '{total}件中 {completed}件完了',
+      roadmapFilterAll: 'すべて',
+      roadmapStatusCompleted: '完了',
+      roadmapStatusInProgress: '進行中',
+      roadmapStatusPlanned: '予定',
+      roadmapEmptyFilter: '選択したステータスに該当するマイルストーンはありません。',
+      roadmapUnverifiedTitle: '認証済みプロジェクト専用ロードマップ',
+      roadmapUnverifiedBody: 'マイルストーンの信頼性と透明性を担保するため、公開ロードマップは認証済みプロジェクトにのみ表示されます。',
+      roadmapPendingBody: '現在このプロジェクトは認証審査中です。認証完了後に主要マイルストーンとステータスが公開されます。',
+      roadmapVerifyCta: '所有権・認証を申請',
+      roadmapAddButton: 'マイルストーン追加',
+      roadmapCloseForm: '閉じる',
+      roadmapMilestoneTitleLabel: 'マイルストーン名 *',
+      roadmapMilestoneSummaryLabel: '概要（任意）',
+      roadmapMilestoneQuarterLabel: '目標四半期',
+      roadmapMilestoneStatusLabel: 'ステータス',
+      roadmapMilestoneCategoryLabel: 'カテゴリ（任意）',
+      roadmapMilestoneLinkLabel: '参照 URL（任意）',
+      roadmapSaveButton: 'ロードマップに追加',
+      roadmapCycleStatusHint: 'クリックでステータス変更',
+      roadmapDeleteButton: 'マイルストーンを削除',
+      roadmapOpenLink: '詳細を見る',
+      roadmapValidationTitleRequired: 'タイトルは3文字以上で入力してください。',
+      roadmapValidationUrlInvalid: '有効な http:// または https:// URL を入力してください。',
     },
     submit: {
       title: '新しいプロジェクトを登録',
@@ -4679,6 +5658,202 @@ export const UI_STRINGS: Record<
       showOriginal: '原文を表示',
       showTranslated: '翻訳を表示',
       translationErrorNotice: 'リアルタイム翻訳を利用できないため、GitHub の原文説明を表示しています。',
+    },
+    submittedProjects: {
+      title: 'サイト登録プロジェクト一覧',
+      subtitle: 'このサイトの「登録」から直接投稿されたプロジェクトだけを厳選し、すべて一覧表示します。',
+      badgeLabel: 'サイト登録済み',
+      kpiTotalLabel: '登録プロジェクト数',
+      kpiDemoReadyLabel: 'ライブデモ対応',
+      kpiTotalLikesLabel: '累計いいね',
+      kpiTotalBookmarksLabel: '累計ブックマーク',
+      searchPlaceholder: '登録済みプロジェクト名・メイカー・タグを検索...',
+      sortLabel: '並び替え',
+      sortRecentAdded: '新着登録順',
+      sortRecentUpdated: '最近更新順',
+      sortMostLikes: 'いいね順',
+      sortMostBookmarks: 'ブックマーク順',
+      sortMostStars: 'GitHub スター順',
+      allTypesTab: 'すべて',
+      showingAllSuffix: '件の登録プロジェクトを全件表示中',
+      submitCtaButton: '新規プロジェクト登録',
+      emptyTitle: 'まだサイトに登録されたプロジェクトはありません',
+      emptyBody: '「プロジェクト登録」から投稿すると、このゴールドのプロジェクト一覧にすぐ表示されます。',
+      emptyFilteredTitle: '条件に一致する登録プロジェクトがありません',
+      emptyFilteredBody: '検索キーワードや種類フィルターをリセットしてすべての登録プロジェクトを確認してください。',
+      resetFilterButton: 'フィルターをリセット',
+      registeredOnlyNotice: 'キュレーションシードや GitHub Top 100 の自動収集は除外し、「登録」で投稿されたプロジェクトのみを表示しています。',
+    },
+    authGate: {
+      likeTitle: 'いいねはログインユーザーのみ利用できます',
+      likeBody: 'Google アカウントでログインすると、プロジェクトにいいねを残してコミュニティ指標に反映できます。',
+      bookmarkTitle: 'ブックマークはログインユーザーのみ利用できます',
+      bookmarkBody: 'Google アカウントでログインすると、気になるプロジェクトをアカウントに保存していつでも確認できます。',
+      projectContextPrefix: '選択中のプロジェクト',
+      signInButton: 'Google ログイン',
+      cancelButton: '閉じる',
+      signInRequiredTooltip: 'ログインが必要',
+      bookmarksSignInNotice: 'ブックマーク一覧といいね機能は Google ログイン済みユーザーのみ利用できます。',
+      likeSignInBadge: 'ログイン後にいいね・ブックマーク可能',
+      suspendedTitle: 'アカウントの利用権限が停止されています',
+      suspendedBody: '管理者によりプロジェクトの登録・編集・いいね・ブックマーク・通報機能が制限されています。',
+      suspendedReasonLabel: '停止理由',
+    },
+    admin: {
+      pageTitle: '統合管理コンソール',
+      pageSubtitle: '会員権限の制御、登録プロジェクトの審査・統計、リアルタイム訪問者トラフィックを一元管理します。',
+      badgeFixedAdmin: '特権管理者',
+      accessDeniedTitle: '管理者専用ページです',
+      accessDeniedBody: 'この管理コンソールは、指定されたメール認証済みの管理者アカウントでのみアクセスできます。',
+      accessDeniedRequiredAccount: '許可された管理者アカウント',
+      backHomeButton: 'ホームへ戻る',
+      refreshButton: '統計を更新',
+      tabs: {
+        overview: '運営概要',
+        members: '会員管理',
+        projects: 'プロジェクト・審査',
+        visitors: '訪問者統計',
+      },
+      kpi: {
+        totalMembers: '総会員数',
+        activeMembers: '有効会員',
+        suspendedMembers: '利用停止中',
+        newLast7Days: '直近7日登録',
+        liveProjects: '登録プロジェクト',
+        curatedSeeds: 'キュレーション',
+        totalEngagement: '累計いいね・保存',
+        todayVisitors: '本日の訪問者',
+        todayPageViews: '本日のPV',
+        last7dVisitors: '直近7日訪問者',
+        avgViewsPerSession: '平均閲覧数/回',
+        openModeration: '未対応キュー',
+      },
+      overview: {
+        visitorTrendTitle: '直近14日間の訪問者・PV推移',
+        submissionsTrendTitle: '直近14日間の新規登録推移',
+        moderationQueueTitle: '対応待ちモデレーション',
+        topProjectsTitle: 'エンゲージメント上位プロジェクト',
+        categoryMixTitle: '登録プロジェクト種別内訳',
+        noModerationItems: '未対応の通報や所有権申請はありません。',
+        visitorsLegend: 'ユニーク訪問',
+        pageViewsLegend: 'ページビュー',
+        submissionsLegend: '新規登録',
+      },
+      members: {
+        searchPlaceholder: '名前、メール、ハンドル、UID検索...',
+        statusFilterAll: 'すべてのステータス',
+        statusFilterActive: '有効',
+        statusFilterSuspended: '利用停止',
+        roleFilterAll: 'すべての権限',
+        roleFilterAdmin: '管理者',
+        roleFilterMember: '一般会員',
+        sortLastLogin: '最終ログイン順',
+        sortNewest: '新規登録順',
+        sortMostLogins: 'ログイン回数順',
+        sortName: '名前順',
+        colMember: '会員情報',
+        colRole: '権限',
+        colStatus: '状態',
+        colProjects: '登録数',
+        colLogins: 'ログイン',
+        colLastLogin: '最終アクセス',
+        colActions: '操作',
+        roleAdmin: '管理者',
+        roleMember: '会員',
+        statusActive: '有効',
+        statusSuspended: '停止中',
+        statusDeleted: '削除済み',
+        actionDetail: '詳細',
+        actionSuspend: '利用停止',
+        actionReactivate: '権限復元',
+        actionDelete: '削除',
+        protectedAdminLabel: '保護済み',
+        emptyMessage: '条件に一致する会員が見つかりません。',
+        detailTitle: '会員詳細プロフィール',
+        detailUid: 'Firebase UID',
+        detailEmail: 'メールアドレス',
+        detailProvider: '認証プロバイダ',
+        detailJoined: '登録日時',
+        detailLastLogin: '最終ログイン',
+        detailLastPage: '最終閲覧タブ',
+        detailLoginCount: '累計ログイン',
+        detailSuspensionInfo: '利用停止履歴',
+        detailReason: '理由',
+        detailSuspendedBy: '実行管理者',
+        detailSuspendedAt: '停止日時',
+        detailOwnedProjects: '所有プロジェクト',
+        detailNoOwnedProjects: '登録済みプロジェクトはまだありません。',
+        detailUserReportsClaims: '通報・所有権申請履歴',
+        suspendModalTitle: '会員の利用権限を停止',
+        suspendModalSubtitle: '利用を停止すると、プロジェクト登録・編集・いいね・保存・通報が直ちに制限されます。',
+        suspendReasonLabel: '停止理由',
+        suspendReasonPlaceholder: '例：スパム投稿の繰り返し、利用規約違反など',
+        suspendPresetSpam: 'スパム・宣伝目的の投稿',
+        suspendPresetAbuse: '不正アクセス・悪用',
+        suspendPresetPolicy: 'ガイドライン違反',
+        suspendConfirmButton: '利用停止を実行',
+        reactivateConfirmNotice: '会員の利用権限を有効に復元しました。',
+        deleteModalTitle: '会員データを完全削除',
+        deleteModalWarning: '会員ディレクトリ・プロフィール・いいね・ブックマークを Firestore から完全削除します。この操作は取り消せません。',
+        deleteCascadeProjectsLabel: 'この会員が登録したプロジェクトも同時に削除する',
+        deleteConfirmButton: '完全削除を実行',
+        cancelButton: 'キャンセル',
+        closeButton: '閉じる',
+      },
+      projects: {
+        searchPlaceholder: 'プロジェクト名、スラッグ、メイカー検索...',
+        filterAll: 'すべて表示',
+        filterLiveOnly: 'ユーザー登録のみ',
+        filterSeedsOnly: 'シードのみ',
+        colProject: 'プロジェクト',
+        colMaker: 'メイカー',
+        colType: '種別',
+        colVerification: '認証状態',
+        colEngagement: '反応・スター',
+        colUpdated: '更新日時',
+        colActions: '操作',
+        liveBadge: '登録済み',
+        seedBadge: 'シード',
+        verifyVerified: '認証済み',
+        verifyPending: '審査中',
+        verifyUnverified: '未認証',
+        actionView: '表示',
+        actionEdit: '編集',
+        actionDelete: '削除',
+        deleteConfirmLabel: '削除確認',
+        claimsQueueTitle: '所有権認証申請',
+        reportsQueueTitle: 'プロジェクト通報一覧',
+        approveClaim: '承認',
+        rejectClaim: '却下',
+        markReviewed: '確認中',
+        markResolved: '解決済み',
+        reopenReport: '再開',
+        emptyProjects: '一致するプロジェクトがありません。',
+        emptyClaims: '所有権申請はありません。',
+        emptyReports: '通報はありません。',
+      },
+      visitors: {
+        dailyTrendTitle: '日別訪問者・PV推移（直近14日）',
+        pageBreakdownTitle: 'タブ別アクセス分布',
+        deviceBreakdownTitle: 'デバイス種別内訳',
+        languageBreakdownTitle: 'UI言語別内訳',
+        authSplitTitle: 'ログイン会員 vs ゲスト訪問者',
+        recentSessionsTitle: '最近の訪問セッション',
+        authLabel: 'ログイン会員',
+        guestLabel: 'ゲスト',
+        deviceDesktop: 'デスクトップ',
+        deviceMobile: 'モバイル',
+        deviceTablet: 'タブレット',
+        colSession: 'セッションID',
+        colVisitorType: '区分',
+        colDeviceLang: 'デバイス・言語',
+        colLastPage: '閲覧ページ',
+        colPageViews: '閲覧数',
+        colReferrer: '参照元',
+        colLastSeen: '最終アクティブ',
+        directReferrer: '直接アクセス',
+        emptySessions: '記録された訪問セッションはまだありません。',
+      },
     },
   },
 };

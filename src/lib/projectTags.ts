@@ -248,6 +248,57 @@ export function collectAvailableTagFacets(
   return facets;
 }
 
+/**
+ * Collects all unique tags across every project in the catalog (both canonical and custom tags),
+ * ranked by matching project count descending, for the horizontal scrollable tag cloud.
+ */
+export function collectTagCloudItems(
+  projects: ReadonlyArray<CatalogProject>,
+  selectedTags: ReadonlyArray<string> = []
+): ProjectTagFacet[] {
+  const uniqueByLower = new Map<string, { tag: string; isCanonical: boolean }>();
+
+  for (const project of projects) {
+    const projectTags = getProjectTags(project, 24);
+    for (const rawTag of projectTags) {
+      const trimmed = rawTag.trim();
+      if (!trimmed) continue;
+      const canonical = resolveCanonicalCategoryTag(trimmed);
+      const label = canonical ?? trimmed;
+      const lower = label.toLowerCase();
+      if (!uniqueByLower.has(lower)) {
+        uniqueByLower.set(lower, { tag: label, isCanonical: Boolean(canonical) });
+      }
+    }
+  }
+
+  for (const selected of selectedTags) {
+    const trimmed = selected.trim();
+    if (!trimmed) continue;
+    const canonical = resolveCanonicalCategoryTag(trimmed);
+    const label = canonical ?? trimmed;
+    const lower = label.toLowerCase();
+    if (!uniqueByLower.has(lower)) {
+      uniqueByLower.set(lower, { tag: label, isCanonical: Boolean(canonical) });
+    }
+  }
+
+  const facets: ProjectTagFacet[] = [];
+  for (const entry of uniqueByLower.values()) {
+    const count = projects.filter((p) => matchesSingleCategoryOrTag(p, entry.tag)).length;
+    facets.push({
+      tag: entry.tag,
+      count,
+      isCanonical: entry.isCanonical,
+    });
+  }
+
+  return facets.sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;
+    return a.tag.localeCompare(b.tag);
+  });
+}
+
 export function toggleTagSelection(
   currentTags: ReadonlyArray<string>,
   targetTag: string

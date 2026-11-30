@@ -57,4 +57,20 @@ test('parseUrlState safely ignores invalid enum parameters, normalizes tags, and
   });
   assert.equal(starsUrl, '?tab=stars');
   assert.equal(parseUrlState(starsUrl).tab, 'stars');
+
+  const projectsUrl = serializeUrlState({
+    tab: 'projects',
+    projectSlug: null,
+    filters: DEFAULT_SEARCH_FILTERS,
+  });
+  assert.equal(projectsUrl, '?tab=projects');
+  assert.equal(parseUrlState(projectsUrl).tab, 'projects');
+
+  const adminUrl = serializeUrlState({
+    tab: 'admin',
+    projectSlug: null,
+    filters: DEFAULT_SEARCH_FILTERS,
+  });
+  assert.equal(adminUrl, '?tab=admin');
+  assert.equal(parseUrlState(adminUrl).tab, 'admin');
 });

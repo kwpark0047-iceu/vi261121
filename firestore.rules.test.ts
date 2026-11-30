@@ -48,3 +48,23 @@ test('firestore.rules supports mobile_app contentType and validates optional mob
   assert.match(rulesSource, /'mobileConfig', 'updatedAt'/);
 });
 
+test('firestore.rules enforces verified user ownership and strict schema for user likes and bookmarks', () => {
+  assert.match(rulesSource, /function isValidUserLike\(data, userId, projectId\)/);
+  assert.match(rulesSource, /match \/users\/\{userId\}\/likes\/\{projectId\}/);
+  assert.match(rulesSource, /match \/users\/\{userId\}\/bookmarks\/\{projectId\}/);
+  assert.match(rulesSource, /isValidUserLike\(incoming\(\), userId, projectId\)/);
+  assert.match(rulesSource, /isValidBookmark\(incoming\(\), userId, projectId\)/);
+  assert.match(rulesSource, /allow list: if isSignedIn\(\) && \(resource\.data\.userId == request\.auth\.uid \|\| isAdmin\(\)\);/);
+});
+
+test('firestore.rules fixes kwpark0047@gmail.com as admin and enforces suspension and memberDirectory/visitorSessions rules', () => {
+  assert.match(rulesSource, /request\.auth\.token\.email == 'kwpark0047@gmail\.com'/);
+  assert.doesNotMatch(rulesSource, /kwpark0047@iceu\.kr/);
+  assert.match(rulesSource, /function isNotSuspended\(\)/);
+  assert.match(rulesSource, /function isValidMemberRecord\(data, userId\)/);
+  assert.match(rulesSource, /match \/memberDirectory\/\{userId\}/);
+  assert.match(rulesSource, /allow list: if isAdmin\(\);/);
+  assert.match(rulesSource, /function isValidVisitorSession\(data, sessionId\)/);
+  assert.match(rulesSource, /match \/visitorSessions\/\{sessionId\}/);
+  assert.match(rulesSource, /allow list: if isSignedIn\(\) && \(resource\.data\.uid == request\.auth\.uid \|\| isAdmin\(\)\);/);
+});

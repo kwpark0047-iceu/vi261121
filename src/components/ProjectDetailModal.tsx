@@ -92,6 +92,7 @@ import { ProjectGrowthChart } from './ProjectGrowthChart';
 import { ProjectHighlightBadges } from './ProjectHighlightBadges';
 import { ProjectInsightsDashboard } from './ProjectInsightsDashboard';
 import { ProjectMilestoneTimeline } from './ProjectMilestoneTimeline';
+import { ProjectRoadmapSection } from './ProjectRoadmapSection';
 import { RecentGitHubActivitySection } from './RecentGitHubActivitySection';
 import { RepositoryLanguageChart } from './RepositoryLanguageChart';
 import {
@@ -1062,6 +1063,22 @@ export function ProjectDetailModal({
             </form>
           )}
 
+          {/* Development Transparency Roadmap (Verified Projects) */}
+          <ProjectRoadmapSection
+            project={project}
+            makerVerification={makerVerification}
+            language={language}
+            user={user}
+            onOpenClaimForm={() => {
+              setActiveActionForm('claim');
+              window.requestAnimationFrame(() => {
+                document
+                  .querySelector('[data-testid="detail-claim-form"]')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              });
+            }}
+          />
+
           {/* Interactive Mobile Device Demo & QR Viewer */}
           {showMobileDemoViewer && (
             <MobileDeviceDemoViewer
@@ -1097,6 +1114,7 @@ export function ProjectDetailModal({
             language={language}
             isLiked={isLiked}
             isBookmarked={isBookmarked}
+            authRequired={!user}
             onToggleLike={onToggleLike}
             onToggleBookmark={onToggleBookmark}
           />
@@ -1191,6 +1209,17 @@ export function ProjectDetailModal({
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"
+                  data-testid="detail-like-btn"
+                  title={
+                    !user
+                      ? `${cardCopy.likeAction} (${UI_STRINGS[language].authGate.signInRequiredTooltip})`
+                      : cardCopy.likeAction
+                  }
+                  aria-label={
+                    !user
+                      ? `${cardCopy.likeAction} (${UI_STRINGS[language].authGate.signInRequiredTooltip})`
+                      : cardCopy.likeAction
+                  }
                   onClick={() => onToggleLike(project)}
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium ${
                     isLiked
@@ -1204,6 +1233,17 @@ export function ProjectDetailModal({
 
                 <button
                   type="button"
+                  data-testid="detail-bookmark-btn"
+                  title={
+                    !user
+                      ? `${cardCopy.bookmarkAction} (${UI_STRINGS[language].authGate.signInRequiredTooltip})`
+                      : cardCopy.bookmarkAction
+                  }
+                  aria-label={
+                    !user
+                      ? `${cardCopy.bookmarkAction} (${UI_STRINGS[language].authGate.signInRequiredTooltip})`
+                      : cardCopy.bookmarkAction
+                  }
                   onClick={() => onToggleBookmark(project)}
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium ${
                     isBookmarked

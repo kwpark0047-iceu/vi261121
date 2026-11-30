@@ -26,7 +26,9 @@ import {
   type SubmitValidationField,
 } from './validation';
 
-export const ADMIN_EMAIL = 'kwpark0047@iceu.kr';
+import { FIXED_ADMIN_EMAIL, isAdminUser } from './adminAuth';
+
+export const ADMIN_EMAIL = FIXED_ADMIN_EMAIL;
 
 export type ProjectEditPermissionReason =
   | 'owner'
@@ -120,8 +122,7 @@ export const THUMBNAIL_URL_ERROR_COPY: Record<AppLanguage, string> = {
 };
 
 export function isAdminIdentity(user: ProjectEditUserIdentity | null | undefined): boolean {
-  if (!user?.email) return false;
-  return user.email.trim().toLowerCase() === ADMIN_EMAIL;
+  return isAdminUser(user);
 }
 
 /**

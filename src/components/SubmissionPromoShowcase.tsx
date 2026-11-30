@@ -36,6 +36,7 @@ interface SubmissionPromoShowcaseProps {
   language: AppLanguage;
   projects: CatalogProject[];
   likedIds: Set<string>;
+  authRequired?: boolean;
   userClaims?: ReadonlyArray<OwnershipClaimRecord>;
   onOpenDetail: (project: CatalogProject) => void;
   onToggleLike: (project: CatalogProject) => void;
@@ -72,12 +73,14 @@ export function SubmissionPromoShowcase({
   language,
   projects,
   likedIds,
+  authRequired = false,
   userClaims = [],
   onOpenDetail,
   onToggleLike,
   onNavigate,
 }: SubmissionPromoShowcaseProps) {
   const homeCopy = UI_STRINGS[language].home;
+  const authGateCopy = UI_STRINGS[language].authGate;
   const typeLabels = CONTENT_TYPE_LABELS[language];
 
   const [filter, setFilter] = useState<PromoShowcaseFilter>('all');
@@ -313,7 +316,16 @@ export function SubmissionPromoShowcase({
                         <button
                           type="button"
                           onClick={() => onToggleLike(project)}
-                          aria-label={`${UI_STRINGS[language].card.likeAction} ${project.name}`}
+                          title={
+                            authRequired
+                              ? `${UI_STRINGS[language].card.likeAction} (${authGateCopy.signInRequiredTooltip})`
+                              : UI_STRINGS[language].card.likeAction
+                          }
+                          aria-label={
+                            authRequired
+                              ? `${UI_STRINGS[language].card.likeAction} (${authGateCopy.signInRequiredTooltip}): ${project.name}`
+                              : `${UI_STRINGS[language].card.likeAction} ${project.name}`
+                          }
                           className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 font-mono text-xs tabular-nums transition-colors ${
                             isLiked
                               ? 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300'

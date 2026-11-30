@@ -19,6 +19,7 @@ import { parseGitHubLanguagesMap } from './src/lib/languageDistribution.ts';
 import { mapGitHubPullRequestsToEvents } from './src/lib/recentGithubActivity.ts';
 import { parseGitHubRepoSlug } from './src/lib/validation.ts';
 import type {
+  ActivePage,
   AppLanguage,
   GitHubAiTrendingRepo,
   GitHubCommitEvent,
@@ -29,7 +30,10 @@ import type {
   GitHubReleaseEvent,
   GitHubRepoMetadata,
   GitHubTopRepoPreset,
+  VisitorDeviceType,
+  VisitorSessionRecord,
 } from './src/types/vibeatlas.ts';
+import { FIXED_ADMIN_EMAIL } from './src/lib/adminAuth.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -64,6 +68,98 @@ const githubMilestonesCache = new Map<string, MilestonesCacheEntry>();
 const githubRecentActivityCache = new Map<string, RecentActivityCacheEntry>();
 const topStarredCache = new Map<GitHubTopRepoPreset, TopStarredCacheEntry>();
 const TOP_STARRED_CACHE_DIR = path.resolve(__dirname, '.cache');
+const VISITOR_ANALYTICS_PATH = path.join(TOP_STARRED_CACHE_DIR, 'visitor-analytics.json');
+const FIREBASE_CONFIG_PATH = path.resolve(__dirname, 'firebase-applet-config.json');
+
+const VALID_ACTIVE_PAGES: ReadonlySet<ActivePage> = new Set([
+  'home',
+  'projects',
+  'discover',
+  'stars',
+  'maker',
+  'submit',
+  'admin',
+]);
+const VALID_DEVICE_TYPES: ReadonlySet<VisitorDeviceType> = new Set(['desktop', 'mobile', 'tablet']);
+
+let visitorSessionsMem: Map<string, VisitorSessionRecord> | null = null;
+
+function readFirebaseWebApiKey(): string {
+  try {
+    if (!fs.existsSync(FIREBASE_CONFIG_PATH)) return '';
+    const parsed = JSON.parse(fs.readFileSync(FIREBASE_CONFIG_PATH, 'utf8')) as { apiKey?: string };
+    return typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+function loadVisitorSessionsMap(): Map<string, VisitorSessionRecord> {
+  if (visitorSessionsMem) return visitorSessionsMem;
+  const map = new Map<string, VisitorSessionRecord>();
+  try {
+    if (fs.existsSync(VISITOR_ANALYTICS_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(VISITOR_ANALYTICS_PATH, 'utf8')) as unknown;
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (item && typeof item === 'object' && typeof (item as VisitorSessionRecord).sessionId === 'string') {
+            const rec = item as VisitorSessionRecord;
+            map.set(rec.sessionId, rec);
+          }
+        }
+      }
+    }
+  } catch {
+    // Start fresh if analytics disk store is unreadable
+  }
+  visitorSessionsMem = map;
+  return map;
+}
+
+function persistVisitorSessionsMap(map: Map<string, VisitorSessionRecord>): void {
+  try {
+    fs.mkdirSync(TOP_STARRED_CACHE_DIR, { recursive: true });
+    const sorted = Array.from(map.values())
+      .sort((a, b) => (Date.parse(b.updatedAtIso) || 0) - (Date.parse(a.updatedAtIso) || 0))
+      .slice(0, 5000);
+    fs.writeFileSync(VISITOR_ANALYTICS_PATH, JSON.stringify(sorted), 'utf8');
+  } catch {
+    // Non-fatal disk persistence failure
+  }
+}
+
+async function verifyAdminIdToken(idToken: string): Promise<{ ok: true; email: string } | { ok: false; status: number; error: string }> {
+  const apiKey = readFirebaseWebApiKey();
+  if (!apiKey) {
+    return { ok: false, status: 500, error: 'Firebase API key unavailable for token verification.' };
+  }
+  try {
+    const resp = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      }
+    );
+    if (!resp.ok) {
+      return { ok: false, status: 401, error: 'Invalid or expired authentication token.' };
+    }
+    const payload = (await resp.json()) as {
+      users?: Array<{ email?: string; emailVerified?: boolean }>;
+    };
+    const userObj = payload.users?.[0];
+    if (!userObj || !userObj.emailVerified || !userObj.email) {
+      return { ok: false, status: 403, error: 'Verified admin account required.' };
+    }
+    if (userObj.email.trim().toLowerCase() !== FIXED_ADMIN_EMAIL) {
+      return { ok: false, status: 403, error: 'Forbidden: administrator privileges required.' };
+    }
+    return { ok: true, email: userObj.email };
+  } catch {
+    return { ok: false, status: 502, error: 'Failed to verify administrator token.' };
+  }
+}
 
 let serverRateLimitUntilMs = 0;
 let serverRateLimitResetIso: string | null = null;
@@ -1513,6 +1609,89 @@ async function createApp() {
         translatedCount,
       });
     }
+  });
+
+  app.post('/api/analytics/visit', (req: Request, res: Response) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const sessionId = typeof body.sessionId === 'string' ? body.sessionId.trim() : '';
+    const dateKey = typeof body.dateKey === 'string' ? body.dateKey.trim() : '';
+    const pageRaw = typeof body.page === 'string' ? body.page.trim() : 'home';
+    const deviceRaw = typeof body.deviceType === 'string' ? body.deviceType.trim() : 'desktop';
+    const langRaw = typeof body.language === 'string' ? body.language.trim() : 'ko';
+    const isAuthenticated = Boolean(body.isAuthenticated);
+    const uid = typeof body.uid === 'string' ? body.uid.trim().slice(0, 128) : '';
+    const referrerHost = typeof body.referrerHost === 'string' ? body.referrerHost.trim().slice(0, 120) : '';
+
+    if (!/^[a-zA-Z0-9_-]{4,128}$/.test(sessionId) || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+      res.status(400).json({ error: 'Invalid visitor session payload.' });
+      return;
+    }
+
+    const page: ActivePage = VALID_ACTIVE_PAGES.has(pageRaw as ActivePage)
+      ? (pageRaw as ActivePage)
+      : 'home';
+    const deviceType: VisitorDeviceType = VALID_DEVICE_TYPES.has(deviceRaw as VisitorDeviceType)
+      ? (deviceRaw as VisitorDeviceType)
+      : 'desktop';
+    const language: AppLanguage = isValidAppLanguage(langRaw) ? langRaw : 'ko';
+
+    const nowIso = new Date().toISOString();
+    const map = loadVisitorSessionsMap();
+    const existing = map.get(sessionId);
+
+    if (existing) {
+      const visitedPages = Array.from(new Set([...existing.visitedPages, page])).slice(0, 10);
+      map.set(sessionId, {
+        ...existing,
+        uid: uid || existing.uid,
+        isAuthenticated: existing.isAuthenticated || isAuthenticated,
+        deviceType,
+        language,
+        lastPage: page,
+        visitedPages,
+        pageViews: Math.min(1000, (existing.pageViews || 1) + 1),
+        updatedAtIso: nowIso,
+      });
+    } else {
+      map.set(sessionId, {
+        sessionId,
+        dateKey,
+        uid,
+        isAuthenticated,
+        deviceType,
+        language,
+        lastPage: page,
+        visitedPages: [page],
+        pageViews: 1,
+        referrerHost,
+        createdAtIso: nowIso,
+        updatedAtIso: nowIso,
+      });
+    }
+
+    persistVisitorSessionsMap(map);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/analytics/summary', async (req: Request, res: Response) => {
+    const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!token) {
+      res.status(401).json({ error: 'Missing bearer token.' });
+      return;
+    }
+
+    const verified = await verifyAdminIdToken(token);
+    if (!verified.ok) {
+      res.status(verified.status).json({ error: verified.error });
+      return;
+    }
+
+    const map = loadVisitorSessionsMap();
+    const sessions = Array.from(map.values()).sort(
+      (a, b) => (Date.parse(b.updatedAtIso) || 0) - (Date.parse(a.updatedAtIso) || 0)
+    );
+    res.json({ sessions });
   });
 
   app.use('/api', (_req: Request, res: Response) => {

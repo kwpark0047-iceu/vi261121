@@ -22,22 +22,47 @@ import {
 } from './lib/authErrors';
 import { activeFirebaseProjectId, auth, googleAuthProvider } from './lib/firebase';
 import {
+  adminDeleteMember,
+  adminResolveClaim,
+  adminUpdateMemberStatus,
+  adminUpdateProjectVerification,
+  adminUpdateReportStatus,
   createFirestoreProject,
   deleteFirestoreProject,
   submitOwnershipClaimToFirestore,
   submitReportToFirestore,
   subscribeNewsletterInFirestore,
+  subscribeToAllClaims,
+  subscribeToAllMembers,
+  subscribeToAllReports,
+  subscribeToCurrentMemberRecord,
   subscribeToFirestoreProjects,
   subscribeToGlobalProjectActivities,
   subscribeToUserBookmarks,
   subscribeToUserClaims,
+  subscribeToUserLikes,
   subscribeToUserReports,
+  subscribeToVisitorSessions,
   syncSignedInUserProfile,
+  syncVisitorSessionToFirestore,
   toggleFirestoreBookmark,
   toggleFirestoreLike,
   updateProjectGitHubStats,
   updateProjectInFirestore,
 } from './lib/firestoreRepo';
+import { canMemberPerformAction, isAdminUser, isMemberSuspended } from './lib/adminAuth';
+import { mergeVisitorSessions } from './lib/adminAnalytics';
+import {
+  buildVisitorVisitPayload,
+  fetchServerVisitorAnalytics,
+  loadLocalVisitorSessions,
+  postVisitorHitToServer,
+  recordVisitorSessionLocally,
+} from './lib/visitorTracker';
+import {
+  computeAuthenticatedEngagementSets,
+  resolveEngagementAuthGuard,
+} from './lib/engagementAuth';
 import {
   canUserEditProject,
   type FirestoreProjectUpdatePayload,
@@ -66,27 +91,33 @@ import type {
   CatalogProject,
   GitHubRankedRepo,
   GitHubRepoMetadata,
+  MemberRecord,
   OwnershipClaimRecord,
   ProjectActivityRecord,
   ProjectReportRecord,
   SearchFilters,
+  VisitorSessionRecord,
 } from './types/vibeatlas';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { TopNav } from './components/TopNav';
 import { WorkspaceBar } from './components/WorkspaceBar';
 import { HomePage } from './components/HomePage';
+import { SubmittedProjectsPage } from './components/SubmittedProjectsPage';
 import { DiscoverPage } from './components/DiscoverPage';
 import { GitHubStarsPage } from './components/GitHubStarsPage';
 import { SubmitProjectPage } from './components/SubmitProjectPage';
 import { MakerDashboardPage } from './components/MakerDashboardPage';
+import { AdminDashboardPage } from './components/AdminDashboardPage';
 import { ProjectDetailModal } from './components/ProjectDetailModal';
 import { EditProjectModal } from './components/EditProjectModal';
 import { AuthErrorBanner } from './components/AuthErrorBanner';
+import {
+  AuthRequiredModal,
+  type AuthRequiredPromptState,
+} from './components/AuthRequiredModal';
 
 const STORAGE_LANG_KEY = 'vibeatlas_lang_v1';
 const STORAGE_THEME_KEY = 'vibeatlas_theme_v1';
-const STORAGE_GUEST_BOOKMARKS_KEY = 'vibeatlas_guest_bookmarks_v1';
-const STORAGE_GUEST_LIKES_KEY = 'vibeatlas_guest_likes_v1';
 const STORAGE_GH_CACHE_KEY = 'vibeatlas_gh_cache_v1';
 
 function readGithubSessionCache(): Record<string, GitHubRepoMetadata> {
@@ -97,17 +128,6 @@ function readGithubSessionCache(): Record<string, GitHubRepoMetadata> {
     return parsed && typeof parsed === 'object' ? (parsed as Record<string, GitHubRepoMetadata>) : {};
   } catch {
     return {};
-  }
-}
-
-function readLocalSet(key: string): Set<string> {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return new Set();
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set();
-  } catch {
-    return new Set();
   }
 }
 
@@ -154,13 +174,13 @@ export default function App() {
   const [snapshotRevision, setSnapshotRevision] = useState<number>(0);
   const [isLoadingCatalog] = useState<boolean>(false);
 
-  const [guestBookmarks, setGuestBookmarks] = useState<Set<string>>(() =>
-    readLocalSet(STORAGE_GUEST_BOOKMARKS_KEY)
-  );
-  const [guestLikes, setGuestLikes] = useState<Set<string>>(() =>
-    readLocalSet(STORAGE_GUEST_LIKES_KEY)
-  );
+  const [authGatePrompt, setAuthGatePrompt] = useState<AuthRequiredPromptState | null>(null);
+  const [firestoreLikes, setFirestoreLikes] = useState<Set<string>>(new Set());
   const [firestoreBookmarks, setFirestoreBookmarks] = useState<Set<string>>(new Set());
+  const [optimisticLikes, setOptimisticLikes] = useState<Map<string, boolean>>(() => new Map());
+  const [optimisticBookmarks, setOptimisticBookmarks] = useState<Map<string, boolean>>(
+    () => new Map()
+  );
   const [userReports, setUserReports] = useState<ProjectReportRecord[]>([]);
   const [userClaims, setUserClaims] = useState<OwnershipClaimRecord[]>([]);
   const [firestoreActivities, setFirestoreActivities] = useState<ProjectActivityRecord[]>([]);
@@ -175,6 +195,35 @@ export default function App() {
   const [webAppTranslationsByLang, setWebAppTranslationsByLang] = useState<
     Partial<Record<AppLanguage, Record<number, string>>>
   >({});
+
+  const [currentMemberRecord, setCurrentMemberRecord] = useState<MemberRecord | null>(null);
+  const [allMembers, setAllMembers] = useState<MemberRecord[]>([]);
+  const [allReports, setAllReports] = useState<ProjectReportRecord[]>([]);
+  const [allClaims, setAllClaims] = useState<OwnershipClaimRecord[]>([]);
+  const [firestoreVisitorSessions, setFirestoreVisitorSessions] = useState<VisitorSessionRecord[]>([]);
+  const [serverVisitorSessions, setServerVisitorSessions] = useState<VisitorSessionRecord[]>([]);
+  const [localVisitorSessions, setLocalVisitorSessions] = useState<VisitorSessionRecord[]>(() =>
+    loadLocalVisitorSessions()
+  );
+  const [visitorLoading, setVisitorLoading] = useState<boolean>(false);
+
+  const isAdmin = useMemo(
+    () => isAdminUser(user, currentMemberRecord),
+    [user, currentMemberRecord]
+  );
+  const memberSuspended = useMemo(
+    () => !isAdmin && isMemberSuspended(currentMemberRecord),
+    [isAdmin, currentMemberRecord]
+  );
+  const mergedVisitorSessions = useMemo(
+    () =>
+      mergeVisitorSessions(
+        serverVisitorSessions,
+        firestoreVisitorSessions,
+        localVisitorSessions
+      ),
+    [serverVisitorSessions, firestoreVisitorSessions, localVisitorSessions]
+  );
 
   // Theme & Language sync
   useEffect(() => {
@@ -291,20 +340,130 @@ export default function App() {
 
   useEffect(() => {
     if (!user) {
+      setCurrentMemberRecord(null);
+      setFirestoreLikes(new Set());
       setFirestoreBookmarks(new Set());
+      setOptimisticLikes(new Map());
+      setOptimisticBookmarks(new Map());
       setUserReports([]);
       setUserClaims([]);
       return;
     }
-    const unsubBookmarks = subscribeToUserBookmarks(user.uid, setFirestoreBookmarks);
+    setAuthGatePrompt(null);
+    const unsubMember = subscribeToCurrentMemberRecord(user.uid, setCurrentMemberRecord);
+    const unsubLikes = subscribeToUserLikes(user.uid, (nextLikes) => {
+      setFirestoreLikes(nextLikes);
+      setOptimisticLikes((prev) => {
+        if (prev.size === 0) return prev;
+        const next = new Map(prev);
+        for (const [id, expected] of prev.entries()) {
+          if (nextLikes.has(id) === expected) next.delete(id);
+        }
+        return next.size === prev.size ? prev : next;
+      });
+    });
+    const unsubBookmarks = subscribeToUserBookmarks(user.uid, (nextBookmarks) => {
+      setFirestoreBookmarks(nextBookmarks);
+      setOptimisticBookmarks((prev) => {
+        if (prev.size === 0) return prev;
+        const next = new Map(prev);
+        for (const [id, expected] of prev.entries()) {
+          if (nextBookmarks.has(id) === expected) next.delete(id);
+        }
+        return next.size === prev.size ? prev : next;
+      });
+    });
     const unsubReports = subscribeToUserReports(user.uid, setUserReports);
     const unsubClaims = subscribeToUserClaims(user.uid, setUserClaims);
     return () => {
+      unsubMember();
+      unsubLikes();
       unsubBookmarks();
       unsubReports();
       unsubClaims();
     };
   }, [user]);
+
+  const lastTrackedVisitKeyRef = useRef<string>('');
+  useEffect(() => {
+    const uid = user?.uid || 'guest';
+    const trackKey = `${activePage}::${uid}`;
+    if (lastTrackedVisitKeyRef.current === trackKey) return;
+    lastTrackedVisitKeyRef.current = trackKey;
+
+    const payload = buildVisitorVisitPayload({
+      page: activePage,
+      language,
+      uid: user?.uid,
+    });
+    setLocalVisitorSessions(recordVisitorSessionLocally(payload));
+    void postVisitorHitToServer(payload);
+    if (user && user.uid && user.emailVerified !== false) {
+      void syncVisitorSessionToFirestore(user, payload);
+    }
+  }, [activePage, language, user]);
+
+  const loadAdminServerAnalytics = useCallback(async () => {
+    if (!user || !isAdmin) return;
+    setVisitorLoading(true);
+    try {
+      const idToken = await user.getIdToken();
+      const sessions = await fetchServerVisitorAnalytics(idToken);
+      setServerVisitorSessions(sessions);
+    } catch {
+      // fallback to firestore + local analytics
+    } finally {
+      setVisitorLoading(false);
+    }
+  }, [user, isAdmin]);
+
+  useEffect(() => {
+    if (!user || !isAdmin) {
+      setAllMembers([]);
+      setAllReports([]);
+      setAllClaims([]);
+      setFirestoreVisitorSessions([]);
+      setServerVisitorSessions([]);
+      return;
+    }
+    const unsubMembers = subscribeToAllMembers(setAllMembers, (err) =>
+      console.error('Admin members listener error:', err)
+    );
+    const unsubAllReports = subscribeToAllReports(setAllReports, (err) =>
+      console.error('Admin reports listener error:', err)
+    );
+    const unsubAllClaims = subscribeToAllClaims(setAllClaims, (err) =>
+      console.error('Admin claims listener error:', err)
+    );
+    const unsubVisitorSessions = subscribeToVisitorSessions(setFirestoreVisitorSessions, (err) =>
+      console.error('Admin visitor sessions listener error:', err)
+    );
+    void loadAdminServerAnalytics();
+    return () => {
+      unsubMembers();
+      unsubAllReports();
+      unsubAllClaims();
+      unsubVisitorSessions();
+    };
+  }, [user, isAdmin, loadAdminServerAnalytics]);
+
+  useEffect(() => {
+    if (isAdmin && activePage === 'admin') {
+      void loadAdminServerAnalytics();
+    }
+  }, [isAdmin, activePage, loadAdminServerAnalytics]);
+
+  const { likedIds: effectiveLikes, bookmarkedIds: effectiveBookmarks } = useMemo(
+    () =>
+      computeAuthenticatedEngagementSets({
+        user,
+        firestoreLikes,
+        firestoreBookmarks,
+        optimisticLikes,
+        optimisticBookmarks,
+      }),
+    [user, firestoreLikes, firestoreBookmarks, optimisticLikes, optimisticBookmarks]
+  );
 
   const allProjects = useMemo<CatalogProject[]>(() => {
     const mergedBySlug = new Map<string, CatalogProject>();
@@ -318,8 +477,8 @@ export default function App() {
         githubForks: gh ? gh.forks : seed.githubForks,
         license: resolvedLicense,
         lastSyncedAt: gh ? gh.fetchedAt : seed.lastSyncedAt,
-        likesCount: seed.likesCount + (guestLikes.has(seed.id) ? 1 : 0),
-        bookmarksCount: seed.bookmarksCount + (guestBookmarks.has(seed.id) ? 1 : 0),
+        likesCount: seed.likesCount + (user && effectiveLikes.has(seed.id) ? 1 : 0),
+        bookmarksCount: seed.bookmarksCount + (user && effectiveBookmarks.has(seed.id) ? 1 : 0),
       });
     }
     for (const fsProj of firestoreProjects) {
@@ -335,7 +494,7 @@ export default function App() {
       });
     }
     return Array.from(mergedBySlug.values());
-  }, [firestoreProjects, githubSyncedMap, guestLikes, guestBookmarks]);
+  }, [firestoreProjects, githubSyncedMap, user, effectiveLikes, effectiveBookmarks]);
 
   const loadWebAppTop100 = useCallback(async (forceRefresh = false) => {
     setWebAppsLoading(true);
@@ -456,11 +615,19 @@ export default function App() {
           language !== 'en' && activeText ? activeText : proj.tagline,
         description:
           language !== 'en' && activeText ? activeText : proj.description,
-        likesCount: proj.likesCount + (guestLikes.has(proj.id) ? 1 : 0),
-        bookmarksCount: proj.bookmarksCount + (guestBookmarks.has(proj.id) ? 1 : 0),
+        likesCount: proj.likesCount + (user && effectiveLikes.has(proj.id) ? 1 : 0),
+        bookmarksCount: proj.bookmarksCount + (user && effectiveBookmarks.has(proj.id) ? 1 : 0),
       };
     });
-  }, [webAppTop100Repos, webAppFetchedAt, webAppTranslationsByLang, language, guestLikes, guestBookmarks]);
+  }, [
+    webAppTop100Repos,
+    webAppFetchedAt,
+    webAppTranslationsByLang,
+    language,
+    user,
+    effectiveLikes,
+    effectiveBookmarks,
+  ]);
 
   const discoverProjects = useMemo(
     () =>
@@ -479,12 +646,6 @@ export default function App() {
         : null,
     [selectedSlug, allProjects, webAppTop100Projects]
   );
-
-  const effectiveBookmarks = useMemo(() => {
-    const set = new Set<string>(guestBookmarks);
-    for (const id of firestoreBookmarks) set.add(id);
-    return set;
-  }, [guestBookmarks, firestoreBookmarks]);
 
   const handleSignIn = useCallback(async () => {
     setAuthError(null);
@@ -510,18 +671,29 @@ export default function App() {
 
   const handleToggleLike = useCallback(
     async (project: CatalogProject) => {
-      const currentlyLiked = guestLikes.has(project.id);
-      playUiSound(currentlyLiked ? 'tap' : 'pop');
-      const next = new Set(guestLikes);
-      if (currentlyLiked) next.delete(project.id);
-      else next.add(project.id);
-      setGuestLikes(next);
-      try {
-        localStorage.setItem(STORAGE_GUEST_LIKES_KEY, JSON.stringify(Array.from(next)));
-      } catch {
-        // ignore storage error
+      const guard = resolveEngagementAuthGuard(user, 'like');
+      if (!guard.allowed || !user) {
+        playUiSound('tap');
+        setAuthGatePrompt({ action: 'like', projectName: project.name });
+        return;
       }
-      const actorUid = user?.uid || 'guest';
+      if (!canMemberPerformAction(user, currentMemberRecord).allowed) {
+        playUiSound('tap');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      const currentlyLiked = effectiveLikes.has(project.id);
+      const nextLiked = !currentlyLiked;
+      playUiSound(currentlyLiked ? 'tap' : 'pop');
+
+      setOptimisticLikes((prev) => {
+        const next = new Map(prev);
+        next.set(project.id, nextLiked);
+        return next;
+      });
+
+      const actorUid = user.uid;
       if (currentlyLiked) {
         setLocalActivities(
           removeLocalProjectActivity({ projectId: project.id, type: 'like', actorUid })
@@ -533,7 +705,7 @@ export default function App() {
             projectId: project.id,
             projectSlug: project.slug,
             actorUid,
-            actorName: user?.displayName || '',
+            actorName: user.displayName || '',
             actorHandle: '',
             type: 'like',
             reportReason: '',
@@ -541,22 +713,46 @@ export default function App() {
           })
         );
       }
-      if (user) {
-        try {
-          await toggleFirestoreLike(user, project, currentlyLiked);
-        } catch (err) {
-          console.error('Failed syncing like to Firestore:', err);
-        }
+
+      try {
+        await toggleFirestoreLike(user, project, currentlyLiked);
+      } catch (err) {
+        console.error('Failed syncing like to Firestore:', err);
+        setOptimisticLikes((prev) => {
+          const next = new Map(prev);
+          next.delete(project.id);
+          return next;
+        });
       }
     },
-    [guestLikes, user]
+    [effectiveLikes, user, currentMemberRecord]
   );
 
   const handleToggleBookmark = useCallback(
     async (project: CatalogProject) => {
+      const guard = resolveEngagementAuthGuard(user, 'bookmark');
+      if (!guard.allowed || !user) {
+        playUiSound('tap');
+        setAuthGatePrompt({ action: 'bookmark', projectName: project.name });
+        return;
+      }
+      if (!canMemberPerformAction(user, currentMemberRecord).allowed) {
+        playUiSound('tap');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
       const currentlyBookmarked = effectiveBookmarks.has(project.id);
+      const nextBookmarked = !currentlyBookmarked;
       playUiSound(currentlyBookmarked ? 'tap' : 'bookmark');
-      const actorUid = user?.uid || 'guest';
+
+      setOptimisticBookmarks((prev) => {
+        const next = new Map(prev);
+        next.set(project.id, nextBookmarked);
+        return next;
+      });
+
+      const actorUid = user.uid;
       if (currentlyBookmarked) {
         setLocalActivities(
           removeLocalProjectActivity({ projectId: project.id, type: 'bookmark', actorUid })
@@ -568,7 +764,7 @@ export default function App() {
             projectId: project.id,
             projectSlug: project.slug,
             actorUid,
-            actorName: user?.displayName || '',
+            actorName: user.displayName || '',
             actorHandle: '',
             type: 'bookmark',
             reportReason: '',
@@ -576,24 +772,19 @@ export default function App() {
           })
         );
       }
-      if (user) {
-        try {
-          await toggleFirestoreBookmark(user, project, currentlyBookmarked);
-        } catch (err) {
-          console.error('Failed syncing bookmark to Firestore:', err);
-        }
-      }
-      const next = new Set(guestBookmarks);
-      if (currentlyBookmarked) next.delete(project.id);
-      else next.add(project.id);
-      setGuestBookmarks(next);
+
       try {
-        localStorage.setItem(STORAGE_GUEST_BOOKMARKS_KEY, JSON.stringify(Array.from(next)));
-      } catch {
-        // ignore storage error
+        await toggleFirestoreBookmark(user, project, currentlyBookmarked);
+      } catch (err) {
+        console.error('Failed syncing bookmark to Firestore:', err);
+        setOptimisticBookmarks((prev) => {
+          const next = new Map(prev);
+          next.delete(project.id);
+          return next;
+        });
       }
     },
-    [effectiveBookmarks, guestBookmarks, user]
+    [effectiveBookmarks, user, currentMemberRecord]
   );
 
   const autoSyncedReposRef = useRef<Set<string>>(new Set());
@@ -682,12 +873,15 @@ export default function App() {
       >
     ) => {
       if (!user) throw new Error('Sign in required');
+      if (!canMemberPerformAction(user, currentMemberRecord).allowed) {
+        throw new Error(UI_STRINGS[language].authGate.suspendedTitle);
+      }
       await createFirestoreProject(user, payload);
       playUiSound('sparkle');
-      setActivePage('discover');
+      setActivePage('projects');
       setSelectedSlug(payload.slug);
     },
-    [user]
+    [user, currentMemberRecord, language]
   );
 
   const editingProject = useMemo(
@@ -708,17 +902,21 @@ export default function App() {
 
   const handleOpenEditProject = useCallback(
     (project: CatalogProject) => {
+      if (!canMemberPerformAction(user, currentMemberRecord).allowed) return;
       const permission = canUserEditProject(project, user);
       if (!permission.allowed) return;
       setEditSuccessMessage(null);
       setEditingProjectId(project.id);
     },
-    [user]
+    [user, currentMemberRecord]
   );
 
   const handleSaveProjectUpdate = useCallback(
     async (project: CatalogProject, payload: FirestoreProjectUpdatePayload) => {
       if (!user) throw new Error('Sign in required');
+      if (!canMemberPerformAction(user, currentMemberRecord).allowed) {
+        throw new Error(UI_STRINGS[language].authGate.suspendedTitle);
+      }
       const permission = canUserEditProject(project, user);
       if (!permission.allowed) throw new Error('Unauthorized project edit');
       await updateProjectInFirestore(project.id, payload);
@@ -727,7 +925,7 @@ export default function App() {
         `${UI_STRINGS[language].maker.editSuccessNotice} (${payload.name})`
       );
     },
-    [user, language]
+    [user, currentMemberRecord, language]
   );
 
   const openDetailWithSound = useCallback((project: CatalogProject) => {
@@ -748,6 +946,7 @@ export default function App() {
             language={language}
             activePage={activePage}
             projects={allProjects}
+            isAdmin={isAdmin}
             onNavigate={(page) => {
               setActivePage(page);
               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -780,6 +979,31 @@ export default function App() {
             onNavigate={setActivePage}
           />
 
+          {memberSuspended && (
+            <div
+              role="alert"
+              data-testid="member-suspended-banner"
+              className="border-b border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900 sm:px-6 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200"
+            >
+              <div className="mx-auto flex max-w-7xl flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <strong className="font-semibold">
+                    {UI_STRINGS[language].authGate.suspendedTitle}
+                  </strong>{' '}
+                  <span className="text-rose-800 dark:text-rose-300">
+                    {UI_STRINGS[language].authGate.suspendedBody}
+                  </span>
+                </div>
+                {currentMemberRecord?.suspensionReason && (
+                  <span className="shrink-0 font-medium text-rose-800 dark:text-rose-200">
+                    {UI_STRINGS[language].authGate.suspendedReasonLabel}:{' '}
+                    {currentMemberRecord.suspensionReason}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
           {authError && (
             <AuthErrorBanner
               language={language}
@@ -795,7 +1019,7 @@ export default function App() {
               <HomePage
                 language={language}
                 projects={allProjects}
-                likedIds={guestLikes}
+                likedIds={effectiveLikes}
                 bookmarkedIds={effectiveBookmarks}
                 user={user}
                 userClaims={userClaims}
@@ -816,6 +1040,23 @@ export default function App() {
               />
             )}
 
+            {activePage === 'projects' && (
+              <SubmittedProjectsPage
+                language={language}
+                projects={allProjects}
+                likedIds={effectiveLikes}
+                bookmarkedIds={effectiveBookmarks}
+                authRequired={!user}
+                userClaims={userClaims}
+                recentActivities={localActivities}
+                snapshotRevision={snapshotRevision}
+                onOpenDetail={openDetailWithSound}
+                onToggleLike={(p) => void handleToggleLike(p)}
+                onToggleBookmark={(p) => void handleToggleBookmark(p)}
+                onNavigate={setActivePage}
+              />
+            )}
+
             {activePage === 'discover' && (
               <DiscoverPage
                 language={language}
@@ -825,8 +1066,9 @@ export default function App() {
                 isLoadingWebApps={webAppsLoading}
                 webAppsError={webAppsError}
                 onRetryWebApps={() => void loadWebAppTop100(true)}
-                likedIds={guestLikes}
+                likedIds={effectiveLikes}
                 bookmarkedIds={effectiveBookmarks}
+                authRequired={!user}
                 userClaims={userClaims}
                 recentActivities={localActivities}
                 snapshotRevision={snapshotRevision}
@@ -861,7 +1103,7 @@ export default function App() {
                 language={language}
                 user={user}
                 projects={allProjects}
-                likedIds={guestLikes}
+                likedIds={effectiveLikes}
                 bookmarkedIds={effectiveBookmarks}
                 reports={userReports}
                 claims={userClaims}
@@ -878,6 +1120,32 @@ export default function App() {
                 onDeleteProject={deleteFirestoreProject}
               />
             )}
+
+            {activePage === 'admin' && (
+              <AdminDashboardPage
+                language={language}
+                user={user}
+                isAdmin={isAdmin}
+                members={allMembers}
+                projects={allProjects}
+                reports={allReports}
+                claims={allClaims}
+                visitorSessions={mergedVisitorSessions}
+                visitorLoading={visitorLoading}
+                onRefreshVisitors={() => void loadAdminServerAnalytics()}
+                onNavigate={setActivePage}
+                onOpenDetail={openDetailWithSound}
+                onEditProject={handleOpenEditProject}
+                onDeleteProject={deleteFirestoreProject}
+                onUpdateProjectVerification={adminUpdateProjectVerification}
+                onUpdateMemberStatus={(memberUid, status, reason) =>
+                  adminUpdateMemberStatus(memberUid, status, reason, user?.email || '')
+                }
+                onDeleteMember={adminDeleteMember}
+                onUpdateReportStatus={adminUpdateReportStatus}
+                onResolveClaim={adminResolveClaim}
+              />
+            )}
           </main>
 
           <footer className="border-t border-slate-200/80 bg-white py-6 dark:border-slate-800/80 dark:bg-slate-950">
@@ -892,7 +1160,7 @@ export default function App() {
             allProjects={allProjects}
             language={language}
             user={user}
-            isLiked={selectedProject ? guestLikes.has(selectedProject.id) : false}
+            isLiked={selectedProject ? effectiveLikes.has(selectedProject.id) : false}
             isBookmarked={selectedProject ? effectiveBookmarks.has(selectedProject.id) : false}
             isSyncing={Boolean(selectedProject && syncingProjectId === selectedProject.id)}
             repoMetadata={
@@ -917,6 +1185,9 @@ export default function App() {
             editSuccessMessage={editSuccessMessage}
             onSubmitReport={async (proj, reason, details) => {
               if (!user) throw new Error('Sign in required');
+              if (!canMemberPerformAction(user, currentMemberRecord).allowed) {
+                throw new Error(UI_STRINGS[language].authGate.suspendedTitle);
+              }
               await submitReportToFirestore(user, proj, reason, details);
               playUiSound('sparkle');
               setLocalActivities(
@@ -935,6 +1206,9 @@ export default function App() {
             }}
             onSubmitClaim={async (proj, method, proof) => {
               if (!user) throw new Error('Sign in required');
+              if (!canMemberPerformAction(user, currentMemberRecord).allowed) {
+                throw new Error(UI_STRINGS[language].authGate.suspendedTitle);
+              }
               await submitOwnershipClaimToFirestore(user, proj, method, proof);
               playUiSound('sparkle');
             }}
@@ -957,6 +1231,13 @@ export default function App() {
               setEditingProjectId(null);
             }}
             onSaveProject={handleSaveProjectUpdate}
+          />
+
+          <AuthRequiredModal
+            prompt={authGatePrompt}
+            language={language}
+            onSignIn={() => void handleSignIn()}
+            onClose={() => setAuthGatePrompt(null)}
           />
         </div>
       </MotionConfig>

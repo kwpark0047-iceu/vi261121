@@ -31,9 +31,15 @@ service cloud.firestore {
 
     function isAdmin() {
       return isVerifiedUser() && (
-        request.auth.token.email == 'kwpark0047@iceu.kr' ||
+        request.auth.token.email == 'kwpark0047@gmail.com' ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
+    }
+
+    function isNotSuspended() {
+      return isAdmin() ||
+        !exists(/databases/$(database)/documents/memberDirectory/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/memberDirectory/$(request.auth.uid)).data.status == 'active';
     }
 
     function isValidBoundedString(val, minLen, maxLen) {
@@ -194,6 +200,16 @@ service cloud.firestore {
         data.createdAt == request.time;
     }
 
+    function isValidUserLike(data, userId, projectId) {
+      return data.keys().hasAll(['projectId', 'projectSlug', 'projectName', 'userId', 'createdAt']) &&
+        data.keys().hasOnly(['projectId', 'projectSlug', 'projectName', 'userId', 'createdAt']) &&
+        data.userId == userId &&
+        data.projectId == projectId &&
+        isValidBoundedString(data.projectSlug, 2, 120) &&
+        isValidBoundedString(data.projectName, 1, 120) &&
+        data.createdAt == request.time;
+    }
+
     function isValidReport(data) {
       return data.keys().hasAll(['projectId', 'projectSlug', 'reporterUid', 'reason', 'details', 'status', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly(['projectId', 'projectSlug', 'reporterUid', 'reason', 'details', 'status', 'createdAt', 'updatedAt']) &&
@@ -275,6 +291,63 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidMemberRecord(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'handle', 'photoUrl', 'provider',
+          'role', 'status', 'suspensionReason', 'suspendedBy', 'suspendedAtIso',
+          'loginCount', 'lastPage', 'createdAt', 'lastLoginAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'handle', 'photoUrl', 'provider',
+          'role', 'status', 'suspensionReason', 'suspendedBy', 'suspendedAtIso',
+          'loginCount', 'lastPage', 'createdAt', 'lastLoginAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        isValidBoundedString(data.email, 3, 200) &&
+        isValidBoundedString(data.displayName, 1, 100) &&
+        isValidBoundedString(data.handle, 0, 80) &&
+        isValidOptionalUrl(data.photoUrl) &&
+        data.provider in ['google.com', 'password', 'other'] &&
+        data.role in ['admin', 'member'] &&
+        data.status in ['active', 'suspended', 'deleted'] &&
+        isValidBoundedString(data.suspensionReason, 0, 400) &&
+        isValidBoundedString(data.suspendedBy, 0, 200) &&
+        isValidBoundedString(data.suspendedAtIso, 0, 64) &&
+        data.loginCount is number && data.loginCount >= 1 && data.loginCount <= 1000000 &&
+        data.lastPage in ['home', 'projects', 'discover', 'stars', 'maker', 'submit', 'admin'] &&
+        data.createdAt is timestamp &&
+        data.lastLoginAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVisitorSession(data, sessionId) {
+      return data.keys().hasAll([
+          'sessionId', 'dateKey', 'uid', 'isAuthenticated', 'deviceType',
+          'language', 'lastPage', 'visitedPages', 'pageViews', 'referrerHost',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'sessionId', 'dateKey', 'uid', 'isAuthenticated', 'deviceType',
+          'language', 'lastPage', 'visitedPages', 'pageViews', 'referrerHost',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.sessionId == sessionId &&
+        isValidId(data.sessionId) &&
+        isValidBoundedString(data.dateKey, 10, 10) &&
+        data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        isValidId(data.uid) &&
+        data.isAuthenticated is bool &&
+        data.deviceType in ['desktop', 'mobile', 'tablet'] &&
+        data.language in ['ko', 'en', 'zh', 'ja'] &&
+        data.lastPage in ['home', 'projects', 'discover', 'stars', 'maker', 'submit', 'admin'] &&
+        isValidStringArray(data.visitedPages, 10) &&
+        data.pageViews is number && data.pageViews >= 1 && data.pageViews <= 1000 &&
+        isValidBoundedString(data.referrerHost, 0, 120) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     match /test/connection {
       allow get: if true;
     }
@@ -294,14 +367,16 @@ service cloud.firestore {
         incoming().likesCount == 0 &&
         incoming().bookmarksCount == 0 &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        isNotSuspended();
 
       allow update: if isVerifiedUser() &&
         isValidId(projectId) &&
         isValidProjectUpdate(incoming()) &&
         incoming().ownerUid == existing().ownerUid &&
         incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time && (
+        incoming().updatedAt == request.time &&
+        isNotSuspended() && (
           isAdmin() ||
           (
             existing().ownerUid == request.auth.uid &&
@@ -337,7 +412,7 @@ service cloud.firestore {
 
       allow delete: if isVerifiedUser() &&
         isValidId(projectId) &&
-        (existing().ownerUid == request.auth.uid || isAdmin());
+        ((existing().ownerUid == request.auth.uid && isNotSuspended()) || isAdmin());
 
       match /likes/{userId} {
         allow get: if isSignedIn() && isValidId(projectId) && isValidId(userId) && (isOwner(userId) || isAdmin());
@@ -347,13 +422,15 @@ service cloud.firestore {
           isValidId(userId) &&
           isOwner(userId) &&
           isValidProjectLike(incoming(), projectId, userId) &&
+          isNotSuspended() &&
           exists(/databases/$(database)/documents/projects/$(projectId)) &&
           getAfter(/databases/$(database)/documents/projects/$(projectId)).data.likesCount ==
             get(/databases/$(database)/documents/projects/$(projectId)).data.likesCount + 1;
         allow delete: if isVerifiedUser() &&
           isValidId(projectId) &&
           isValidId(userId) &&
-          isOwner(userId) &&
+          (isOwner(userId) || isAdmin()) &&
+          isNotSuspended() &&
           exists(/databases/$(database)/documents/projects/$(projectId)) &&
           getAfter(/databases/$(database)/documents/projects/$(projectId)).data.likesCount ==
             get(/databases/$(database)/documents/projects/$(projectId)).data.likesCount - 1;
@@ -365,12 +442,15 @@ service cloud.firestore {
       allow create: if isVerifiedUser() &&
         isValidId(userId) &&
         isOwner(userId) &&
-        isValidPublicProfile(incoming(), userId);
+        isValidPublicProfile(incoming(), userId) &&
+        isNotSuspended();
       allow update: if isVerifiedUser() &&
         isValidId(userId) &&
         isOwner(userId) &&
         isValidPublicProfile(incoming(), userId) &&
-        incoming().uid == existing().uid;
+        incoming().uid == existing().uid &&
+        isNotSuspended();
+      allow delete: if isAdmin() && isValidId(userId);
     }
 
     match /users/{userId}/private/info {
@@ -379,27 +459,124 @@ service cloud.firestore {
         isValidId(userId) &&
         isOwner(userId) &&
         isValidPrivateInfo(incoming(), userId) &&
-        incoming().createdAt == request.time;
+        incoming().createdAt == request.time &&
+        isNotSuspended();
       allow update: if isVerifiedUser() &&
         isValidId(userId) &&
         isOwner(userId) &&
         isValidPrivateInfo(incoming(), userId) &&
         incoming().uid == existing().uid &&
-        incoming().createdAt == existing().createdAt;
+        incoming().createdAt == existing().createdAt &&
+        isNotSuspended();
+      allow delete: if isAdmin() && isValidId(userId);
     }
 
     match /users/{userId}/bookmarks/{projectId} {
-      allow get: if isSignedIn() && isValidId(userId) && isValidId(projectId) && isOwner(userId);
-      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && isValidId(userId) && isValidId(projectId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if isVerifiedUser() &&
         isValidId(userId) &&
         isValidId(projectId) &&
         isOwner(userId) &&
-        isValidBookmark(incoming(), userId, projectId);
+        isValidBookmark(incoming(), userId, projectId) &&
+        isNotSuspended();
       allow delete: if isVerifiedUser() &&
         isValidId(userId) &&
         isValidId(projectId) &&
-        isOwner(userId);
+        ((isOwner(userId) && isNotSuspended()) || isAdmin());
+    }
+
+    match /users/{userId}/likes/{projectId} {
+      allow get: if isSignedIn() && isValidId(userId) && isValidId(projectId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidId(projectId) &&
+        isOwner(userId) &&
+        isValidUserLike(incoming(), userId, projectId) &&
+        isNotSuspended();
+      allow delete: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidId(projectId) &&
+        ((isOwner(userId) && isNotSuspended()) || isAdmin());
+    }
+
+    match /memberDirectory/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidMemberRecord(incoming(), userId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().suspensionReason == '' &&
+        incoming().suspendedBy == '' &&
+        incoming().suspendedAtIso == '' &&
+        (
+          (request.auth.token.email == 'kwpark0047@gmail.com' && incoming().role == 'admin') ||
+          incoming().role == 'member'
+        ) &&
+        incoming().createdAt == request.time &&
+        incoming().lastLoginAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidMemberRecord(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (
+            isAdmin() &&
+            !(existing().email == 'kwpark0047@gmail.com' && (incoming().status != 'active' || incoming().role != 'admin')) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'suspensionReason', 'suspendedBy', 'suspendedAtIso',
+              'role', 'displayName', 'handle', 'photoUrl', 'provider',
+              'lastPage', 'lastLoginAt', 'loginCount', 'updatedAt'
+            ])
+          ) ||
+          (
+            isOwner(userId) &&
+            existing().status == 'active' &&
+            incoming().status == existing().status &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().suspensionReason == existing().suspensionReason &&
+            incoming().suspendedBy == existing().suspendedBy &&
+            incoming().suspendedAtIso == existing().suspendedAtIso &&
+            incoming().lastLoginAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'handle', 'photoUrl', 'provider',
+              'lastPage', 'lastLoginAt', 'loginCount', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId) && existing().email != 'kwpark0047@gmail.com';
+    }
+
+    match /visitorSessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(sessionId) &&
+        isValidVisitorSession(incoming(), sessionId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().isAuthenticated == true &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(sessionId) &&
+        isValidVisitorSession(incoming(), sessionId) &&
+        existing().uid == request.auth.uid &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'language', 'lastPage', 'visitedPages', 'pageViews', 'deviceType', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(sessionId);
     }
 
     match /reports/{reportId} {
@@ -411,7 +588,8 @@ service cloud.firestore {
         incoming().reporterUid == request.auth.uid &&
         incoming().status == 'open' &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        isNotSuspended();
       allow update: if isAdmin() &&
         isValidId(reportId) &&
         isValidReport(incoming()) &&
@@ -420,6 +598,7 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(reportId);
     }
 
     match /ownershipClaims/{claimId} {
@@ -431,7 +610,8 @@ service cloud.firestore {
         incoming().claimantUid == request.auth.uid &&
         incoming().status == 'pending' &&
         incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        isNotSuspended();
       allow update: if isAdmin() &&
         isValidId(claimId) &&
         isValidClaim(incoming()) &&
@@ -440,6 +620,7 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(claimId);
     }
 
     match /newsletterSubscribers/{subId} {
@@ -448,7 +629,8 @@ service cloud.firestore {
       allow create: if isVerifiedUser() &&
         isValidId(subId) &&
         isValidNewsletter(incoming()) &&
-        incoming().uid == request.auth.uid;
+        incoming().uid == request.auth.uid &&
+        isNotSuspended();
       allow delete: if isVerifiedUser() &&
         isValidId(subId) &&
         (existing().uid == request.auth.uid || isAdmin());
@@ -461,11 +643,12 @@ service cloud.firestore {
         isValidId(activityId) &&
         isValidProjectActivity(incoming()) &&
         incoming().actorUid == request.auth.uid &&
-        incoming().createdAt == request.time;
+        incoming().createdAt == request.time &&
+        isNotSuspended();
       allow update: if false;
       allow delete: if isVerifiedUser() &&
         isValidId(activityId) &&
-        ((existing().actorUid == request.auth.uid && existing().type in ['like', 'bookmark']) || isAdmin());
+        ((existing().actorUid == request.auth.uid && existing().type in ['like', 'bookmark'] && isNotSuspended()) || isAdmin());
     }
 
     match /projectMilestones/{milestoneId} {
@@ -475,7 +658,8 @@ service cloud.firestore {
         isValidId(milestoneId) &&
         isValidProjectMilestone(incoming()) &&
         incoming().authorUid == request.auth.uid &&
-        incoming().createdAt == request.time && (
+        incoming().createdAt == request.time &&
+        isNotSuspended() && (
           isAdmin() ||
           (
             exists(/databases/$(database)/documents/projects/$(incoming().projectId)) &&
@@ -485,7 +669,7 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isVerifiedUser() &&
         isValidId(milestoneId) &&
-        (existing().authorUid == request.auth.uid || isAdmin());
+        ((existing().authorUid == request.auth.uid && isNotSuspended()) || isAdmin());
     }
   }
 }

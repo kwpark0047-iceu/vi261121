@@ -33,6 +33,7 @@ import {
   computeEngagementTrendingScoresMap,
   selectTrendingByEngagement7d,
 } from '../lib/trendingEngagement';
+import { loadAllStarSnapshots, selectTrendingProjects7d } from '../lib/trendingStars';
 import { useVoiceSearch } from '../hooks/useVoiceSearch';
 import { HomeGithubTrendingSection } from './HomeGithubTrendingSection';
 import { HomeTrending24hSection } from './HomeTrending24hSection';
@@ -123,6 +124,16 @@ export function HomePage({
         maxBadges: 3,
       }),
     [projects, recentActivities]
+  );
+
+  const snapshotsByRepo = useMemo(
+    () => loadAllStarSnapshots(),
+    [projects, snapshotRevision]
+  );
+
+  const starTrendingMap = useMemo(
+    () => selectTrendingProjects7d(projects, { maxBadges: 3, snapshotsByRepo }),
+    [projects, snapshotsByRepo]
   );
 
   const spotlightProjects = useMemo(() => {
@@ -351,6 +362,7 @@ export function HomePage({
         language={language}
         projects={projects}
         likedIds={likedIds}
+        authRequired={!user}
         userClaims={userClaims}
         onOpenDetail={onOpenDetail}
         onToggleLike={onToggleLike}
@@ -465,9 +477,16 @@ export function HomePage({
               language={language}
               isLiked={likedIds.has(proj.id)}
               isBookmarked={bookmarkedIds.has(proj.id)}
+              authRequired={!user}
+              trendingInfo={starTrendingMap.get(proj.id)}
               engagementTrending={engagementTrendingMap.get(proj.id)}
               highlightContext={highlightContext}
               makerClaims={userClaims}
+              starSnapshots={
+                proj.githubRepo
+                  ? snapshotsByRepo[proj.githubRepo.toLowerCase()]
+                  : undefined
+              }
               onOpenDetail={onOpenDetail}
               onToggleLike={onToggleLike}
               onToggleBookmark={onToggleBookmark}
@@ -513,9 +532,16 @@ export function HomePage({
                   language={language}
                   isLiked={likedIds.has(proj.id)}
                   isBookmarked={bookmarkedIds.has(proj.id)}
+                  authRequired={!user}
+                  trendingInfo={starTrendingMap.get(proj.id)}
                   engagementTrending={engagementTrendingMap.get(proj.id)}
                   highlightContext={highlightContext}
                   makerClaims={userClaims}
+                  starSnapshots={
+                    proj.githubRepo
+                      ? snapshotsByRepo[proj.githubRepo.toLowerCase()]
+                      : undefined
+                  }
                   onOpenDetail={onOpenDetail}
                   onToggleLike={onToggleLike}
                   onToggleBookmark={onToggleBookmark}
@@ -638,9 +664,16 @@ export function HomePage({
               language={language}
               isLiked={likedIds.has(proj.id)}
               isBookmarked={bookmarkedIds.has(proj.id)}
+              authRequired={!user}
+              trendingInfo={starTrendingMap.get(proj.id)}
               engagementTrending={engagementTrendingMap.get(proj.id)}
               highlightContext={highlightContext}
               makerClaims={userClaims}
+              starSnapshots={
+                proj.githubRepo
+                  ? snapshotsByRepo[proj.githubRepo.toLowerCase()]
+                  : undefined
+              }
               onOpenDetail={onOpenDetail}
               onToggleLike={onToggleLike}
               onToggleBookmark={onToggleBookmark}

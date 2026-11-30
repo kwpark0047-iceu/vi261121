@@ -4,6 +4,7 @@ import { CURATED_SEED_PROJECTS } from '../data/seedCatalog';
 import type { CatalogProject } from '../types/vibeatlas';
 import {
   collectAvailableTagFacets,
+  collectTagCloudItems,
   getProjectTags,
   matchesProjectTags,
   matchesSingleCategoryOrTag,
@@ -99,4 +100,35 @@ test('toggleTagSelection and toggleCommaSeparatedTag enforce canonical casing an
 test('normalizeTopicsToCanonicalTags converts GitHub repo topics cleanly', () => {
   const normalized = normalizeTopicsToCanonicalTags(['react', 'web-framework', 'cli-tool', 'mcp']);
   assert.deepEqual(normalized, ['react', 'Framework', 'CLI Tool', 'MCP Server']);
+});
+
+test('collectTagCloudItems extracts all unique tags across projects including AI, Web, MCP, Utility', () => {
+  const sampleProjects: CatalogProject[] = [
+    makeStubProject('p1', { contentType: 'ai_tool', categories: ['AI', 'Web', 'Utility'] }),
+    makeStubProject('p2', { contentType: 'mcp_server', categories: ['MCP', 'Utility'] }),
+    makeStubProject('p3', { contentType: 'web_app', categories: ['Web', 'AI'] }),
+  ];
+
+  const cloud = collectTagCloudItems(sampleProjects, ['SelectedMissingTag']);
+  const tags = cloud.map((c) => c.tag);
+
+  assert.ok(tags.includes('AI'));
+  assert.ok(tags.includes('Web'));
+  assert.ok(tags.includes('MCP Server'));
+  assert.ok(tags.includes('Utility'));
+  assert.ok(tags.includes('SelectedMissingTag'));
+
+  assert.equal(cloud.find((c) => c.tag === 'AI')?.count, 2);
+  assert.equal(cloud.find((c) => c.tag === 'Web')?.count, 2);
+  assert.equal(cloud.find((c) => c.tag === 'Utility')?.count, 2);
+  assert.equal(cloud.find((c) => c.tag === 'MCP Server')?.count, 1);
+  assert.equal(cloud.find((c) => c.tag === 'SelectedMissingTag')?.count, 0);
+
+  // Full seed catalog includes >= 13 unique tags (both canonical & unaliased custom tags)
+  const seedCloud = collectTagCloudItems(CURATED_SEED_PROJECTS);
+  assert.ok(seedCloud.length >= 13);
+  assert.ok(seedCloud.some((c) => c.tag === 'Finance'));
+  assert.ok(seedCloud.some((c) => c.tag === 'MCP Server'));
+  assert.ok(seedCloud.some((c) => c.tag === 'Workflow'));
+  assert.ok(seedCloud.some((c) => c.tag === 'Backend'));
 });

@@ -19,6 +19,7 @@ interface ProjectInsightsDashboardProps {
   language: AppLanguage;
   isLiked: boolean;
   isBookmarked: boolean;
+  authRequired?: boolean;
   onToggleLike?: (project: CatalogProject) => void;
   onToggleBookmark?: (project: CatalogProject) => void;
 }
@@ -29,11 +30,13 @@ export function ProjectInsightsDashboard({
   language,
   isLiked,
   isBookmarked,
+  authRequired = false,
   onToggleLike,
   onToggleBookmark,
 }: ProjectInsightsDashboardProps) {
   const copy = UI_STRINGS[language].detail;
   const cardCopy = UI_STRINGS[language].card;
+  const authGateCopy = UI_STRINGS[language].authGate;
   const gradientPrefix = useId().replace(/:/g, '');
 
   const [mode, setMode] = useState<InsightsChartMode>('daily');
@@ -325,6 +328,16 @@ export function ProjectInsightsDashboard({
               {onToggleLike && (
                 <button
                   type="button"
+                  title={
+                    authRequired
+                      ? `${cardCopy.likeAction} (${authGateCopy.signInRequiredTooltip})`
+                      : cardCopy.likeAction
+                  }
+                  aria-label={
+                    authRequired
+                      ? `${cardCopy.likeAction} (${authGateCopy.signInRequiredTooltip})`
+                      : cardCopy.likeAction
+                  }
                   onClick={() => onToggleLike(project)}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
@@ -335,6 +348,16 @@ export function ProjectInsightsDashboard({
               {onToggleBookmark && (
                 <button
                   type="button"
+                  title={
+                    authRequired
+                      ? `${cardCopy.bookmarkAction} (${authGateCopy.signInRequiredTooltip})`
+                      : cardCopy.bookmarkAction
+                  }
+                  aria-label={
+                    authRequired
+                      ? `${cardCopy.bookmarkAction} (${authGateCopy.signInRequiredTooltip})`
+                      : cardCopy.bookmarkAction
+                  }
                   onClick={() => onToggleBookmark(project)}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 >

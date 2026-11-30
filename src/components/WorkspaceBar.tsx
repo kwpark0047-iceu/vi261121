@@ -127,6 +127,7 @@ export function WorkspaceBar({
           <motion.button
             type="button"
             whileTap={{ scale: 0.96 }}
+            title={!user ? UI_STRINGS[language].authGate.signInRequiredTooltip : copy.savedBookmarks}
             onClick={() => {
               playUiSound('tap');
               onNavigate('maker');

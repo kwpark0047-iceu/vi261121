@@ -11,6 +11,9 @@ interface ProjectStatusBadgesProps {
   language: AppLanguage;
   engagementTrending?: EngagementTrendingInfo;
   starTrending?: TrendingProjectInfo;
+  hideVerified?: boolean;
+  hideUnverified?: boolean;
+  hideTrending?: boolean;
   className?: string;
 }
 
@@ -19,11 +22,21 @@ export function ProjectStatusBadges({
   language,
   engagementTrending,
   starTrending,
+  hideVerified = false,
+  hideUnverified = false,
+  hideTrending = false,
   className = '',
 }: ProjectStatusBadgesProps) {
   const copy = UI_STRINGS[language].card;
 
-  if (badges.length === 0) return null;
+  const visibleBadges = badges.filter((badge) => {
+    if (hideVerified && badge.kind === 'verified') return false;
+    if (hideUnverified && badge.kind === 'unverified') return false;
+    if (hideTrending && badge.kind === 'trending') return false;
+    return true;
+  });
+
+  if (visibleBadges.length === 0) return null;
 
   return (
     <div
@@ -31,7 +44,7 @@ export function ProjectStatusBadges({
       aria-label={copy.statusBadgesLabel}
       className={`flex flex-wrap items-center gap-1.5 ${className}`.trim()}
     >
-      {badges.map((badge) => {
+      {visibleBadges.map((badge) => {
         if (badge.kind === 'verified') {
           return (
             <span

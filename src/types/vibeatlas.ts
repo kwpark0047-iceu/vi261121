@@ -95,13 +95,29 @@ export type SortOption =
 
 export type ViewMode = 'grid' | 'list';
 
-export type ActivePage = 'home' | 'discover' | 'stars' | 'maker' | 'submit';
+export type ActivePage = 'home' | 'projects' | 'discover' | 'stars' | 'maker' | 'submit' | 'admin';
 
 export interface DailySignalPoint {
   date: string;
   githubStarsDelta: number;
   internalLikes: number;
   internalBookmarks: number;
+}
+
+export type RoadmapMilestoneStatus = 'completed' | 'in_progress' | 'planned';
+
+export interface ProjectRoadmapMilestone {
+  id: string;
+  title: string;
+  titleKo?: string;
+  summary: string;
+  summaryKo?: string;
+  status: RoadmapMilestoneStatus;
+  quarter: string;
+  category?: string;
+  targetDate?: string;
+  linkUrl?: string;
+  source?: 'curated' | 'maker' | 'derived';
 }
 
 export interface CatalogProject {
@@ -144,6 +160,7 @@ export interface CatalogProject {
   isFeatured?: boolean;
   leaderboardRank?: number;
   historicalSignals?: DailySignalPoint[];
+  roadmap?: ProjectRoadmapMilestone[];
 }
 
 export interface SearchFilters {
@@ -386,5 +403,54 @@ export interface TimelineEntry {
   prerelease?: boolean;
   shortSha?: string;
   creatorRecord?: ProjectMilestoneRecord;
+}
+
+export type MemberStatus = 'active' | 'suspended' | 'deleted';
+
+export type MemberRole = 'admin' | 'member';
+
+export interface MemberRecord {
+  uid: string;
+  email: string;
+  displayName: string;
+  handle: string;
+  photoUrl: string;
+  provider: 'google.com' | 'password' | 'other';
+  role: MemberRole;
+  status: MemberStatus;
+  suspensionReason: string;
+  suspendedBy: string;
+  suspendedAtIso: string;
+  loginCount: number;
+  lastPage: ActivePage;
+  createdAtIso: string;
+  lastLoginAtIso: string;
+  updatedAtIso: string;
+}
+
+export type VisitorDeviceType = 'desktop' | 'mobile' | 'tablet';
+
+export interface VisitorSessionRecord {
+  sessionId: string;
+  dateKey: string;
+  uid: string;
+  isAuthenticated: boolean;
+  deviceType: VisitorDeviceType;
+  language: AppLanguage;
+  lastPage: ActivePage;
+  visitedPages: ActivePage[];
+  pageViews: number;
+  referrerHost: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface DailyVisitorPoint {
+  dateKey: string;
+  label: string;
+  uniqueVisitors: number;
+  pageViews: number;
+  authenticatedVisitors: number;
+  guestVisitors: number;
 }
 

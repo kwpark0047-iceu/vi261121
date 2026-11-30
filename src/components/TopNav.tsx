@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Hash, Menu, Plus, Search, Star, X } from 'lucide-react';
+import { ArrowRight, Hash, Menu, Plus, Search, ShieldCheck, Sparkles, Star, X } from 'lucide-react';
 import type { ActivePage, AppLanguage, CatalogProject } from '../types/vibeatlas';
 import { CONTENT_TYPE_LABELS, UI_STRINGS } from '../data/i18n';
 import { formatCompactCount } from '../lib/catalogEngine';
@@ -19,6 +19,7 @@ interface TopNavProps {
   onSelectProject: (project: CatalogProject) => void;
   onSelectTag: (tag: string) => void;
   onSubmitSearch: (query: string) => void;
+  isAdmin?: boolean;
 }
 
 function renderHighlightedText(text: string, query: string) {
@@ -52,6 +53,7 @@ export function TopNav({
   onSelectProject,
   onSelectTag,
   onSubmitSearch,
+  isAdmin = false,
 }: TopNavProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -68,8 +70,9 @@ export function TopNav({
   const listboxId = useId();
   const copy = UI_STRINGS[language].nav;
 
-  const navItems: { id: ActivePage; label: string }[] = [
+  const navItems: { id: ActivePage; label: string; isGoldenProjects?: boolean }[] = [
     { id: 'home', label: copy.home },
+    { id: 'projects', label: copy.projects, isGoldenProjects: true },
     { id: 'discover', label: copy.discover },
     { id: 'stars', label: copy.githubStars },
     { id: 'maker', label: copy.makers },
@@ -360,10 +363,32 @@ export function TopNav({
 
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-4 lg:gap-6 md:flex"
+          className="hidden items-center gap-3.5 lg:gap-5 md:flex"
         >
           {navItems.map((item) => {
             const isActive = activePage === item.id;
+            if (item.isGoldenProjects) {
+              return (
+                <motion.button
+                  key={item.id}
+                  type="button"
+                  data-testid="topnav-projects-btn"
+                  whileHover={{ y: -1, scale: 1.02 }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+                  onClick={() => handleNav(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-500/90 bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 px-3 py-1.5 text-sm font-bold text-slate-950 shadow-sm shadow-amber-500/25 transition-colors hover:from-amber-400 hover:via-yellow-400 hover:to-amber-600 dark:border-amber-400/90 dark:text-slate-950 ${
+                    isActive
+                      ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-white dark:ring-amber-300 dark:ring-offset-slate-950'
+                      : ''
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-950" aria-hidden="true" />
+                  <span>{item.label}</span>
+                </motion.button>
+              );
+            }
             return (
               <button
                 key={item.id}
@@ -482,6 +507,23 @@ export function TopNav({
             <Search className="h-4 w-4" />
           </button>
 
+          {isAdmin && (
+            <button
+              type="button"
+              data-testid="topnav-admin-btn"
+              aria-current={activePage === 'admin' ? 'page' : undefined}
+              onClick={() => handleNav('admin')}
+              className={`hidden md:inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                activePage === 'admin'
+                  ? 'border-indigo-500 bg-indigo-600 text-white shadow-sm dark:border-indigo-400 dark:bg-indigo-500'
+                  : 'border-indigo-200 bg-indigo-50/90 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/40 dark:bg-indigo-950/60 dark:text-indigo-200 dark:hover:bg-indigo-900/70'
+              }`}
+            >
+              <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{copy.admin}</span>
+            </button>
+          )}
+
           <motion.button
             type="button"
             data-testid="topnav-submit-btn"
@@ -590,21 +632,59 @@ export function TopNav({
             transition={{ duration: 0.16 }}
             className="overflow-hidden border-t border-slate-200 bg-white px-4 py-3 md:hidden dark:border-slate-800 dark:bg-slate-950"
           >
-            <div className="flex flex-col gap-1">
-              {navItems.map((item) => (
+            <div className="flex flex-col gap-1.5">
+              {navItems.map((item) => {
+                if (item.isGoldenProjects) {
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-testid="topnav-mobile-projects-btn"
+                      onClick={() => handleNav(item.id)}
+                      aria-current={activePage === item.id ? 'page' : undefined}
+                      className={`inline-flex w-full items-center gap-2 rounded-xl border border-amber-500/90 bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 px-3 py-2.5 text-left text-sm font-bold text-slate-950 shadow-xs ${
+                        activePage === item.id
+                          ? 'ring-2 ring-amber-400 ring-offset-1 dark:ring-amber-300'
+                          : ''
+                      }`}
+                    >
+                      <Sparkles className="h-4 w-4 shrink-0 text-amber-950" aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                }
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNav(item.id)}
+                    aria-current={activePage === item.id ? 'page' : undefined}
+                    className={`w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium ${
+                      activePage === item.id
+                        ? 'bg-sky-50 text-blue-700 dark:bg-sky-950/60 dark:text-sky-300'
+                        : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-900'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+              {isAdmin && (
                 <button
-                  key={item.id}
                   type="button"
-                  onClick={() => handleNav(item.id)}
-                  className={`w-full rounded-xl px-3 py-2.5 text-left text-sm font-medium ${
-                    activePage === item.id
-                      ? 'bg-sky-50 text-blue-700 dark:bg-sky-950/60 dark:text-sky-300'
-                      : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-900'
+                  data-testid="topnav-mobile-admin-btn"
+                  onClick={() => handleNav('admin')}
+                  aria-current={activePage === 'admin' ? 'page' : undefined}
+                  className={`inline-flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold ${
+                    activePage === 'admin'
+                      ? 'border-indigo-500 bg-indigo-600 text-white dark:border-indigo-400 dark:bg-indigo-500'
+                      : 'border-indigo-200 bg-indigo-50/80 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/40 dark:bg-indigo-950/50 dark:text-indigo-200'
                   }`}
                 >
-                  {item.label}
+                  <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{copy.admin}</span>
                 </button>
-              ))}
+              )}
             </div>
           </motion.div>
         )}

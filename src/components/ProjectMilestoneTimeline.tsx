@@ -38,8 +38,7 @@ import { formatActivityTimestamp } from '../lib/communityActivity';
 import { fetchGitHubMilestones, GitHubApiClientError } from '../lib/githubApiClient';
 import { formatRateLimitResetLabel, isRateLimitErrorMessage } from '../lib/recentGithubActivity';
 import { validateMilestoneLogInput } from '../lib/validation';
-
-const ADMIN_EMAIL = 'kwpark0047@iceu.kr';
+import { isAdminUser } from '../lib/adminAuth';
 
 interface ProjectMilestoneTimelineProps {
   project: CatalogProject;
@@ -153,7 +152,7 @@ export function ProjectMilestoneTimeline({
   const [publishing, setPublishing] = useState<boolean>(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const isAdmin = Boolean(user?.email && user.email === ADMIN_EMAIL);
+  const isAdmin = isAdminUser(user);
   const isOwner = Boolean(user && !project.isCuratedSeed && project.ownerUid === user.uid);
   const canPublishCreatorLog = Boolean(user && (isOwner || isAdmin));
 

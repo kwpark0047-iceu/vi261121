@@ -44,14 +44,17 @@ import {
 import { resolveProjectStatusBadges } from '../lib/projectStatusBadges';
 import { playUiSound } from '../lib/soundEffects';
 import type { EngagementTrendingInfo } from '../lib/trendingEngagement';
+import { loadStarSnapshots } from '../lib/starHistory';
 import { buildSevenDayStarSparkline } from '../lib/starSparkline';
 import type { TrendingProjectInfo } from '../lib/trendingStars';
+import { resolveVerificationTrendingBadgeState } from '../lib/verificationTrendingBadge';
 import { MakerVerificationBadge } from './MakerVerificationBadge';
 import { PastelCategoryIcon } from './PastelCategoryIcon';
 import { ProjectHighlightBadges } from './ProjectHighlightBadges';
 import { ProjectStatusBadges } from './ProjectStatusBadges';
 import { ResilientProjectImage } from './ResilientProjectImage';
 import { StarHistorySparkline } from './StarHistorySparkline';
+import { VerificationTrendingBadge } from './VerificationTrendingBadge';
 
 interface ProjectCardProps {
   project: CatalogProject;
@@ -59,6 +62,7 @@ interface ProjectCardProps {
   viewMode?: ViewMode;
   isLiked: boolean;
   isBookmarked: boolean;
+  authRequired?: boolean;
   isCompared?: boolean;
   compareDisabled?: boolean;
   trendingInfo?: TrendingProjectInfo;
@@ -81,6 +85,7 @@ export function ProjectCard({
   viewMode = 'grid',
   isLiked,
   isBookmarked,
+  authRequired = false,
   isCompared = false,
   compareDisabled = false,
   trendingInfo,
@@ -97,6 +102,7 @@ export function ProjectCard({
   onToggleCompare,
 }: ProjectCardProps) {
   const copy = UI_STRINGS[language].card;
+  const authGateCopy = UI_STRINGS[language].authGate;
   const typeLabel = CONTENT_TYPE_LABELS[language][project.contentType];
   const platformLabel = PLATFORM_LABELS[project.developmentPlatform];
   const backendLabel = BACKEND_LABELS[project.backendTech];
@@ -109,6 +115,21 @@ export function ProjectCard({
     context: highlightContext,
     starsGained7d: trendingInfo?.starsGained7d,
   });
+  const resolvedStarSnapshots = useMemo(
+    () =>
+      starSnapshots ??
+      (project.githubRepo ? loadStarSnapshots(project.githubRepo) : undefined),
+    [starSnapshots, project.githubRepo, project.lastSyncedAt, project.githubStars]
+  );
+  const verificationTrendingState = useMemo(
+    () =>
+      resolveVerificationTrendingBadgeState(project, {
+        starTrending: trendingInfo,
+        makerVerification,
+        starSnapshots: resolvedStarSnapshots,
+      }),
+    [project, trendingInfo, makerVerification, resolvedStarSnapshots]
+  );
   const statusBadges = useMemo(
     () =>
       resolveProjectStatusBadges(project, {
@@ -117,9 +138,14 @@ export function ProjectCard({
       }),
     [project, engagementTrending, trendingInfo]
   );
+  const hasVisibleSecondaryStatus = statusBadges.some((badge) => {
+    if (badge.kind === 'verified' || badge.kind === 'unverified') return false;
+    if (badge.kind === 'trending' && verificationTrendingState.hasHighStarGrowth) return false;
+    return true;
+  });
   const sparkline = useMemo(
-    () => (showStarSparkline ? buildSevenDayStarSparkline(project, starSnapshots) : null),
-    [showStarSparkline, project, starSnapshots]
+    () => (showStarSparkline ? buildSevenDayStarSparkline(project, resolvedStarSnapshots) : null),
+    [showStarSparkline, project, resolvedStarSnapshots]
   );
   const hasVisibleStars =
     Boolean(project.lastSyncedAt) || (sparkline !== null && sparkline.latestStars > 0);
@@ -226,19 +252,31 @@ export function ProjectCard({
             />
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <ProjectStatusBadges
-              badges={statusBadges}
-              language={language}
-              engagementTrending={engagementTrending}
-              starTrending={trendingInfo}
-            />
-            <ProjectHighlightBadges
-              badges={highlightBadges}
-              language={language}
-              variant="card"
-            />
-          </div>
+          {(verificationTrendingState.mode !== 'none' ||
+            hasVisibleSecondaryStatus ||
+            highlightBadges.length > 0) && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <VerificationTrendingBadge
+                state={verificationTrendingState}
+                language={language}
+                variant={viewMode === 'list' ? 'compact' : 'card'}
+              />
+              <ProjectStatusBadges
+                badges={statusBadges}
+                language={language}
+                engagementTrending={engagementTrending}
+                starTrending={trendingInfo}
+                hideVerified
+                hideUnverified
+                hideTrending={verificationTrendingState.hasHighStarGrowth}
+              />
+              <ProjectHighlightBadges
+                badges={highlightBadges}
+                language={language}
+                variant="card"
+              />
+            </div>
+          )}
 
           <p className="mt-2 line-clamp-2 text-sm leading-snug text-slate-600 dark:text-slate-300">
             {tagline}
@@ -379,7 +417,16 @@ export function ProjectCard({
           <motion.button
             type="button"
             whileTap={{ scale: 0.88 }}
-            aria-label={`${copy.likeAction}: ${project.name}`}
+            title={
+              authRequired
+                ? `${copy.likeAction} (${authGateCopy.signInRequiredTooltip})`
+                : copy.likeAction
+            }
+            aria-label={
+              authRequired
+                ? `${copy.likeAction} (${authGateCopy.signInRequiredTooltip}): ${project.name}`
+                : `${copy.likeAction}: ${project.name}`
+            }
             onClick={() => onToggleLike(project)}
             className={`inline-flex h-8 items-center gap-1 rounded-xl border px-2.5 text-xs font-medium transition-colors ${
               isLiked
@@ -393,7 +440,16 @@ export function ProjectCard({
           <motion.button
             type="button"
             whileTap={{ scale: 0.88 }}
-            aria-label={`${copy.bookmarkAction}: ${project.name}`}
+            title={
+              authRequired
+                ? `${copy.bookmarkAction} (${authGateCopy.signInRequiredTooltip})`
+                : copy.bookmarkAction
+            }
+            aria-label={
+              authRequired
+                ? `${copy.bookmarkAction} (${authGateCopy.signInRequiredTooltip}): ${project.name}`
+                : `${copy.bookmarkAction}: ${project.name}`
+            }
             onClick={() => onToggleBookmark(project)}
             className={`inline-flex h-8 items-center gap-1 rounded-xl border px-2.5 text-xs font-medium transition-colors ${
               isBookmarked

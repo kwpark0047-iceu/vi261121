@@ -52,6 +52,7 @@ import {
 } from '../lib/projectComparison';
 import {
   collectAvailableTagFacets,
+  collectTagCloudItems,
   resolveCanonicalCategoryTag,
   toggleTagSelection,
 } from '../lib/projectTags';
@@ -84,6 +85,7 @@ import { useVoiceSearch } from '../hooks/useVoiceSearch';
 import { DiscoverCategoryTabs } from './DiscoverCategoryTabs';
 import { DiscoverProjectGrowthSection } from './DiscoverProjectGrowthSection';
 import { DiscoverSummaryStatsCards } from './DiscoverSummaryStatsCards';
+import { DiscoverTagCloud } from './DiscoverTagCloud';
 import { DiscoverTypeFilterBar } from './DiscoverTypeFilterBar';
 import { DiscoveryScatterMap } from './DiscoveryScatterMap';
 import { GitHubTrendingBubbleChart } from './GitHubTrendingBubbleChart';
@@ -103,6 +105,7 @@ interface DiscoverPageProps {
   onRetryWebApps?: () => void;
   likedIds: Set<string>;
   bookmarkedIds: Set<string>;
+  authRequired?: boolean;
   userClaims?: ReadonlyArray<OwnershipClaimRecord>;
   recentActivities?: ReadonlyArray<ProjectActivityRecord>;
   snapshotRevision?: number;
@@ -124,6 +127,7 @@ export function DiscoverPage({
   onRetryWebApps,
   likedIds,
   bookmarkedIds,
+  authRequired = false,
   userClaims = [],
   recentActivities = [],
   snapshotRevision = 0,
@@ -256,6 +260,11 @@ export function DiscoverPage({
 
   const tagFacets = useMemo(
     () => collectAvailableTagFacets(projects, filters.tags),
+    [projects, filters.tags]
+  );
+
+  const tagCloudItems = useMemo(
+    () => collectTagCloudItems(projects, filters.tags),
     [projects, filters.tags]
   );
 
@@ -847,6 +856,16 @@ export function DiscoverPage({
         />
       </div>
 
+      {/* Horizontal Scrollable Tag Cloud */}
+      <DiscoverTagCloud
+        language={language}
+        tags={tagCloudItems}
+        selectedTags={filters.tags}
+        totalProjectsCount={projects.length}
+        onToggleTag={handleToggleTag}
+        onClearTags={() => onUpdateFilters({ tags: [], page: 1 })}
+      />
+
       <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* Desktop Faceted Filter Sidebar */}
         <aside className="hidden lg:col-span-3 lg:block">
@@ -1014,6 +1033,7 @@ export function DiscoverPage({
                   viewMode={filters.view}
                   isLiked={likedIds.has(proj.id)}
                   isBookmarked={bookmarkedIds.has(proj.id)}
+                  authRequired={authRequired}
                   isCompared={compareIdSet.has(proj.id)}
                   compareDisabled={
                     compareIds.length >= MAX_COMPARE_PROJECTS && !compareIdSet.has(proj.id)
