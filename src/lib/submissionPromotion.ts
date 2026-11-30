@@ -1,4 +1,5 @@
 import type { AppLanguage, CatalogProject } from '../types/vibeatlas';
+import { formatCompactCount } from './catalogEngine';
 import { sanitizeExternalUrl } from './validation';
 
 export type PromoShowcaseFilter = 'all' | 'live_submitted' | 'demo_ready';
@@ -226,3 +227,112 @@ export function buildPromotionCopy(
   ].filter(Boolean);
   return lines.join('\n');
 }
+
+const X_TCO_URL_LENGTH = 23;
+const TWEET_MAX_CHARS = 280;
+
+function toHashtagToken(raw: string): string {
+  const cleaned = raw
+    .trim()
+    .replace(/[^\p{L}\p{N}_]/gu, '')
+    .slice(0, 22);
+  if (!cleaned || /^\d+$/.test(cleaned)) return '';
+  return `#${cleaned}`;
+}
+
+export function countTweetCharacters(text: string): number {
+  const normalized = text.replace(/\r\n/g, '\n');
+  const urlPattern = /https?:\/\/\S+/gi;
+  let delta = 0;
+  for (const match of normalized.matchAll(urlPattern)) {
+    delta += X_TCO_URL_LENGTH - match[0].length;
+  }
+  return Math.max(0, normalized.length + delta);
+}
+
+export function buildTweetIntentUrl(tweetText: string): string {
+  return `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}`;
+}
+
+export function buildQuickTweetTemplate(
+  project: Pick<
+    CatalogProject,
+    | 'name'
+    | 'tagline'
+    | 'taglineKo'
+    | 'categories'
+    | 'techStack'
+    | 'githubRepo'
+    | 'githubStars'
+    | 'lastSyncedAt'
+    | 'makerHandle'
+  >,
+  language: AppLanguage,
+  shareUrl: string
+): string {
+  const rawTagline =
+    language === 'ko' && project.taglineKo?.trim()
+      ? project.taglineKo.trim()
+      : project.tagline.trim();
+
+  const rawTagSources = [...(project.categories ?? []), ...(project.techStack ?? [])];
+  const hashtags: string[] = [];
+  const seen = new Set<string>();
+  for (const src of rawTagSources) {
+    const tag = toHashtagToken(src);
+    if (!tag) continue;
+    const key = tag.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    hashtags.push(tag);
+    if (hashtags.length >= 2) break;
+  }
+  if (!seen.has('#wvibe') && hashtags.length < 3) {
+    hashtags.push('#WVibe');
+  }
+
+  const handle = project.makerHandle?.trim();
+  const safeHandle = handle && /^@[A-Za-z0-9_.-]{1,30}$/.test(handle) ? handle : '';
+  const hasStars = Boolean(project.githubRepo && project.lastSyncedAt && project.githubStars > 0);
+  const starBadge = hasStars ? ` (★ ${formatCompactCount(project.githubStars)})` : '';
+
+  const introByLang: Record<AppLanguage, string> = {
+    ko: `${project.name}${starBadge}${safeHandle ? ` by ${safeHandle}` : ''}`,
+    en: `Check out ${project.name}${starBadge}${safeHandle ? ` by ${safeHandle}` : ''}`,
+    zh: `推荐项目：${project.name}${starBadge}${safeHandle ? ` by ${safeHandle}` : ''}`,
+    ja: `注目プロジェクト: ${project.name}${starBadge}${safeHandle ? ` by ${safeHandle}` : ''}`,
+  };
+
+  const header = introByLang[language];
+  const tagsLine = hashtags.join(' ');
+  const footer = [tagsLine, shareUrl].filter(Boolean).join(' ');
+
+  const assemble = (summaryText: string): string => {
+    const body = summaryText ? `${header}\n${summaryText}` : header;
+    return `${body}\n${footer}`;
+  };
+
+  let candidate = assemble(rawTagline);
+  if (countTweetCharacters(candidate) <= TWEET_MAX_CHARS) {
+    return candidate;
+  }
+
+  // Trim tagline cleanly so the entire post stays within X's 280-char limit
+  const baseWithoutTagline = assemble('');
+  const budget = TWEET_MAX_CHARS - countTweetCharacters(baseWithoutTagline) - 4; // room for '\n' + '...'
+  if (budget > 12 && rawTagline) {
+    const clipped = rawTagline.slice(0, budget).trimEnd();
+    candidate = assemble(`${clipped}...`);
+    if (countTweetCharacters(candidate) <= TWEET_MAX_CHARS) {
+      return candidate;
+    }
+  }
+
+  // Fallback without hashtags if project name + URL is still tight
+  const compact = `${header}\n${shareUrl}`;
+  if (countTweetCharacters(compact) <= TWEET_MAX_CHARS) {
+    return compact;
+  }
+  return `${project.name.slice(0, 120)}\n${shareUrl}`;
+}
+

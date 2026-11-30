@@ -1,12 +1,10 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Star, TrendingUp } from 'lucide-react';
 import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
-  Cell,
+  Line,
+  LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -100,7 +98,6 @@ export function StarGrowthModalChart({
   onSyncSingleGithub,
 }: StarGrowthModalChartProps) {
   const copy = UI_STRINGS[language].detail;
-  const gradientId = useId().replace(/:/g, '');
 
   const [range, setRange] = useState<StarSnapshotRange>('30d');
   const [seriesMode, setSeriesMode] = useState<SeriesMode>('total');
@@ -145,11 +142,12 @@ export function StarGrowthModalChart({
   const yDomain = useMemo(() => computeSnapshotStarDomain(series.points), [series.points]);
 
   const strokeColor = isDark ? '#fbbf24' : '#d97706';
-  const positiveBarColor = isDark ? '#34d399' : '#059669';
-  const neutralBarColor = isDark ? '#475569' : '#cbd5e1';
-  const negativeBarColor = isDark ? '#fb7185' : '#e11d48';
+  const deltaStrokeColor = isDark ? '#34d399' : '#059669';
   const axisTickColor = isDark ? '#94a3b8' : '#64748b';
   const gridStrokeColor = isDark ? 'rgba(51, 65, 85, 0.5)' : 'rgba(148, 163, 184, 0.25)';
+  const isTotalMode = seriesMode === 'total' || series.status === 'single_snapshot';
+  const activeLineColor = isTotalMode ? strokeColor : deltaStrokeColor;
+  const dotStrokeBg = isDark ? '#0f172a' : '#ffffff';
 
   const rangeOptions: Array<{ id: StarSnapshotRange; label: string }> = [
     { id: '7d', label: copy.starGrowthRange7d },
@@ -392,7 +390,7 @@ export function StarGrowthModalChart({
             </div>
           )}
 
-          {/* Recharts Container */}
+          {/* Recharts LineChart Container */}
           <div
             data-testid="modal-star-growth-chart-container"
             className="mt-3 h-52 w-full min-w-0"
@@ -402,116 +400,66 @@ export function StarGrowthModalChart({
               height={208}
               initialDimension={{ width: 640, height: 208 }}
             >
-              {seriesMode === 'total' || series.status === 'single_snapshot' ? (
-                <AreaChart
-                  data={series.points}
-                  margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient id={`${gradientId}-stars`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={strokeColor} stopOpacity={0.3} />
-                      <stop offset="95%" stopColor={strokeColor} stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
+              <LineChart
+                data={series.points}
+                margin={{ top: 12, right: 14, left: 0, bottom: 0 }}
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  vertical={false}
+                  stroke={gridStrokeColor}
+                />
+                <XAxis
+                  dataKey="shortDate"
+                  tick={{ fontSize: 11, fill: axisTickColor }}
+                  tickLine={false}
+                  axisLine={false}
+                  minTickGap={20}
+                />
+                <YAxis
+                  width={52}
+                  domain={isTotalMode ? yDomain : ['auto', 'auto']}
+                  tickFormatter={(val: number) =>
+                    !isTotalMode && val > 0
+                      ? `+${formatCompactCount(val)}`
+                      : formatCompactCount(val)
+                  }
+                  tick={{ fontSize: 11, fill: axisTickColor }}
+                  tickLine={false}
+                  axisLine={false}
+                  allowDecimals={false}
+                />
+                {!isTotalMode && (
+                  <ReferenceLine
+                    y={0}
+                    stroke={isDark ? '#475569' : '#cbd5e1'}
                     strokeDasharray="3 3"
-                    vertical={false}
-                    stroke={gridStrokeColor}
                   />
-                  <XAxis
-                    dataKey="shortDate"
-                    tick={{ fontSize: 11, fill: axisTickColor }}
-                    tickLine={false}
-                    axisLine={false}
-                    minTickGap={20}
-                  />
-                  <YAxis
-                    width={52}
-                    domain={yDomain}
-                    tickFormatter={formatCompactCount}
-                    tick={{ fontSize: 11, fill: axisTickColor }}
-                    tickLine={false}
-                    axisLine={false}
-                    allowDecimals={false}
-                  />
-                  <Tooltip
-                    content={
-                      <StarSnapshotTooltip
-                        totalLabel={copy.starGrowthTooltipTotal}
-                        deltaLabel={copy.starGrowthTooltipDelta}
-                        cumulativeLabel={copy.starGrowthTooltipCumulative}
-                      />
-                    }
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="stars"
-                    name={copy.starGrowthTooltipTotal}
-                    stroke={strokeColor}
-                    strokeWidth={2.25}
-                    dot={series.points.length <= 16 ? { r: 3.5, fill: strokeColor, strokeWidth: 0 } : false}
-                    activeDot={{ r: 5, fill: strokeColor, strokeWidth: 0 }}
-                    fill={`url(#${gradientId}-stars)`}
-                    isAnimationActive={false}
-                  />
-                </AreaChart>
-              ) : (
-                <BarChart
-                  data={series.points}
-                  margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
-                >
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    vertical={false}
-                    stroke={gridStrokeColor}
-                  />
-                  <XAxis
-                    dataKey="shortDate"
-                    tick={{ fontSize: 11, fill: axisTickColor }}
-                    tickLine={false}
-                    axisLine={false}
-                    minTickGap={20}
-                  />
-                  <YAxis
-                    width={46}
-                    tickFormatter={formatCompactCount}
-                    tick={{ fontSize: 11, fill: axisTickColor }}
-                    tickLine={false}
-                    axisLine={false}
-                    allowDecimals={false}
-                  />
-                  <Tooltip
-                    cursor={{ fill: isDark ? 'rgba(30, 41, 59, 0.45)' : 'rgba(241, 245, 249, 0.8)' }}
-                    content={
-                      <StarSnapshotTooltip
-                        totalLabel={copy.starGrowthTooltipTotal}
-                        deltaLabel={copy.starGrowthTooltipDelta}
-                        cumulativeLabel={copy.starGrowthTooltipCumulative}
-                      />
-                    }
-                  />
-                  <Bar
-                    dataKey="dailyDelta"
-                    name={copy.starGrowthTooltipDelta}
-                    radius={[4, 4, 0, 0]}
-                    maxBarSize={22}
-                    isAnimationActive={false}
-                  >
-                    {series.points.map((pt) => (
-                      <Cell
-                        key={pt.date}
-                        fill={
-                          pt.dailyDelta > 0
-                            ? positiveBarColor
-                            : pt.dailyDelta < 0
-                              ? negativeBarColor
-                              : neutralBarColor
-                        }
-                      />
-                    ))}
-                  </Bar>
-                </BarChart>
-              )}
+                )}
+                <Tooltip
+                  content={
+                    <StarSnapshotTooltip
+                      totalLabel={copy.starGrowthTooltipTotal}
+                      deltaLabel={copy.starGrowthTooltipDelta}
+                      cumulativeLabel={copy.starGrowthTooltipCumulative}
+                    />
+                  }
+                />
+                <Line
+                  type="monotone"
+                  dataKey={isTotalMode ? 'stars' : 'dailyDelta'}
+                  name={isTotalMode ? copy.starGrowthTooltipTotal : copy.starGrowthTooltipDelta}
+                  stroke={activeLineColor}
+                  strokeWidth={2.5}
+                  dot={
+                    series.points.length <= 35
+                      ? { r: 3.5, fill: activeLineColor, stroke: dotStrokeBg, strokeWidth: 1.5 }
+                      : false
+                  }
+                  activeDot={{ r: 5, fill: activeLineColor, stroke: '#ffffff', strokeWidth: 1.5 }}
+                  isAnimationActive={false}
+                />
+              </LineChart>
             </ResponsiveContainer>
           </div>
 
@@ -520,16 +468,14 @@ export function StarGrowthModalChart({
             <span className="inline-flex items-center gap-1.5 font-sans">
               <span
                 aria-hidden="true"
-                className={`inline-block h-2 w-2 rounded-full ${
-                  seriesMode === 'total' || series.status === 'single_snapshot'
+                className={`inline-block h-0.5 w-3.5 rounded-full ${
+                  isTotalMode
                     ? 'bg-amber-600 dark:bg-amber-400'
                     : 'bg-emerald-600 dark:bg-emerald-400'
                 }`}
               />
               <span>
-                {seriesMode === 'total' || series.status === 'single_snapshot'
-                  ? copy.starGrowthModeTotal
-                  : copy.starGrowthModeDelta}
+                {isTotalMode ? copy.starGrowthModeTotal : copy.starGrowthModeDelta}
               </span>
             </span>
             <span>{series.lastDate}</span>

@@ -4,6 +4,9 @@ import type { CatalogProject } from '../types/vibeatlas';
 import {
   buildProjectShareUrl,
   buildPromotionCopy,
+  buildQuickTweetTemplate,
+  buildTweetIntentUrl,
+  countTweetCharacters,
   selectPromotedSubmissions,
 } from './submissionPromotion';
 
@@ -172,3 +175,37 @@ test('buildPromotionCopy formats localized promo snippets across ko, en, zh, ja 
   const jaCommunity = buildPromotionCopy(project, 'ja', url, 'community');
   assert.ok(jaCommunity.includes('[プロジェクト紹介]'));
 });
+
+test('buildQuickTweetTemplate, buildTweetIntentUrl, and countTweetCharacters produce bounded X/Twitter posts', () => {
+  const shareUrl = 'https://vibeatlas.app/?project=mcp-reference-servers';
+  const project = makeProject({
+    name: 'Model Context Protocol Servers',
+    tagline:
+      'Official reference MCP servers giving AI agents secure access to filesystems, Git, Postgres, and web tools across many clients and runtimes in production environments.',
+    taglineKo:
+      '파일시스템, Git, PostgreSQL 등 외부 도구를 AI 에이전트에 안전하게 연결하는 공식 MCP 참조 서버 모음입니다.',
+    categories: ['MCP', 'Developer Tools'],
+    techStack: ['TypeScript', 'Python'],
+    githubRepo: 'modelcontextprotocol/servers',
+    githubStars: 92000,
+    lastSyncedAt: '2026-11-29T08:00:00.000Z',
+    makerHandle: '@modelcontextprotocol',
+  });
+
+  const enTweet = buildQuickTweetTemplate(project, 'en', shareUrl);
+  assert.ok(enTweet.includes('Model Context Protocol Servers'));
+  assert.ok(enTweet.includes('92k'));
+  assert.ok(enTweet.includes('#MCP'));
+  assert.ok(enTweet.includes(shareUrl));
+  assert.ok(countTweetCharacters(enTweet) <= 280);
+
+  const koTweet = buildQuickTweetTemplate(project, 'ko', shareUrl);
+  assert.ok(koTweet.includes('공식 MCP 참조 서버 모음'));
+  assert.ok(koTweet.includes(shareUrl));
+  assert.ok(countTweetCharacters(koTweet) <= 280);
+
+  const intentUrl = buildTweetIntentUrl(enTweet);
+  assert.ok(intentUrl.startsWith('https://twitter.com/intent/tweet?text='));
+  assert.equal(decodeURIComponent(intentUrl.split('text=')[1]), enTweet);
+});
+

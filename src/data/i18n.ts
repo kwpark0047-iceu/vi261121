@@ -506,6 +506,16 @@ export const UI_STRINGS: Record<
       vibeBadgeGradeSteady: string;
       vibeBadgeGradeEmerging: string;
       sharePromoteTitle: string;
+      shareButton: string;
+      shareLinkCopied: string;
+      shareTweetHeading: string;
+      shareTweetSubtitle: string;
+      shareTweetPlaceholder: string;
+      shareCopyTweet: string;
+      shareTweetCopied: string;
+      sharePostOnX: string;
+      shareResetTweet: string;
+      shareCharLimitExceeded: string;
       copyDirectLink: string;
       copyPromoPitch: string;
       copiedFeedback: string;
@@ -1432,6 +1442,16 @@ export const UI_STRINGS: Record<
       vibeBadgeGradeSteady: '보통',
       vibeBadgeGradeEmerging: '초기',
       sharePromoteTitle: '프로젝트 홍보 · 공유',
+      shareButton: '공유',
+      shareLinkCopied: '링크가 클립보드에 복사되었습니다',
+      shareTweetHeading: 'X (Twitter) 공유 템플릿',
+      shareTweetSubtitle: '공유 링크를 클립보드에 복사했습니다. 아래 트윗 문구를 편집하거나 바로 X에 게시하세요.',
+      shareTweetPlaceholder: 'X에 공유할 메시지를 입력하세요...',
+      shareCopyTweet: '트윗 복사',
+      shareTweetCopied: '트윗 복사됨',
+      sharePostOnX: 'X에 게시',
+      shareResetTweet: '초기화',
+      shareCharLimitExceeded: '280자 권장 길이를 초과했습니다',
       copyDirectLink: '직접 링크 복사',
       copyPromoPitch: '홍보 문구 복사',
       copiedFeedback: '복사 완료',
@@ -2357,6 +2377,16 @@ export const UI_STRINGS: Record<
       vibeBadgeGradeSteady: 'Steady',
       vibeBadgeGradeEmerging: 'Emerging',
       sharePromoteTitle: 'Promote & Share',
+      shareButton: 'Share',
+      shareLinkCopied: 'Project link copied to clipboard',
+      shareTweetHeading: 'Share on X / Twitter',
+      shareTweetSubtitle: 'Project link copied to your clipboard. Customize the quick tweet below or post directly to X.',
+      shareTweetPlaceholder: 'Write your X/Twitter post...',
+      shareCopyTweet: 'Copy Tweet',
+      shareTweetCopied: 'Tweet Copied',
+      sharePostOnX: 'Post on X',
+      shareResetTweet: 'Reset',
+      shareCharLimitExceeded: 'Exceeds standard 280-character limit',
       copyDirectLink: 'Copy Share Link',
       copyPromoPitch: 'Copy Promo Copy',
       copiedFeedback: 'Copied',
@@ -3282,6 +3312,16 @@ export const UI_STRINGS: Record<
       vibeBadgeGradeSteady: '平稳',
       vibeBadgeGradeEmerging: '起步',
       sharePromoteTitle: '推广与分享',
+      shareButton: '分享',
+      shareLinkCopied: '项目链接已复制到剪贴板',
+      shareTweetHeading: 'X / Twitter 快速分享模板',
+      shareTweetSubtitle: '已复制项目直达链接。可直接编辑下方推文模板或一键发布到 X。',
+      shareTweetPlaceholder: '输入要发布到 X 的内容...',
+      shareCopyTweet: '复制推文',
+      shareTweetCopied: '推文已复制',
+      sharePostOnX: '发布到 X',
+      shareResetTweet: '重置',
+      shareCharLimitExceeded: '已超出 280 字符建议长度',
       copyDirectLink: '复制直达链接',
       copyPromoPitch: '复制推广文案',
       copiedFeedback: '已复制',
@@ -4207,6 +4247,16 @@ export const UI_STRINGS: Record<
       vibeBadgeGradeSteady: '安定',
       vibeBadgeGradeEmerging: '初期',
       sharePromoteTitle: 'プロモーション · 共有',
+      shareButton: '共有',
+      shareLinkCopied: 'プロジェクトリンクをクリップボードにコピーしました',
+      shareTweetHeading: 'X / Twitter 共有テンプレート',
+      shareTweetSubtitle: 'リンクをコピーしました。下のテンプレートを編集してコピーするか、そのまま X に投稿できます。',
+      shareTweetPlaceholder: 'X に投稿するメッセージを入力...',
+      shareCopyTweet: 'ツイートをコピー',
+      shareTweetCopied: 'コピー完了',
+      sharePostOnX: 'X に投稿',
+      shareResetTweet: 'リセット',
+      shareCharLimitExceeded: '280文字の上限を超えています',
       copyDirectLink: 'リンクをコピー',
       copyPromoPitch: '紹介文をコピー',
       copiedFeedback: 'コピーしました',

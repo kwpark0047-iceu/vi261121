@@ -16,8 +16,10 @@ import {
   Package,
   Pencil,
   RefreshCw,
+  RotateCcw,
   RotateCw,
   Scale,
+  Share2,
   ShieldCheck,
   Smartphone,
   Star,
@@ -68,7 +70,13 @@ import {
   resolveProjectHighlightBadges,
 } from '../lib/projectHighlightBadges';
 import { playUiSound } from '../lib/soundEffects';
-import { buildProjectShareUrl, buildPromotionCopy } from '../lib/submissionPromotion';
+import {
+  buildProjectShareUrl,
+  buildPromotionCopy,
+  buildQuickTweetTemplate,
+  buildTweetIntentUrl,
+  countTweetCharacters,
+} from '../lib/submissionPromotion';
 import {
   extractMobileStoreLinks,
   getSmartphoneAspectSpec,
@@ -189,7 +197,9 @@ export function ProjectDetailModal({
   const [activityError, setActivityError] = useState<string | null>(null);
   const [creatorMilestones, setCreatorMilestones] = useState<ProjectMilestoneRecord[]>([]);
   const [milestonesLoading, setMilestonesLoading] = useState(false);
-  const [promoCopied, setPromoCopied] = useState<'none' | 'link' | 'pitch'>('none');
+  const [promoCopied, setPromoCopied] = useState<'none' | 'link' | 'pitch' | 'tweet'>('none');
+  const [sharePanelOpen, setSharePanelOpen] = useState(false);
+  const [tweetDraft, setTweetDraft] = useState('');
   const [mobileViewOpen, setMobileViewOpen] = useState(false);
   const [mobileViewOrientation, setMobileViewOrientation] =
     useState<MobileDemoOrientation>('portrait');
@@ -234,6 +244,9 @@ export function ProjectDetailModal({
     setFormError(null);
     setReportDetails('');
     setClaimProof('');
+    setPromoCopied('none');
+    setSharePanelOpen(false);
+    setTweetDraft('');
     setMobileViewOpen(false);
     setMobileViewOrientation('portrait');
     setMobileIframeLoaded(false);
@@ -373,6 +386,31 @@ export function ProjectDetailModal({
             .replace('{ratio}', String(starVelocityTrending.ratioToAverage))
         : copy.starVelocityTrendingBenchmarkTooltip.replace('{velocity}', starVelocityRateText)
       : '';
+  const projectShareUrl = buildProjectShareUrl(
+    typeof window !== 'undefined' ? window.location.href : 'https://vibeatlas.app',
+    project.slug
+  );
+  const activeTweetText =
+    tweetDraft || buildQuickTweetTemplate(project, language, projectShareUrl);
+  const tweetCharCount = countTweetCharacters(activeTweetText);
+  const tweetIntentHref = buildTweetIntentUrl(activeTweetText);
+
+  const handleShareProject = (scrollPanelIntoView = false) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(projectShareUrl).catch(() => undefined);
+    }
+    setTweetDraft(buildQuickTweetTemplate(project, language, projectShareUrl));
+    setSharePanelOpen(true);
+    setPromoCopied('link');
+    playUiSound('sparkle');
+    if (scrollPanelIntoView) {
+      window.requestAnimationFrame(() => {
+        document
+          .querySelector('[data-testid="detail-share-tweet-panel"]')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    }
+  };
 
   const handleReportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -513,6 +551,29 @@ export function ProjectDetailModal({
                 isBookmarked={isBookmarked}
                 language={language}
               />
+
+              <button
+                type="button"
+                data-testid="detail-share-btn"
+                aria-expanded={sharePanelOpen}
+                aria-label={copy.shareButton}
+                onClick={() => handleShareProject(false)}
+                className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                  sharePanelOpen || promoCopied === 'link'
+                    ? 'border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200 dark:hover:bg-blue-900/60'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+                }`}
+              >
+                {promoCopied === 'link' ? (
+                  <Check
+                    className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{promoCopied === 'link' ? copy.copiedFeedback : copy.shareButton}</span>
+              </button>
 
               <div className="flex items-center gap-1.5 sm:hidden">
                 <MakerVerificationBadge
@@ -813,6 +874,133 @@ export function ProjectDetailModal({
             </div>
           </div>
 
+          {sharePanelOpen && (
+            <section
+              data-testid="detail-share-tweet-panel"
+              aria-labelledby="detail-share-tweet-heading"
+              className="rounded-xl border border-blue-200/80 bg-slate-50/90 p-4 dark:border-blue-900/70 dark:bg-slate-900/90"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3
+                      id="detail-share-tweet-heading"
+                      className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white"
+                    >
+                      <Share2 className="h-4 w-4 text-blue-700 dark:text-blue-400" aria-hidden="true" />
+                      <span>{copy.shareTweetHeading}</span>
+                    </h3>
+                    {promoCopied === 'link' && (
+                      <span
+                        role="status"
+                        data-testid="detail-share-link-copied-status"
+                        className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300"
+                      >
+                        <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>{copy.shareLinkCopied}</span>
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    {copy.shareTweetSubtitle}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  aria-label={copy.close}
+                  onClick={() => setSharePanelOpen(false)}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="mt-3">
+                <textarea
+                  data-testid="detail-tweet-textarea"
+                  aria-label={copy.shareTweetHeading}
+                  rows={3}
+                  value={activeTweetText}
+                  onChange={(e) => setTweetDraft(e.target.value)}
+                  placeholder={copy.shareTweetPlaceholder}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs leading-relaxed text-slate-800 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-blue-400"
+                />
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span
+                    data-testid="detail-tweet-char-count"
+                    className={`font-mono text-xs font-semibold tabular-nums ${
+                      tweetCharCount > 280
+                        ? 'text-rose-700 dark:text-rose-400'
+                        : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {tweetCharCount} / 280
+                  </span>
+                  {tweetCharCount > 280 && (
+                    <span className="text-[11px] font-medium text-rose-700 dark:text-rose-400">
+                      {copy.shareCharLimitExceeded}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="detail-tweet-reset-btn"
+                    onClick={() => {
+                      playUiSound('tap');
+                      setTweetDraft(buildQuickTweetTemplate(project, language, projectShareUrl));
+                    }}
+                    className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    <span>{copy.shareResetTweet}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="detail-copy-tweet-btn"
+                    onClick={() => {
+                      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                        void navigator.clipboard.writeText(activeTweetText).catch(() => undefined);
+                      }
+                      playUiSound('sparkle');
+                      setPromoCopied('tweet');
+                    }}
+                    className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-800"
+                  >
+                    {promoCopied === 'tweet' ? (
+                      <Check
+                        className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {promoCopied === 'tweet' ? copy.shareTweetCopied : copy.shareCopyTweet}
+                    </span>
+                  </button>
+
+                  <a
+                    href={tweetIntentHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="detail-post-x-link"
+                    className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200"
+                  >
+                    <span>{copy.sharePostOnX}</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </div>
+              </div>
+            </section>
+          )}
+
           {editSuccessMessage && (
             <div
               role="status"
@@ -1109,11 +1297,7 @@ export function ProjectDetailModal({
                   type="button"
                   data-testid="detail-copy-pitch-btn"
                   onClick={() => {
-                    const url = buildProjectShareUrl(
-                      typeof window !== 'undefined' ? window.location.href : 'https://vibeatlas.app',
-                      project.slug
-                    );
-                    const text = buildPromotionCopy(project, language, url, 'community');
+                    const text = buildPromotionCopy(project, language, projectShareUrl, 'community');
                     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
                       void navigator.clipboard.writeText(text).catch(() => undefined);
                     }
@@ -1130,6 +1314,15 @@ export function ProjectDetailModal({
                   <span>
                     {promoCopied === 'pitch' ? copy.copiedFeedback : copy.copyPromoPitch}
                   </span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="detail-share-footer-btn"
+                  onClick={() => handleShareProject(true)}
+                  className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200 dark:hover:bg-blue-900/60"
+                >
+                  <Share2 className="h-3 w-3" aria-hidden="true" />
+                  <span>{copy.sharePostOnX}</span>
                 </button>
               </div>
             </div>
