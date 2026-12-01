@@ -35,6 +35,7 @@ import type {
   MobileDemoOrientation,
   OwnershipClaimRecord,
   ProjectActivityRecord,
+  ProjectCommentRecord,
   ProjectMilestoneRecord,
   ProjectReportRecord,
 } from '../types/vibeatlas';
@@ -88,6 +89,7 @@ import { MakerTrustPanel, MakerVerificationBadge } from './MakerVerificationBadg
 import { MobileDeviceDemoViewer } from './MobileDeviceDemoViewer';
 import { PastelCategoryIcon } from './PastelCategoryIcon';
 import { ProjectCommunityActivity } from './ProjectCommunityActivity';
+import { ProjectCommentsSection } from './ProjectCommentsSection';
 import { ProjectGrowthChart } from './ProjectGrowthChart';
 import { ProjectHighlightBadges } from './ProjectHighlightBadges';
 import { ProjectInsightsDashboard } from './ProjectInsightsDashboard';
@@ -155,6 +157,15 @@ interface ProjectDetailModalProps {
   onEditProject?: (project: CatalogProject) => void;
   editSuccessMessage?: string | null;
   snapshotRevision?: number;
+  isAdmin?: boolean;
+  comments?: ReadonlyArray<ProjectCommentRecord>;
+  likedCommentIds?: ReadonlySet<string>;
+  firestoreLikedCommentIds?: ReadonlySet<string>;
+  optimisticCommentLikes?: ReadonlyMap<string, boolean>;
+  onCreateComment?: (project: Pick<CatalogProject, 'id' | 'slug' | 'name'>, body: string) => Promise<void>;
+  onDeleteComment?: (commentId: string) => Promise<void>;
+  onToggleCommentLike?: (comment: ProjectCommentRecord) => void;
+  onRequireAuthForComment?: (projectName: string) => void;
 }
 
 export function ProjectDetailModal({
@@ -182,6 +193,15 @@ export function ProjectDetailModal({
   onEditProject,
   editSuccessMessage = null,
   snapshotRevision = 0,
+  isAdmin = false,
+  comments = [],
+  likedCommentIds,
+  firestoreLikedCommentIds,
+  optimisticCommentLikes,
+  onCreateComment,
+  onDeleteComment,
+  onToggleCommentLike,
+  onRequireAuthForComment,
 }: ProjectDetailModalProps) {
   const [activeActionForm, setActiveActionForm] = useState<'none' | 'report' | 'claim'>('none');
   const [reportReason, setReportReason] =
@@ -491,7 +511,7 @@ export function ProjectDetailModal({
         className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-950"
       >
         {/* Top Modal Header */}
-        <div className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-md sm:px-6 sm:py-4 dark:border-slate-800 dark:bg-slate-950/95">
+        <div className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-md sm:px-6 sm:py-4 dark:border-slate-800 dark:bg-slate-950/95">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div className="flex min-w-0 items-center justify-between gap-3 sm:flex-1">
               <div className="flex min-w-0 items-center gap-3">
@@ -1605,6 +1625,26 @@ export function ProjectDetailModal({
               });
             }}
           />
+
+          {/* Community Comments & Comment Likes */}
+          {onCreateComment && onDeleteComment && onToggleCommentLike && (
+            <ProjectCommentsSection
+              project={project}
+              language={language}
+              user={user}
+              isAdmin={isAdmin}
+              comments={comments.filter((c) => c.projectId === project.id)}
+              likedCommentIds={likedCommentIds ?? new Set<string>()}
+              firestoreLikedCommentIds={firestoreLikedCommentIds ?? new Set<string>()}
+              optimisticCommentLikes={optimisticCommentLikes}
+              variant="modal"
+              onCreateComment={onCreateComment}
+              onDeleteComment={onDeleteComment}
+              onToggleCommentLike={onToggleCommentLike}
+              onSignIn={onSignIn}
+              onRequireAuthForComment={onRequireAuthForComment}
+            />
+          )}
 
           {/* Chronological Community Activity Feed */}
           <ProjectCommunityActivity

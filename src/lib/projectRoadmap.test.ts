@@ -2,13 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { CatalogProject, ProjectRoadmapMilestone } from '../types/vibeatlas';
 import {
+  ALL_ROADMAP_STATUSES,
+  buildRoadmapTimelineNodes,
+  DEFAULT_ROADMAP_PRIORITY,
   filterRoadmapMilestones,
+  filterRoadmapMilestonesByStatuses,
+  getNextRoadmapPriority,
   getNextRoadmapStatus,
+  getRoadmapMilestoneCompletionPercent,
   isProjectRoadmapEligible,
   loadStoredProjectRoadmaps,
   resolveProjectRoadmap,
+  resolveRoadmapMilestoneContext,
+  resolveRoadmapMilestonePriority,
   resolveRoadmapMilestoneText,
+  resolveRoadmapTimelineConnectorState,
   saveStoredProjectRoadmaps,
+  sortRoadmapMilestones,
+  toggleRoadmapStatusVisibility,
   validateRoadmapMilestoneInput,
 } from './projectRoadmap';
 
@@ -203,4 +214,218 @@ test('validateRoadmapMilestoneInput and storage persistence sanitize URLs and ro
   const reloaded = loadStoredProjectRoadmaps(mockStorage);
   assert.equal(reloaded['proj-verified-1']?.length, 1);
   assert.equal(reloaded['proj-verified-1']?.[0]?.title, 'Add WebSocket Transport');
+});
+
+test('getRoadmapMilestoneCompletionPercent maps status labels to completion percentages consistently', () => {
+  assert.equal(getRoadmapMilestoneCompletionPercent('completed'), 100);
+  assert.equal(getRoadmapMilestoneCompletionPercent('in_progress'), 50);
+  assert.equal(getRoadmapMilestoneCompletionPercent('planned'), 0);
+
+  const step1 = getNextRoadmapStatus('planned');
+  const step2 = getNextRoadmapStatus(step1);
+  const step3 = getNextRoadmapStatus(step2);
+
+  assert.equal(getRoadmapMilestoneCompletionPercent(step1), 50);
+  assert.equal(getRoadmapMilestoneCompletionPercent(step2), 100);
+  assert.equal(getRoadmapMilestoneCompletionPercent(step3), 0);
+});
+
+test('resolveRoadmapMilestoneContext prefers explicit updateNote and provides localized status fallback', () => {
+  const withExplicitNote: ProjectRoadmapMilestone = {
+    ...SAMPLE_MILESTONES[1]!,
+    updateNote: 'PKCE consent handshake passed staging integration tests.',
+    updateNoteKo: '스테이징 환경에서 PKCE 권한 동의 핸드셰이크 통합 테스트를 통과했습니다.',
+    updatedAt: '2026-11-28',
+  };
+
+  const enExplicit = resolveRoadmapMilestoneContext(withExplicitNote, 'en');
+  assert.equal(enExplicit.isExplicitNote, true);
+  assert.equal(enExplicit.description, withExplicitNote.summary);
+  assert.equal(enExplicit.updateNote, withExplicitNote.updateNote);
+  assert.equal(enExplicit.updatedAt, '2026-11-28');
+
+  const koExplicit = resolveRoadmapMilestoneContext(withExplicitNote, 'ko');
+  assert.equal(koExplicit.updateNote, withExplicitNote.updateNoteKo);
+
+  const fallbackEn = resolveRoadmapMilestoneContext(SAMPLE_MILESTONES[2]!, 'en');
+  assert.equal(fallbackEn.isExplicitNote, false);
+  assert.match(fallbackEn.updateNote, /2027 Q1/);
+
+  const validated = validateRoadmapMilestoneInput({
+    title: 'Add Streaming Trace Viewer',
+    summary: 'Display live token latencies in detail drawer.',
+    updateNote: 'Prototype UI verified in local playground.',
+    quarter: '2027 Q1',
+    status: 'in_progress',
+  });
+  assert.equal(validated.valid, true);
+  assert.equal(validated.sanitized?.updateNote, 'Prototype UI verified in local playground.');
+  assert.ok(validated.sanitized?.updatedAt);
+});
+
+test('milestone priority resolves defaults, cycles order, sorts within quarter/status, and persists', () => {
+  assert.equal(resolveRoadmapMilestonePriority({ priority: undefined }), DEFAULT_ROADMAP_PRIORITY);
+  assert.equal(resolveRoadmapMilestonePriority({ priority: 'high' }), 'high');
+  assert.equal(resolveRoadmapMilestonePriority({ priority: 'low' }), 'low');
+
+  assert.equal(getNextRoadmapPriority('high'), 'medium');
+  assert.equal(getNextRoadmapPriority('medium'), 'low');
+  assert.equal(getNextRoadmapPriority('low'), 'high');
+
+  const sorted = sortRoadmapMilestones([
+    {
+      id: 'p-low',
+      title: 'Alpha Polish',
+      summary: 'Minor cleanup',
+      status: 'planned',
+      priority: 'low',
+      quarter: '2027 Q1',
+    },
+    {
+      id: 'p-high',
+      title: 'Zulu Security Fix',
+      summary: 'Critical token scope check',
+      status: 'planned',
+      priority: 'high',
+      quarter: '2027 Q1',
+    },
+    {
+      id: 'p-med',
+      title: 'Middle Feature',
+      summary: 'Docs improvement',
+      status: 'planned',
+      priority: 'medium',
+      quarter: '2027 Q1',
+    },
+  ]);
+  assert.deepEqual(
+    sorted.map((m) => m.id),
+    ['p-high', 'p-med', 'p-low']
+  );
+
+  const validatedHigh = validateRoadmapMilestoneInput({
+    title: 'Zero-Trust Webhook Signatures',
+    summary: 'Enforce HMAC verification for webhook triggers.',
+    quarter: '2027 Q1',
+    status: 'planned',
+    priority: 'high',
+  });
+  assert.equal(validatedHigh.valid, true);
+  assert.equal(validatedHigh.sanitized?.priority, 'high');
+
+  const validatedDefault = validateRoadmapMilestoneInput({
+    title: 'Default Priority Milestone',
+    summary: 'Uses default medium priority when omitted.',
+    quarter: '2027 Q1',
+    status: 'planned',
+  });
+  assert.equal(validatedDefault.valid, true);
+  assert.equal(validatedDefault.sanitized?.priority, 'medium');
+
+  const memory = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => memory.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      memory.set(k, v);
+    },
+  };
+  saveStoredProjectRoadmaps(
+    {
+      'proj-verified-1': [
+        {
+          id: 'rm_prio_1',
+          ...validatedHigh.sanitized!,
+        },
+      ],
+    },
+    mockStorage
+  );
+  const reloaded = loadStoredProjectRoadmaps(mockStorage);
+  assert.equal(reloaded['proj-verified-1']?.[0]?.priority, 'high');
+});
+
+test('toggleRoadmapStatusVisibility and filterRoadmapMilestonesByStatuses toggle individual statuses cleanly', () => {
+  assert.deepEqual(ALL_ROADMAP_STATUSES, ['completed', 'in_progress', 'planned']);
+  assert.equal(
+    filterRoadmapMilestonesByStatuses(SAMPLE_MILESTONES, ALL_ROADMAP_STATUSES).length,
+    3
+  );
+
+  // Hide completed -> in_progress + planned remain visible
+  const withoutCompleted = toggleRoadmapStatusVisibility(ALL_ROADMAP_STATUSES, 'completed');
+  assert.deepEqual(withoutCompleted, ['in_progress', 'planned']);
+  assert.deepEqual(
+    filterRoadmapMilestones(SAMPLE_MILESTONES, withoutCompleted).map((m) => m.id),
+    ['m2', 'm3']
+  );
+
+  // Hide planned as well -> only in_progress remains
+  const onlyInProgress = toggleRoadmapStatusVisibility(withoutCompleted, 'planned');
+  assert.deepEqual(onlyInProgress, ['in_progress']);
+  assert.deepEqual(
+    filterRoadmapMilestonesByStatuses(SAMPLE_MILESTONES, onlyInProgress).map((m) => m.id),
+    ['m2']
+  );
+
+  // Hide final active status -> empty visible list
+  const noneVisible = toggleRoadmapStatusVisibility(onlyInProgress, 'in_progress');
+  assert.deepEqual(noneVisible, []);
+  assert.equal(filterRoadmapMilestonesByStatuses(SAMPLE_MILESTONES, noneVisible).length, 0);
+
+  // Re-enable completed -> canonical ordering preserved
+  const completedRestored = toggleRoadmapStatusVisibility(withoutCompleted, 'completed');
+  assert.deepEqual(completedRestored, ['completed', 'in_progress', 'planned']);
+});
+
+test('resolveRoadmapTimelineConnectorState and buildRoadmapTimelineNodes compute chronological flow and edge cases', () => {
+  assert.equal(resolveRoadmapTimelineConnectorState('completed', 'completed'), 'completed');
+  assert.equal(resolveRoadmapTimelineConnectorState('completed', 'in_progress'), 'active');
+  assert.equal(resolveRoadmapTimelineConnectorState('in_progress', 'in_progress'), 'active');
+  assert.equal(resolveRoadmapTimelineConnectorState('in_progress', 'planned'), 'upcoming');
+  assert.equal(resolveRoadmapTimelineConnectorState('completed', 'planned'), 'upcoming');
+  assert.equal(resolveRoadmapTimelineConnectorState('planned', 'planned'), 'upcoming');
+  assert.equal(resolveRoadmapTimelineConnectorState('planned', null), 'none');
+
+  assert.deepEqual(buildRoadmapTimelineNodes([], 'en'), []);
+
+  const singleNode = buildRoadmapTimelineNodes([SAMPLE_MILESTONES[0]!], 'en');
+  assert.equal(singleNode.length, 1);
+  assert.equal(singleNode[0]?.stepNumber, '01');
+  assert.equal(singleNode[0]?.connectorAfter, 'none');
+  assert.equal(singleNode[0]?.completionPercent, 100);
+
+  const flowNodes = buildRoadmapTimelineNodes(SAMPLE_MILESTONES, 'ko');
+  assert.deepEqual(
+    flowNodes.map((n) => ({
+      id: n.id,
+      stepNumber: n.stepNumber,
+      connectorAfter: n.connectorAfter,
+      completionPercent: n.completionPercent,
+      priority: n.priority,
+    })),
+    [
+      {
+        id: 'm1',
+        stepNumber: '01',
+        connectorAfter: 'active',
+        completionPercent: 100,
+        priority: 'medium',
+      },
+      {
+        id: 'm2',
+        stepNumber: '02',
+        connectorAfter: 'upcoming',
+        completionPercent: 50,
+        priority: 'medium',
+      },
+      {
+        id: 'm3',
+        stepNumber: '03',
+        connectorAfter: 'none',
+        completionPercent: 0,
+        priority: 'medium',
+      },
+    ]
+  );
+  assert.equal(flowNodes[0]?.title, '코어 파일시스템 및 Git MCP 전송 계층');
 });

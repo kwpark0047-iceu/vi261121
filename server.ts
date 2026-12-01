@@ -9,14 +9,22 @@ import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { computeDailyStarMetric } from './src/lib/githubTrendingBubbles.ts';
 import {
   chunkTranslationItems,
+  classifyTranslationErrorCode,
   executeTranslationWithFallback,
   extractTranslationErrorDetails,
   isRetryableTranslationError,
   parseTranslationBatchResponse,
+  type TranslationSpeedMode,
 } from './src/lib/repoDescriptionTranslator.ts';
 import { parseGitHubContributorsCount } from './src/lib/githubMaintenance.ts';
 import { parseGitHubLanguagesMap } from './src/lib/languageDistribution.ts';
 import { mapGitHubPullRequestsToEvents } from './src/lib/recentGithubActivity.ts';
+import {
+  decodeBase64ImagePayload,
+  extensionForProjectImageMime,
+  isValidUploadedProjectImageFilename,
+  mimeForUploadedImageFilename,
+} from './src/lib/projectImageUpload.ts';
 import { parseGitHubRepoSlug } from './src/lib/validation.ts';
 import type {
   ActivePage,
@@ -68,6 +76,8 @@ const githubMilestonesCache = new Map<string, MilestonesCacheEntry>();
 const githubRecentActivityCache = new Map<string, RecentActivityCacheEntry>();
 const topStarredCache = new Map<GitHubTopRepoPreset, TopStarredCacheEntry>();
 const TOP_STARRED_CACHE_DIR = path.resolve(__dirname, '.cache');
+const PROJECT_IMAGE_UPLOADS_DIR = path.resolve(TOP_STARRED_CACHE_DIR, 'uploads', 'projects');
+const MAX_STORED_UPLOAD_IMAGES = 300;
 const VISITOR_ANALYTICS_PATH = path.join(TOP_STARRED_CACHE_DIR, 'visitor-analytics.json');
 const FIREBASE_CONFIG_PATH = path.resolve(__dirname, 'firebase-applet-config.json');
 
@@ -364,19 +374,22 @@ const TARGET_LANGUAGE_NAMES: Record<AppLanguage, string> = {
 };
 const TRANSLATION_DISK_CACHE_PATH = path.join(TOP_STARRED_CACHE_DIR, 'github-desc-translations.json');
 const MAX_TRANSLATION_CACHE_ENTRIES = 5000;
-const TRANSLATION_MODEL_PRIORITY = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'] as const;
+const TRANSLATION_MODELS_FAST = ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'] as const;
+const TRANSLATION_MODELS_STANDARD = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'] as const;
 const TRANSLATION_MODEL_COOLDOWN_MS = 60_000;
-const TRANSLATION_ATTEMPT_TIMEOUT_MS = 18_000;
+const TRANSLATION_ATTEMPT_TIMEOUT_MS = 16_000;
+const TRANSLATION_FAST_ATTEMPT_TIMEOUT_MS = 10_000;
 let translationDiskLoaded = false;
 const translationCache = new Map<string, string>();
 const modelCooldownUntil = new Map<string, number>();
 let geminiClient: GoogleGenAI | null = null;
 
-function getPrioritizedTranslationModels(): string[] {
+function getPrioritizedTranslationModels(mode: TranslationSpeedMode = 'fast'): string[] {
+  const priorityList = mode === 'fast' ? TRANSLATION_MODELS_FAST : TRANSLATION_MODELS_STANDARD;
   const now = Date.now();
   const healthy: string[] = [];
   const cooledDown: string[] = [];
-  for (const model of TRANSLATION_MODEL_PRIORITY) {
+  for (const model of priorityList) {
     const until = modelCooldownUntil.get(model) ?? 0;
     if (until > now) {
       cooledDown.push(model);
@@ -679,8 +692,99 @@ function mapRawCommits(rawCommits: unknown[], slug: string): GitHubCommitEvent[]
     .filter((c) => Boolean(c.sha && c.committedAtIso));
 }
 
+function pruneProjectImageUploadsIfNeeded(): void {
+  try {
+    if (!fs.existsSync(PROJECT_IMAGE_UPLOADS_DIR)) return;
+    const entries = fs
+      .readdirSync(PROJECT_IMAGE_UPLOADS_DIR)
+      .filter((name) => isValidUploadedProjectImageFilename(name))
+      .map((name) => {
+        const resolved = path.resolve(PROJECT_IMAGE_UPLOADS_DIR, name);
+        const stat = fs.statSync(resolved);
+        return { resolved, mtimeMs: stat.mtimeMs };
+      });
+    if (entries.length <= MAX_STORED_UPLOAD_IMAGES) return;
+    entries.sort((a, b) => a.mtimeMs - b.mtimeMs);
+    const excess = entries.length - MAX_STORED_UPLOAD_IMAGES;
+    for (let i = 0; i < excess; i++) {
+      const target = entries[i]?.resolved;
+      if (target && target.startsWith(PROJECT_IMAGE_UPLOADS_DIR + path.sep)) {
+        fs.unlinkSync(target);
+      }
+    }
+  } catch {
+    // Non-fatal cache pruning error
+  }
+}
+
 async function createApp() {
   const app = express();
+
+  app.post('/api/uploads/project-image', express.json({ limit: '6mb' }), (req: Request, res: Response) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const declaredMime = typeof body.mimeType === 'string' ? body.mimeType.trim() : undefined;
+    const rawData = typeof body.dataBase64 === 'string' ? body.dataBase64 : '';
+
+    const decoded = decodeBase64ImagePayload(rawData, declaredMime);
+    if (!decoded.ok) {
+      res.status(400).json({ error: decoded.error });
+      return;
+    }
+
+    const digest = createHash('sha256').update(decoded.bytes).digest('hex').slice(0, 24);
+    const ext = extensionForProjectImageMime(decoded.mimeType);
+    const filename = `proj-${digest}.${ext}`;
+
+    if (!isValidUploadedProjectImageFilename(filename)) {
+      res.status(400).json({ error: 'Generated filename failed validation.' });
+      return;
+    }
+
+    const targetPath = path.resolve(PROJECT_IMAGE_UPLOADS_DIR, filename);
+    if (!targetPath.startsWith(PROJECT_IMAGE_UPLOADS_DIR + path.sep)) {
+      res.status(400).json({ error: 'Invalid upload destination.' });
+      return;
+    }
+
+    try {
+      fs.mkdirSync(PROJECT_IMAGE_UPLOADS_DIR, { recursive: true });
+      if (!fs.existsSync(targetPath)) {
+        fs.writeFileSync(targetPath, Buffer.from(decoded.bytes));
+        pruneProjectImageUploadsIfNeeded();
+      }
+      res.json({
+        url: `/uploads/projects/${filename}`,
+        mimeType: decoded.mimeType,
+        byteSize: decoded.bytes.byteLength,
+      });
+    } catch {
+      res.status(500).json({ error: 'Failed to store uploaded project image.' });
+    }
+  });
+
+  app.get('/uploads/projects/:filename', (req: Request, res: Response) => {
+    const rawName = typeof req.params.filename === 'string' ? req.params.filename : '';
+    if (!isValidUploadedProjectImageFilename(rawName)) {
+      res.status(404).end();
+      return;
+    }
+    const targetPath = path.resolve(PROJECT_IMAGE_UPLOADS_DIR, rawName);
+    if (!targetPath.startsWith(PROJECT_IMAGE_UPLOADS_DIR + path.sep)) {
+      res.status(403).end();
+      return;
+    }
+    const mime = mimeForUploadedImageFilename(rawName);
+    if (!mime || !fs.existsSync(targetPath)) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader('Content-Type', mime);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'");
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    fs.createReadStream(targetPath).pipe(res);
+  });
+
   app.use(express.json({ limit: '512kb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
@@ -1431,6 +1535,7 @@ async function createApp() {
       return;
     }
 
+    const mode: TranslationSpeedMode = req.body?.mode === 'standard' ? 'standard' : 'fast';
     const rawItems: unknown[] = Array.isArray(req.body?.items) ? (req.body.items as unknown[]) : [];
     const normalizedItems: { id: string; text: string; cacheKey: string }[] = [];
     for (const entry of rawItems.slice(0, 100)) {
@@ -1448,7 +1553,7 @@ async function createApp() {
     }
 
     if (normalizedItems.length === 0) {
-      res.json({ translations: {}, cachedCount: 0, translatedCount: 0 });
+      res.json({ translations: {}, cachedCount: 0, translatedCount: 0, fastMode: mode === 'fast' });
       return;
     }
 
@@ -1468,7 +1573,7 @@ async function createApp() {
     }
 
     if (uncached.length === 0) {
-      res.json({ translations, cachedCount, translatedCount: 0 });
+      res.json({ translations, cachedCount, translatedCount: 0, fastMode: mode === 'fast' });
       return;
     }
 
@@ -1484,23 +1589,31 @@ async function createApp() {
       return;
     }
 
-    const chunks = chunkTranslationItems(uncached, 15);
+    const isFast = mode === 'fast';
+    const chunkSize = isFast ? 20 : 15;
+    const concurrency = isFast ? 3 : 2;
+    const attemptTimeoutMs = isFast
+      ? TRANSLATION_FAST_ATTEMPT_TIMEOUT_MS
+      : TRANSLATION_ATTEMPT_TIMEOUT_MS;
+    const retryDelayMs = isFast ? 150 : 350;
+
+    const chunks = chunkTranslationItems(uncached, chunkSize);
     let translatedCount = 0;
     let lastModelUsed = '';
-    let firstFailure: { status: number; message: string } | null = null;
+    let firstFailure: { status: number; message: string; errorCode: string } | null = null;
     const targetName = TARGET_LANGUAGE_NAMES[targetLanguage];
 
     const translateChunk = async (chunk: typeof uncached) => {
       const promptPayload = chunk.map((item) => ({ id: item.id, text: item.text }));
-      const models = getPrioritizedTranslationModels();
+      const models = getPrioritizedTranslationModels(mode);
 
       const { value: parsedRows, modelUsed } = await executeTranslationWithFallback({
         models,
         maxRetriesPerModel: 1,
-        baseDelayMs: 350,
+        baseDelayMs: retryDelayMs,
         runAttempt: async (model) => {
           const timeoutController = new AbortController();
-          const timer = setTimeout(() => timeoutController.abort(), TRANSLATION_ATTEMPT_TIMEOUT_MS);
+          const timer = setTimeout(() => timeoutController.abort(), attemptTimeoutMs);
           try {
             const response = await ai.models.generateContent({
               model,
@@ -1561,17 +1674,25 @@ async function createApp() {
     };
 
     try {
-      // Process up to 2 chunks concurrently for faster real-time response without spiking RPM
-      for (let i = 0; i < chunks.length; i += 2) {
-        const pair = chunks.slice(i, i + 2);
-        const settled = await Promise.allSettled(pair.map((chunk) => translateChunk(chunk)));
+      for (let i = 0; i < chunks.length; i += concurrency) {
+        const group = chunks.slice(i, i + concurrency);
+        const settled = await Promise.allSettled(group.map((chunk) => translateChunk(chunk)));
         for (const outcome of settled) {
           if (outcome.status === 'rejected' && !firstFailure) {
-            firstFailure = extractTranslationErrorDetails(outcome.reason);
+            const details = extractTranslationErrorDetails(outcome.reason);
+            firstFailure = {
+              ...details,
+              errorCode: classifyTranslationErrorCode(details.status, details.message),
+            };
           }
         }
-        // Stop early on non-retryable credential/key errors
-        if (firstFailure && (firstFailure.status === 400 || firstFailure.status === 401 || firstFailure.status === 403)) {
+        if (
+          firstFailure &&
+          (firstFailure.errorCode === 'API_KEY_INVALID' ||
+            firstFailure.status === 400 ||
+            firstFailure.status === 401 ||
+            firstFailure.status === 403)
+        ) {
           break;
         }
       }
@@ -1580,9 +1701,10 @@ async function createApp() {
         persistTranslationDiskCache();
       }
 
-      if (firstFailure && translatedCount === 0) {
+      if (firstFailure && translatedCount === 0 && cachedCount === 0) {
         res.status(firstFailure.status).json({
           error: firstFailure.message,
+          errorCode: firstFailure.errorCode,
           translations,
           cachedCount,
           translatedCount,
@@ -1594,8 +1716,10 @@ async function createApp() {
         translations,
         cachedCount,
         translatedCount,
+        fastMode: isFast,
         modelUsed: lastModelUsed || undefined,
         partialError: firstFailure ? firstFailure.message : undefined,
+        partialErrorCode: firstFailure ? firstFailure.errorCode : undefined,
       });
     } catch (err) {
       if (translatedCount > 0) {
@@ -1604,6 +1728,7 @@ async function createApp() {
       const { status, message } = extractTranslationErrorDetails(err);
       res.status(status).json({
         error: message,
+        errorCode: classifyTranslationErrorCode(status, message),
         translations,
         cachedCount,
         translatedCount,

@@ -33,6 +33,7 @@ export interface SubmitProjectDraftFields {
   liveDemoUrl: string;
   websiteUrl: string;
   githubUrl: string;
+  thumbnailUrl: string;
   makerName: string;
   makerHandle: string;
   enableMobileDemo: boolean;
@@ -67,6 +68,7 @@ export const DEFAULT_SUBMIT_DRAFT_FIELDS: SubmitProjectDraftFields = {
   liveDemoUrl: '',
   websiteUrl: '',
   githubUrl: '',
+  thumbnailUrl: '',
   makerName: '',
   makerHandle: '',
   enableMobileDemo: false,
@@ -138,6 +140,7 @@ const draftFieldsSchema = z.object({
   liveDemoUrl: z.string().max(500),
   websiteUrl: z.string().max(500),
   githubUrl: z.string().max(500),
+  thumbnailUrl: z.string().max(500).default(''),
   makerName: z.string().max(120),
   makerHandle: z.string().max(120),
   enableMobileDemo: z.boolean().default(false),

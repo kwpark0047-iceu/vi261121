@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { motion } from 'motion/react';
 import {
   AlertCircle,
@@ -8,6 +8,8 @@ import {
   RotateCcw,
   Save,
   ShieldAlert,
+  Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import type {
@@ -38,7 +40,8 @@ import {
   toggleCommaSeparatedTag,
 } from '../lib/projectTags';
 import { fetchGitHubRepoMetadata } from '../lib/githubApiClient';
-import { parseGitHubRepoSlug, sanitizeExternalUrl } from '../lib/validation';
+import { sanitizeThumbnailUrl, uploadProjectImageFile } from '../lib/projectImageUpload';
+import { parseGitHubRepoSlug } from '../lib/validation';
 import {
   buildEditDraftFromProject,
   buildFirestoreProjectUpdatePayload,
@@ -167,6 +170,9 @@ export function EditProjectModal({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [thumbPreviewError, setThumbPreviewError] = useState(false);
+  const [uploadingThumb, setUploadingThumb] = useState(false);
+  const [thumbUploadError, setThumbUploadError] = useState<string | null>(null);
+  const thumbFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!project) return;
@@ -176,6 +182,7 @@ export function EditProjectModal({
     setFieldErrors({});
     setSaveError(null);
     setThumbPreviewError(false);
+    setThumbUploadError(null);
   }, [project]);
 
   useEffect(() => {
@@ -289,7 +296,24 @@ export function EditProjectModal({
 
   if (!project) return null;
 
-  const safeThumbPreview = sanitizeExternalUrl(draft.thumbnailUrl);
+  const safeThumbPreview = sanitizeThumbnailUrl(draft.thumbnailUrl);
+
+  const handleThumbUpload = async (file: File | null | undefined) => {
+    if (!file) return;
+    setThumbUploadError(null);
+    setUploadingThumb(true);
+    try {
+      const uploaded = await uploadProjectImageFile(file);
+      updateField('thumbnailUrl', uploaded.url);
+    } catch (err) {
+      setThumbUploadError(err instanceof Error ? err.message : 'Image upload failed.');
+    } finally {
+      setUploadingThumb(false);
+      if (thumbFileInputRef.current) {
+        thumbFileInputRef.current.value = '';
+      }
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -1022,30 +1046,75 @@ export function EditProjectModal({
                 <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-center">
                   <input
                     id="edit-thumb"
-                    type="url"
+                    type="text"
+                    inputMode="url"
                     aria-invalid={Boolean(fieldErrors.thumbnailUrl)}
                     aria-describedby={fieldErrors.thumbnailUrl ? 'edit-thumb-error' : undefined}
                     value={draft.thumbnailUrl}
-                    onChange={(e) => updateField('thumbnailUrl', e.target.value)}
+                    onChange={(e) => {
+                      setThumbUploadError(null);
+                      updateField('thumbnailUrl', e.target.value);
+                    }}
                     placeholder="https://..."
-                    className={`w-full rounded-lg border bg-white px-3 py-2 text-xs text-slate-900 dark:bg-slate-950 dark:text-white ${
+                    className={`w-full flex-1 rounded-lg border bg-white px-3 py-2 text-xs text-slate-900 dark:bg-slate-950 dark:text-white ${
                       fieldErrors.thumbnailUrl
                         ? 'border-rose-500 focus:border-rose-600 focus:outline-none dark:border-rose-500'
                         : 'border-slate-300 dark:border-slate-700'
                     }`}
                   />
-                  {safeThumbPreview && !thumbPreviewError && (
-                    <div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-900">
-                      <img
-                        src={safeThumbPreview}
-                        alt={copy.thumbnailPreviewLabel}
-                        referrerPolicy="no-referrer"
-                        onError={() => setThumbPreviewError(true)}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                  )}
+                  <input
+                    ref={thumbFileInputRef}
+                    id="edit-thumb-file"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    disabled={uploadingThumb}
+                    onChange={(e) => {
+                      void handleThumbUpload(e.target.files?.[0]);
+                    }}
+                    className="sr-only"
+                  />
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={uploadingThumb}
+                      onClick={() => thumbFileInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900"
+                    >
+                      <Upload className={`h-3.5 w-3.5 ${uploadingThumb ? 'animate-pulse' : ''}`} />
+                      <span>{uploadingThumb ? copy.thumbnailUploading : copy.thumbnailUploadButton}</span>
+                    </button>
+                    {draft.thumbnailUrl.trim() && (
+                      <button
+                        type="button"
+                        disabled={uploadingThumb}
+                        onClick={() => {
+                          updateField('thumbnailUrl', '');
+                          setThumbUploadError(null);
+                        }}
+                        aria-label={copy.thumbnailRemoveButton}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                    {safeThumbPreview && !thumbPreviewError && (
+                      <div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-900">
+                        <img
+                          src={safeThumbPreview}
+                          alt={copy.thumbnailPreviewLabel}
+                          referrerPolicy="no-referrer"
+                          onError={() => setThumbPreviewError(true)}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
+                {thumbUploadError && (
+                  <p role="alert" className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                    {thumbUploadError}
+                  </p>
+                )}
                 {fieldErrors.thumbnailUrl && (
                   <p
                     id="edit-thumb-error"

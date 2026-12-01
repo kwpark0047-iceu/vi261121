@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Bookmark, Heart, Lock, LogIn, X } from 'lucide-react';
+import { Bookmark, Heart, Lock, LogIn, MessageSquare, X } from 'lucide-react';
 import type { AppLanguage } from '../types/vibeatlas';
 import type { EngagementAction } from '../lib/engagementAuth';
 import { UI_STRINGS } from '../data/i18n';
@@ -38,9 +38,24 @@ export function AuthRequiredModal({
   if (!prompt) return null;
 
   const copy = UI_STRINGS[language].authGate;
-  const isLike = prompt.action === 'like';
-  const title = isLike ? copy.likeTitle : copy.bookmarkTitle;
-  const body = isLike ? copy.likeBody : copy.bookmarkBody;
+  const isLike = prompt.action === 'like' || prompt.action === 'comment_like';
+  const isComment = prompt.action === 'comment';
+  const title =
+    prompt.action === 'like'
+      ? copy.likeTitle
+      : prompt.action === 'comment'
+        ? copy.commentTitle
+        : prompt.action === 'comment_like'
+          ? copy.commentLikeTitle
+          : copy.bookmarkTitle;
+  const body =
+    prompt.action === 'like'
+      ? copy.likeBody
+      : prompt.action === 'comment'
+        ? copy.commentBody
+        : prompt.action === 'comment_like'
+          ? copy.commentLikeBody
+          : copy.bookmarkBody;
 
   return (
     <motion.div
@@ -71,11 +86,15 @@ export function AuthRequiredModal({
               className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
                 isLike
                   ? 'border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-300'
-                  : 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900/70 dark:bg-sky-950/60 dark:text-sky-300'
+                  : isComment
+                    ? 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/70 dark:bg-blue-950/60 dark:text-blue-300'
+                    : 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900/70 dark:bg-sky-950/60 dark:text-sky-300'
               }`}
             >
               {isLike ? (
                 <Heart className="h-5 w-5 fill-current" aria-hidden="true" />
+              ) : isComment ? (
+                <MessageSquare className="h-5 w-5" aria-hidden="true" />
               ) : (
                 <Bookmark className="h-5 w-5 fill-current" aria-hidden="true" />
               )}

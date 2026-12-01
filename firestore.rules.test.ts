@@ -68,3 +68,14 @@ test('firestore.rules fixes kwpark0047@gmail.com as admin and enforces suspensio
   assert.match(rulesSource, /match \/visitorSessions\/\{sessionId\}/);
   assert.match(rulesSource, /allow list: if isSignedIn\(\) && \(resource\.data\.uid == request\.auth\.uid \|\| isAdmin\(\)\);/);
 });
+
+test('firestore.rules validates ProjectComment, atomic comment likes, and user commentLikes ownership', () => {
+  assert.match(rulesSource, /function isValidProjectComment\(data\)/);
+  assert.match(rulesSource, /function isValidCommentLike\(data, commentId, userId\)/);
+  assert.match(rulesSource, /function isValidUserCommentLike\(data, userId, commentId\)/);
+  assert.match(rulesSource, /match \/projectComments\/\{commentId\}/);
+  assert.match(rulesSource, /incoming\(\)\.likesCount == 0/);
+  assert.match(rulesSource, /existsAfter\(\/databases\/\$\(database\)\/documents\/projectComments\/\$\(commentId\)\/likes\/\$\(request\.auth\.uid\)\)/);
+  assert.match(rulesSource, /getAfter\(\/databases\/\$\(database\)\/documents\/projectComments\/\$\(commentId\)\)\.data\.likesCount ==\s*get\(\/databases\/\$\(database\)\/documents\/projectComments\/\$\(commentId\)\)\.data\.likesCount \+ 1/);
+  assert.match(rulesSource, /match \/users\/\{userId\}\/commentLikes\/\{commentId\}/);
+});

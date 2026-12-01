@@ -5,6 +5,10 @@ import {
   isRateLimitErrorMessage,
   mapGitHubPullRequestsToEvents,
 } from './recentGithubActivity';
+import {
+  classifyTranslationErrorCode,
+  type TranslationSpeedMode,
+} from './repoDescriptionTranslator';
 import type {
   AppLanguage,
   GitHubAiTrendingRepo,
@@ -67,6 +71,8 @@ export interface TranslateDescriptionsResult {
   ok: boolean;
   status: number;
   translations: Record<string, string>;
+  cachedCount?: number;
+  translatedCount?: number;
   errorCode?: string;
   error?: string;
 }
@@ -1598,6 +1604,7 @@ export async function fetchGitHubRecentActivity(
 export async function translateRepoDescriptionsSafely(options: {
   targetLanguage: AppLanguage;
   items: { id: number | string; text: string }[];
+  mode?: TranslationSpeedMode;
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
 }): Promise<TranslateDescriptionsResult> {
@@ -1609,14 +1616,19 @@ export async function translateRepoDescriptionsSafely(options: {
       body: JSON.stringify({
         targetLanguage: options.targetLanguage,
         items: options.items,
+        mode: options.mode ?? 'fast',
       }),
       signal: options.signal,
     });
 
     const parsed = await readJsonResponseSafely<{
       translations?: Record<string, string>;
+      cachedCount?: number;
+      translatedCount?: number;
       error?: string;
       errorCode?: string;
+      partialError?: string;
+      partialErrorCode?: string;
     }>(resp);
 
     if (parsed.isNonJsonHtml) {
@@ -1631,12 +1643,20 @@ export async function translateRepoDescriptionsSafely(options: {
 
     const translations = parsed.data?.translations ?? {};
     if (!resp.ok) {
+      const errorMsg = parsed.data?.error || parsed.error || `Translation failed (${resp.status})`;
+      const errorCode = classifyTranslationErrorCode(
+        resp.status,
+        errorMsg,
+        parsed.data?.errorCode
+      );
       return {
         ok: false,
         status: resp.status,
         translations,
-        errorCode: parsed.data?.errorCode,
-        error: parsed.data?.error || parsed.error || `Translation failed (${resp.status})`,
+        cachedCount: parsed.data?.cachedCount,
+        translatedCount: parsed.data?.translatedCount,
+        errorCode,
+        error: errorMsg,
       };
     }
 
@@ -1644,6 +1664,10 @@ export async function translateRepoDescriptionsSafely(options: {
       ok: true,
       status: resp.status,
       translations,
+      cachedCount: parsed.data?.cachedCount,
+      translatedCount: parsed.data?.translatedCount,
+      errorCode: parsed.data?.partialErrorCode,
+      error: parsed.data?.partialError,
     };
   } catch (err) {
     if (isAbortError(err)) throw err;

@@ -10,6 +10,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import type {
   ActivePage,
   AppLanguage,
@@ -17,8 +18,10 @@ import type {
   ContentType,
   OwnershipClaimRecord,
   ProjectActivityRecord,
+  ProjectCommentRecord,
 } from '../types/vibeatlas';
 import { CONTENT_TYPE_LABELS, UI_STRINGS } from '../data/i18n';
+import { groupCommentsByProjectId } from '../lib/projectComments';
 import { computeCatalogHighlightContext } from '../lib/projectHighlightBadges';
 import {
   isRegisteredSiteProject,
@@ -26,9 +29,12 @@ import {
   type SubmittedProjectsSortOption,
 } from '../lib/submittedProjects';
 import { playUiSound } from '../lib/soundEffects';
+import { buildProjectShareUrl } from '../lib/submissionPromotion';
 import { selectTrendingByEngagement7d } from '../lib/trendingEngagement';
 import { loadAllStarSnapshots, selectTrendingProjects7d } from '../lib/trendingStars';
 import { ProjectCard } from './ProjectCard';
+import { ProjectCommentsSection } from './ProjectCommentsSection';
+import { copyShareTextSafely, ProjectShareInlinePanel } from './ProjectShareInlinePanel';
 
 interface SubmittedProjectsPageProps {
   language: AppLanguage;
@@ -36,12 +42,23 @@ interface SubmittedProjectsPageProps {
   likedIds: Set<string>;
   bookmarkedIds: Set<string>;
   authRequired?: boolean;
+  user: User | null;
+  isAdmin?: boolean;
   userClaims?: ReadonlyArray<OwnershipClaimRecord>;
   recentActivities?: ReadonlyArray<ProjectActivityRecord>;
+  comments: ReadonlyArray<ProjectCommentRecord>;
+  likedCommentIds: ReadonlySet<string>;
+  firestoreLikedCommentIds: ReadonlySet<string>;
+  optimisticCommentLikes?: ReadonlyMap<string, boolean>;
   snapshotRevision?: number;
   onOpenDetail: (project: CatalogProject) => void;
   onToggleLike: (project: CatalogProject) => void;
   onToggleBookmark: (project: CatalogProject) => void;
+  onCreateComment: (project: Pick<CatalogProject, 'id' | 'slug' | 'name'>, body: string) => Promise<void>;
+  onDeleteComment: (commentId: string) => Promise<void>;
+  onToggleCommentLike: (comment: ProjectCommentRecord) => void;
+  onSignIn: () => void;
+  onRequireAuthForComment?: (projectName: string) => void;
   onNavigate: (page: ActivePage) => void;
 }
 
@@ -62,20 +79,65 @@ export function SubmittedProjectsPage({
   likedIds,
   bookmarkedIds,
   authRequired = false,
+  user,
+  isAdmin = false,
   userClaims = [],
   recentActivities = [],
+  comments,
+  likedCommentIds,
+  firestoreLikedCommentIds,
+  optimisticCommentLikes,
   snapshotRevision = 0,
   onOpenDetail,
   onToggleLike,
   onToggleBookmark,
+  onCreateComment,
+  onDeleteComment,
+  onToggleCommentLike,
+  onSignIn,
+  onRequireAuthForComment,
   onNavigate,
 }: SubmittedProjectsPageProps) {
   const [query, setQuery] = useState('');
   const [selectedType, setSelectedType] = useState<ContentType | 'all'>('all');
   const [sort, setSort] = useState<SubmittedProjectsSortOption>('recently_added');
+  const [openPanelByProjectId, setOpenPanelByProjectId] = useState<
+    Record<string, 'share' | 'comments' | null>
+  >({});
+  const [shareAutoCopiedId, setShareAutoCopiedId] = useState<string | null>(null);
 
   const copy = UI_STRINGS[language].submittedProjects;
   const typeLabels = CONTENT_TYPE_LABELS[language];
+
+  const commentsByProjectId = useMemo(
+    () => groupCommentsByProjectId(comments, 'newest'),
+    [comments]
+  );
+
+  const handleToggleCardShare = (project: CatalogProject) => {
+    setOpenPanelByProjectId((prev) => {
+      const nextOpen = prev[project.id] === 'share' ? null : 'share';
+      if (nextOpen === 'share') {
+        const baseUrl =
+          typeof window !== 'undefined' ? window.location.href : 'https://vibeatlas.app';
+        void copyShareTextSafely(buildProjectShareUrl(baseUrl, project.slug)).then((copied) => {
+          if (copied) setShareAutoCopiedId(project.id);
+        });
+        playUiSound('sparkle');
+      } else {
+        playUiSound('tap');
+      }
+      return { ...prev, [project.id]: nextOpen };
+    });
+  };
+
+  const handleToggleCardComments = (project: CatalogProject) => {
+    playUiSound('tap');
+    setOpenPanelByProjectId((prev) => ({
+      ...prev,
+      [project.id]: prev[project.id] === 'comments' ? null : 'comments',
+    }));
+  };
 
   const registeredProjects = useMemo(
     () => projects.filter((proj) => isRegisteredSiteProject(proj)),
@@ -371,31 +433,70 @@ export function SubmittedProjectsPage({
         ) : (
           <div
             data-testid="submitted-projects-grid"
-            className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
+            className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 lg:grid-cols-3"
           >
-            {selection.items.map((proj) => (
-              <ProjectCard
-                key={proj.id}
-                project={proj}
-                language={language}
-                isLiked={likedIds.has(proj.id)}
-                isBookmarked={bookmarkedIds.has(proj.id)}
-                authRequired={authRequired}
-                trendingInfo={starTrendingMap.get(proj.id)}
-                engagementTrending={engagementTrendingMap.get(proj.id)}
-                highlightContext={highlightContext}
-                makerClaims={userClaims}
-                showStarSparkline
-                starSnapshots={
-                  proj.githubRepo
-                    ? snapshotsByRepo[proj.githubRepo.toLowerCase()]
-                    : undefined
-                }
-                onOpenDetail={onOpenDetail}
-                onToggleLike={onToggleLike}
-                onToggleBookmark={onToggleBookmark}
-              />
-            ))}
+            {selection.items.map((proj) => {
+              const activePanel = openPanelByProjectId[proj.id] ?? null;
+              const projectComments = commentsByProjectId.get(proj.id) ?? [];
+
+              return (
+                <ProjectCard
+                  key={proj.id}
+                  project={proj}
+                  language={language}
+                  isLiked={likedIds.has(proj.id)}
+                  isBookmarked={bookmarkedIds.has(proj.id)}
+                  authRequired={authRequired}
+                  trendingInfo={starTrendingMap.get(proj.id)}
+                  engagementTrending={engagementTrendingMap.get(proj.id)}
+                  highlightContext={highlightContext}
+                  makerClaims={userClaims}
+                  showStarSparkline
+                  starSnapshots={
+                    proj.githubRepo
+                      ? snapshotsByRepo[proj.githubRepo.toLowerCase()]
+                      : undefined
+                  }
+                  commentsCount={projectComments.length}
+                  isShareOpen={activePanel === 'share'}
+                  isCommentsOpen={activePanel === 'comments'}
+                  onToggleShare={handleToggleCardShare}
+                  onToggleComments={handleToggleCardComments}
+                  onOpenDetail={onOpenDetail}
+                  onToggleLike={onToggleLike}
+                  onToggleBookmark={onToggleBookmark}
+                  expandedFooter={
+                    activePanel === 'share' ? (
+                      <ProjectShareInlinePanel
+                        project={proj}
+                        language={language}
+                        initialCopiedLink={shareAutoCopiedId === proj.id}
+                        onClose={() =>
+                          setOpenPanelByProjectId((prev) => ({ ...prev, [proj.id]: null }))
+                        }
+                      />
+                    ) : activePanel === 'comments' ? (
+                      <ProjectCommentsSection
+                        project={proj}
+                        language={language}
+                        user={user}
+                        isAdmin={isAdmin}
+                        comments={projectComments}
+                        likedCommentIds={likedCommentIds}
+                        firestoreLikedCommentIds={firestoreLikedCommentIds}
+                        optimisticCommentLikes={optimisticCommentLikes}
+                        variant="card"
+                        onCreateComment={onCreateComment}
+                        onDeleteComment={onDeleteComment}
+                        onToggleCommentLike={onToggleCommentLike}
+                        onSignIn={onSignIn}
+                        onRequireAuthForComment={onRequireAuthForComment}
+                      />
+                    ) : null
+                  }
+                />
+              );
+            })}
           </div>
         )}
       </div>

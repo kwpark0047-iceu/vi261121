@@ -1,4 +1,4 @@
-export type EngagementAction = 'like' | 'bookmark';
+export type EngagementAction = 'like' | 'bookmark' | 'comment' | 'comment_like';
 
 export type AuthEngagementGuardResult =
   | { allowed: true }

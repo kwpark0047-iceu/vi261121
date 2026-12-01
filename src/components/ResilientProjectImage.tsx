@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ContentType } from '../types/vibeatlas';
 import { getContentTypePastelStyle } from '../lib/pastelIcons';
+import { sanitizeProjectImageSrc } from '../lib/projectImageUpload';
 import { PastelCategoryIcon } from './PastelCategoryIcon';
 
 interface ResilientProjectImageProps {
@@ -9,6 +10,7 @@ interface ResilientProjectImageProps {
   contentType?: ContentType;
   subtitle?: string;
   aspectClassName?: string;
+  frameClassName?: string;
   className?: string;
   imgClassName?: string;
 }
@@ -19,6 +21,7 @@ export function ResilientProjectImage({
   contentType = 'web_app',
   subtitle,
   aspectClassName = 'aspect-[16/9]',
+  frameClassName = 'rounded-2xl border border-slate-200/80 dark:border-slate-800',
   className = '',
   imgClassName = '',
 }: ResilientProjectImageProps) {
@@ -31,16 +34,16 @@ export function ResilientProjectImage({
     setLoaded(false);
   }, [src]);
 
-  const trimmed = src?.trim() ?? '';
-  const showImage = Boolean(trimmed) && !failed;
+  const safeSrc = src ? sanitizeProjectImageSrc(src) : null;
+  const showImage = Boolean(safeSrc) && !failed;
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-br ${pastel.surfaceGradientClass} dark:border-slate-800 ${aspectClassName} ${className}`}
+      className={`relative overflow-hidden bg-gradient-to-br ${pastel.surfaceGradientClass} ${frameClassName} ${aspectClassName} ${className}`}
     >
-      {showImage ? (
+      {showImage && safeSrc ? (
         <img
-          src={trimmed}
+          src={safeSrc}
           alt={alt}
           referrerPolicy="no-referrer"
           loading="lazy"
@@ -77,3 +80,4 @@ export function ResilientProjectImage({
     </div>
   );
 }
+

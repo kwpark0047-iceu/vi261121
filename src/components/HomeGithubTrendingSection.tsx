@@ -27,7 +27,9 @@ import {
 } from '../lib/homeGithubTrending';
 import {
   chunkTranslationItems,
+  hydrateRepoTranslationsFromCache,
   needsDescriptionTranslation,
+  saveRepoTranslationsToCache,
 } from '../lib/repoDescriptionTranslator';
 import { playUiSound } from '../lib/soundEffects';
 import { sanitizeExternalUrl } from '../lib/validation';
@@ -97,7 +99,11 @@ export function HomeGithubTrendingSection({
 
   useEffect(() => {
     if (language === 'en' || topFive.length === 0) return;
-    const existing = translationsByLang[language] ?? {};
+    const cached = hydrateRepoTranslationsFromCache(topFive, language);
+    const existing = { ...cached, ...(translationsByLang[language] ?? {}) };
+    if (Object.keys(cached).length > 0 && !translationsByLang[language]) {
+      setTranslationsByLang((prev) => ({ ...prev, [language]: existing }));
+    }
     const pending = topFive
       .filter(
         (repo) =>
@@ -114,21 +120,28 @@ export function HomeGithubTrendingSection({
       const batches = chunkTranslationItems(pending, 5);
       for (const batch of batches) {
         if (cancelled) break;
+        const sourceById = new Map(batch.map((b) => [b.id, b.text]));
         try {
           const outcome = await translateRepoDescriptionsSafely({
             targetLanguage: language,
             items: batch,
+            mode: 'fast',
             signal: controller.signal,
           });
           if (!outcome.ok || !outcome.translations || cancelled) break;
           const updates: Array<[number, string]> = [];
+          const cacheEntries: Array<{ sourceText: string; translatedText: string }> = [];
           for (const [key, val] of Object.entries(outcome.translations)) {
             const numericId = Number(key);
             if (Number.isFinite(numericId) && typeof val === 'string' && val.trim()) {
-              updates.push([numericId, val.trim()]);
+              const trimmed = val.trim();
+              updates.push([numericId, trimmed]);
+              const sourceText = sourceById.get(numericId);
+              if (sourceText) cacheEntries.push({ sourceText, translatedText: trimmed });
             }
           }
           if (updates.length > 0) {
+            saveRepoTranslationsToCache(cacheEntries, language);
             setTranslationsByLang((prev) => {
               const nextMap = { ...(prev[language] ?? {}) };
               for (const [idNum, text] of updates) nextMap[idNum] = text;

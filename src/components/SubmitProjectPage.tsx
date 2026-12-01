@@ -1,6 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 import { z } from 'zod';
-import { AlertCircle, CheckCircle2, Github, LogIn, Megaphone, RefreshCw, RotateCcw } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Github,
+  ImagePlus,
+  LogIn,
+  Megaphone,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type {
   AppLanguage,
@@ -29,6 +40,7 @@ import {
   toggleCommaSeparatedTag,
 } from '../lib/projectTags';
 import { fetchGitHubRepoMetadata } from '../lib/githubApiClient';
+import { sanitizeThumbnailUrl, uploadProjectImageFile } from '../lib/projectImageUpload';
 import {
   generateSlug,
   isSafeHttpUrl,
@@ -55,6 +67,7 @@ import {
 import { MobileAppFormSection } from './MobileAppFormSection';
 import { MobileDeviceDemoViewer } from './MobileDeviceDemoViewer';
 import { PastelCategoryIcon } from './PastelCategoryIcon';
+import { ResilientProjectImage } from './ResilientProjectImage';
 
 interface SubmitProjectPageProps {
   language: AppLanguage;
@@ -87,6 +100,7 @@ const FIELD_ELEMENT_IDS: Record<SubmitValidationField, string> = {
   liveDemoUrl: 'sub-demo',
   websiteUrl: 'sub-web',
   githubUrl: 'sub-gh',
+  thumbnailUrl: 'sub-thumb',
   makerName: 'sub-maker',
   makerHandle: 'sub-handle',
   mobileDemoUrl: 'sub-mobile-demo-url',
@@ -111,6 +125,7 @@ const FIELD_KEY_TO_ERROR_KEY: Partial<Record<keyof SubmitProjectDraftFields, Sub
     liveDemoUrl: 'liveDemoUrl',
     websiteUrl: 'websiteUrl',
     githubUrl: 'githubUrl',
+    thumbnailUrl: 'thumbnailUrl',
     makerName: 'makerName',
     makerHandle: 'makerHandle',
     mobileDemoUrl: 'mobileDemoUrl',
@@ -144,6 +159,10 @@ export function SubmitProjectPage({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [imageUploadError, setImageUploadError] = useState<string | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+  const imageFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const latestFormStateRef = useRef<SubmitProjectDraftFields>(formState);
   latestFormStateRef.current = formState;
@@ -224,8 +243,36 @@ export function SubmitProjectPage({
     });
     setFieldErrors({});
     setSubmitError(null);
+    setImageUploadError(null);
     setGhMeta(null);
     setGhFeedback(null);
+  };
+
+  const handleImageFileSelect = async (file: File | null | undefined) => {
+    if (!file) return;
+    setImageUploadError(null);
+    setUploadingImage(true);
+    try {
+      const authToken = user ? await user.getIdToken().catch(() => undefined) : undefined;
+      const uploaded = await uploadProjectImageFile(file, { authToken });
+      updateField('thumbnailUrl', uploaded.url);
+    } catch (err) {
+      setImageUploadError(err instanceof Error ? err.message : 'Image upload failed.');
+    } finally {
+      setUploadingImage(false);
+      if (imageFileInputRef.current) {
+        imageFileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleImageDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragActive(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      void handleImageFileSelect(file);
+    }
   };
 
   const handleFetchGitHub = async () => {
@@ -325,6 +372,7 @@ export function SubmitProjectPage({
       liveDemoUrl: formState.liveDemoUrl,
       websiteUrl: formState.websiteUrl,
       githubUrl: formState.githubUrl,
+      thumbnailUrl: formState.thumbnailUrl,
       makerName: formState.makerName,
       makerHandle: formState.makerHandle,
       ...(mobileConfigInput ? { mobileConfig: mobileConfigInput } : {}),
@@ -390,7 +438,7 @@ export function SubmitProjectPage({
         websiteUrl: validData.websiteUrl,
         githubRepo: ghSlug,
         githubUrl: validData.githubUrl,
-        thumbnailUrl: '',
+        thumbnailUrl: validData.thumbnailUrl,
         makerName: validData.makerName,
         makerHandle: validData.makerHandle,
         githubStars: ghMeta ? ghMeta.stars : 0,
@@ -603,6 +651,157 @@ export function SubmitProjectPage({
             </p>
           )}
         </div>
+
+        {/* Project Card Cover Image Upload */}
+        <section
+          aria-labelledby="sub-card-image-heading"
+          className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/60"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2
+                id="sub-card-image-heading"
+                className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white"
+              >
+                <ImagePlus className="h-4 w-4 text-blue-700 dark:text-sky-400" aria-hidden="true" />
+                <span>{copy.cardImageSectionTitle}</span>
+              </h2>
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                {copy.cardImageSectionHint}
+              </p>
+            </div>
+            {sanitizeThumbnailUrl(formState.thumbnailUrl) && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                <span>{copy.cardImageUploadedBadge}</span>
+              </span>
+            )}
+          </div>
+
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragActive(true);
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              setDragActive(false);
+            }}
+            onDrop={handleImageDrop}
+            className={`mt-3 rounded-xl border border-dashed p-4 transition-colors ${
+              dragActive
+                ? 'border-blue-600 bg-blue-50/70 dark:border-sky-400 dark:bg-sky-950/40'
+                : 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900/70'
+            }`}
+          >
+            <input
+              ref={imageFileInputRef}
+              id="sub-thumb-file"
+              data-testid="submit-card-image-input"
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              disabled={uploadingImage}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                void handleImageFileSelect(file);
+              }}
+              className="sr-only"
+            />
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-24 shrink-0 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
+                  <ResilientProjectImage
+                    src={formState.thumbnailUrl}
+                    alt={formState.name.trim() || copy.promoPreviewUntitled}
+                    contentType={formState.contentType}
+                    aspectClassName="aspect-[16/9]"
+                    frameClassName="rounded-none border-0"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-slate-700 dark:text-slate-200">
+                    {uploadingImage ? copy.cardImageUploading : copy.cardImageDropzoneLabel}
+                  </p>
+                  {sanitizeThumbnailUrl(formState.thumbnailUrl) && (
+                    <p
+                      data-testid="submit-uploaded-image-path"
+                      className="mt-1 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400"
+                    >
+                      {formState.thumbnailUrl}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="submit-card-image-upload-btn"
+                  disabled={uploadingImage}
+                  onClick={() => imageFileInputRef.current?.click()}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200"
+                >
+                  <Upload className={`h-3.5 w-3.5 ${uploadingImage ? 'animate-pulse' : ''}`} />
+                  <span>
+                    {uploadingImage
+                      ? copy.cardImageUploading
+                      : formState.thumbnailUrl.trim()
+                        ? copy.cardImageReplaceButton
+                        : copy.cardImageUploadButton}
+                  </span>
+                </button>
+
+                {formState.thumbnailUrl.trim() && (
+                  <button
+                    type="button"
+                    data-testid="submit-card-image-remove-btn"
+                    disabled={uploadingImage}
+                    onClick={() => {
+                      updateField('thumbnailUrl', '');
+                      setImageUploadError(null);
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{copy.cardImageRemoveButton}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {imageUploadError && (
+              <p role="alert" className="mt-2.5 text-xs font-medium text-rose-600 dark:text-rose-400">
+                {imageUploadError}
+              </p>
+            )}
+          </div>
+
+          <div className="mt-3">
+            <label htmlFor="sub-thumb" className="block text-[11px] font-medium text-slate-600 dark:text-slate-300">
+              {copy.cardImageUrlLabel}
+            </label>
+            <input
+              id="sub-thumb"
+              type="text"
+              inputMode="url"
+              aria-invalid={Boolean(fieldErrors.thumbnailUrl)}
+              aria-describedby={fieldErrors.thumbnailUrl ? 'sub-thumb-error' : undefined}
+              value={formState.thumbnailUrl}
+              onChange={(e) => {
+                setImageUploadError(null);
+                updateField('thumbnailUrl', e.target.value);
+              }}
+              placeholder={copy.cardImageUrlPlaceholder}
+              className={inputClass('thumbnailUrl', 'text-xs')}
+            />
+            {fieldErrors.thumbnailUrl && (
+              <p id="sub-thumb-error" role="alert" className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                {fieldErrors.thumbnailUrl}
+              </p>
+            )}
+          </div>
+        </section>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
@@ -1022,7 +1221,7 @@ export function SubmitProjectPage({
             websiteUrl: formState.websiteUrl.trim(),
             githubRepo: '',
             githubUrl: formState.githubUrl.trim(),
-            thumbnailUrl: '',
+            thumbnailUrl: sanitizeThumbnailUrl(formState.thumbnailUrl) ?? '',
             makerName: formState.makerName.trim() || 'Maker',
             makerHandle: formState.makerHandle.trim(),
             ownerUid: 'preview',
@@ -1038,6 +1237,48 @@ export function SubmitProjectPage({
 
           return (
             <>
+              <div
+                data-testid="submit-card-top-preview"
+                className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/70"
+              >
+                <div className="mb-3">
+                  <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                    {copy.cardImagePreviewHeading}
+                  </h3>
+                  <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+                    {copy.cardImagePreviewCaption}
+                  </p>
+                </div>
+                <article className="mx-auto max-w-sm overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+                  <ResilientProjectImage
+                    src={previewProject.thumbnailUrl}
+                    alt={previewProject.name}
+                    contentType={previewProject.contentType}
+                    subtitle={CONTENT_TYPE_LABELS[language][previewProject.contentType]}
+                    aspectClassName="aspect-[16/9]"
+                    frameClassName="rounded-none border-0 border-b border-slate-200/80 dark:border-slate-800"
+                  />
+                  <div className="p-4">
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      <PastelCategoryIcon contentType={previewProject.contentType} size="xs" animated={false} />
+                      <span className="truncate font-medium text-slate-700 dark:text-slate-300">
+                        {CONTENT_TYPE_LABELS[language][previewProject.contentType]}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{previewProject.country}</span>
+                    </div>
+                    <h4 className="mt-2 truncate text-sm font-semibold text-slate-900 dark:text-white">
+                      {previewProject.name}
+                    </h4>
+                    <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-300">
+                      {language === 'ko' && previewProject.taglineKo
+                        ? previewProject.taglineKo
+                        : previewProject.tagline}
+                    </p>
+                  </div>
+                </article>
+              </div>
+
               {showMobilePreview && (
                 <div data-testid="submit-mobile-live-preview">
                   <MobileDeviceDemoViewer project={previewProject} language={language} compact />

@@ -21,6 +21,7 @@ import {
 import type { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import { isFixedAdminEmail } from './adminAuth';
+import { planEngagementBatch } from './engagementBatchPlan';
 import { normalizeMobileConfig, parseMobileConfigFromFirestore } from './mobileAppDemo';
 import type {
   ActivePage,
@@ -34,6 +35,7 @@ import type {
   MemberStatus,
   OwnershipClaimRecord,
   ProjectActivityRecord,
+  ProjectCommentRecord,
   ProjectMilestoneRecord,
   ProjectReportRecord,
   VerificationStatus,
@@ -41,6 +43,11 @@ import type {
   VisitorSessionRecord,
 } from '../types/vibeatlas';
 import type { FirestoreProjectUpdatePayload } from './projectEdit';
+import {
+  normalizeCommentProjectSlug,
+  planCommentLikeBatch,
+  validateCommentBody,
+} from './projectComments';
 import type { VisitorVisitPayload } from './visitorTracker';
 
 function parseHistoricalSignals(raw: unknown): DailySignalPoint[] | undefined {
@@ -464,62 +471,97 @@ function safeEngagementName(project: Pick<CatalogProject, 'name' | 'slug'>): str
   return raw.length >= 1 ? raw : 'Project';
 }
 
+const engagementMutationQueues = new Map<string, Promise<void>>();
+
+function enqueueEngagementMutation(key: string, task: () => Promise<void>): Promise<void> {
+  const previous = engagementMutationQueues.get(key) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(task);
+  const tracked = next.finally(() => {
+    if (engagementMutationQueues.get(key) === tracked) {
+      engagementMutationQueues.delete(key);
+    }
+  });
+  engagementMutationQueues.set(key, tracked);
+  return tracked;
+}
+
 export async function toggleFirestoreBookmark(
   user: User,
   project: CatalogProject,
   currentlyBookmarked: boolean
 ): Promise<void> {
-  const bookmarkPath = `users/${user.uid}/bookmarks/${project.id}`;
-  const bookmarkRef = doc(db, 'users', user.uid, 'bookmarks', project.id);
-  const activityRef = doc(
-    db,
-    'projectActivities',
-    sanitizeActivityDocId('act_bookmark', `${project.id}_${user.uid}`)
-  );
-  const parentRef = doc(db, 'projects', project.id);
-  const projectSlug = safeEngagementSlug(project);
-  const projectName = safeEngagementName(project);
+  const queueKey = `bookmark:${user.uid}:${project.id}`;
+  return enqueueEngagementMutation(queueKey, async () => {
+    const bookmarkPath = `users/${user.uid}/bookmarks/${project.id}`;
+    const bookmarkRef = doc(db, 'users', user.uid, 'bookmarks', project.id);
+    const activityRef = doc(
+      db,
+      'projectActivities',
+      sanitizeActivityDocId('act_bookmark', `${project.id}_${user.uid}`)
+    );
+    const parentRef = doc(db, 'projects', project.id);
+    const projectSlug = safeEngagementSlug(project);
+    const projectName = safeEngagementName(project);
 
-  try {
-    const batch = writeBatch(db);
-    const actor = buildPublicActorFields(user);
+    try {
+      const [bookmarkSnap, activitySnap, parentSnap] = await Promise.all([
+        getDoc(bookmarkRef),
+        getDoc(activityRef),
+        project.isCuratedSeed ? Promise.resolve(null) : getDoc(parentRef),
+      ]);
 
-    if (currentlyBookmarked) {
-      batch.delete(bookmarkRef);
-      batch.delete(activityRef);
-      if (!project.isCuratedSeed) {
+      const plan = planEngagementBatch({
+        action: 'bookmark',
+        currentlyActive: currentlyBookmarked,
+        isCuratedSeed: Boolean(project.isCuratedSeed),
+        userDocExists: bookmarkSnap.exists(),
+        activityDocExists: activitySnap.exists(),
+        parentProjectExists: Boolean(parentSnap?.exists()),
+        currentParentCount: Number(parentSnap?.data()?.bookmarksCount ?? 0),
+      });
+
+      if (!plan.hasWrites) return;
+
+      const batch = writeBatch(db);
+      const actor = buildPublicActorFields(user);
+
+      if (plan.userDocOp === 'create') {
+        batch.set(bookmarkRef, {
+          projectId: project.id,
+          projectSlug,
+          projectName,
+          userId: user.uid,
+          createdAt: serverTimestamp(),
+        });
+      } else if (plan.userDocOp === 'delete') {
+        batch.delete(bookmarkRef);
+      }
+
+      if (plan.activityOp === 'create') {
+        batch.set(activityRef, {
+          projectId: project.id.slice(0, 128),
+          projectSlug,
+          ...actor,
+          type: 'bookmark',
+          reportReason: '',
+          createdAt: serverTimestamp(),
+        });
+      } else if (plan.activityOp === 'delete') {
+        batch.delete(activityRef);
+      }
+
+      if (plan.parentCountDelta !== 0) {
         batch.update(parentRef, {
-          bookmarksCount: increment(-1),
+          bookmarksCount: increment(plan.parentCountDelta),
           updatedAt: serverTimestamp(),
         });
       }
-    } else {
-      batch.set(bookmarkRef, {
-        projectId: project.id,
-        projectSlug,
-        projectName,
-        userId: user.uid,
-        createdAt: serverTimestamp(),
-      });
-      batch.set(activityRef, {
-        projectId: project.id.slice(0, 128),
-        projectSlug,
-        ...actor,
-        type: 'bookmark',
-        reportReason: '',
-        createdAt: serverTimestamp(),
-      });
-      if (!project.isCuratedSeed) {
-        batch.update(parentRef, {
-          bookmarksCount: increment(1),
-          updatedAt: serverTimestamp(),
-        });
-      }
+
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, bookmarkPath);
     }
-    await batch.commit();
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, bookmarkPath);
-  }
+  });
 }
 
 export async function toggleFirestoreLike(
@@ -527,64 +569,92 @@ export async function toggleFirestoreLike(
   project: CatalogProject,
   currentlyLiked: boolean
 ): Promise<void> {
-  const userLikePath = `users/${user.uid}/likes/${project.id}`;
-  const userLikeRef = doc(db, 'users', user.uid, 'likes', project.id);
-  const activityRef = doc(
-    db,
-    'projectActivities',
-    sanitizeActivityDocId('act_like', `${project.id}_${user.uid}`)
-  );
-  const actor = buildPublicActorFields(user);
-  const projectSlug = safeEngagementSlug(project);
-  const projectName = safeEngagementName(project);
+  const queueKey = `like:${user.uid}:${project.id}`;
+  return enqueueEngagementMutation(queueKey, async () => {
+    const userLikePath = `users/${user.uid}/likes/${project.id}`;
+    const userLikeRef = doc(db, 'users', user.uid, 'likes', project.id);
+    const activityRef = doc(
+      db,
+      'projectActivities',
+      sanitizeActivityDocId('act_like', `${project.id}_${user.uid}`)
+    );
+    const actor = buildPublicActorFields(user);
+    const projectSlug = safeEngagementSlug(project);
+    const projectName = safeEngagementName(project);
 
-  try {
-    const batch = writeBatch(db);
-    const projectLikeRef = doc(db, 'projects', project.id, 'likes', user.uid);
-    const parentRef = doc(db, 'projects', project.id);
+    try {
+      const projectLikeRef = doc(db, 'projects', project.id, 'likes', user.uid);
+      const parentRef = doc(db, 'projects', project.id);
 
-    if (currentlyLiked) {
-      batch.delete(userLikeRef);
-      batch.delete(activityRef);
-      if (!project.isCuratedSeed) {
-        batch.delete(projectLikeRef);
-        batch.update(parentRef, {
-          likesCount: increment(-1),
-          updatedAt: serverTimestamp(),
+      const [userLikeSnap, activitySnap, projectLikeSnap, parentSnap] = await Promise.all([
+        getDoc(userLikeRef),
+        getDoc(activityRef),
+        project.isCuratedSeed ? Promise.resolve(null) : getDoc(projectLikeRef),
+        project.isCuratedSeed ? Promise.resolve(null) : getDoc(parentRef),
+      ]);
+
+      const plan = planEngagementBatch({
+        action: 'like',
+        currentlyActive: currentlyLiked,
+        isCuratedSeed: Boolean(project.isCuratedSeed),
+        userDocExists: userLikeSnap.exists(),
+        activityDocExists: activitySnap.exists(),
+        projectLikeDocExists: Boolean(projectLikeSnap?.exists()),
+        parentProjectExists: Boolean(parentSnap?.exists()),
+        currentParentCount: Number(parentSnap?.data()?.likesCount ?? 0),
+      });
+
+      if (!plan.hasWrites) return;
+
+      const batch = writeBatch(db);
+
+      if (plan.userDocOp === 'create') {
+        batch.set(userLikeRef, {
+          projectId: project.id,
+          projectSlug,
+          projectName,
+          userId: user.uid,
+          createdAt: serverTimestamp(),
         });
+      } else if (plan.userDocOp === 'delete') {
+        batch.delete(userLikeRef);
       }
-    } else {
-      batch.set(userLikeRef, {
-        projectId: project.id,
-        projectSlug,
-        projectName,
-        userId: user.uid,
-        createdAt: serverTimestamp(),
-      });
-      batch.set(activityRef, {
-        projectId: project.id.slice(0, 128),
-        projectSlug,
-        ...actor,
-        type: 'like',
-        reportReason: '',
-        createdAt: serverTimestamp(),
-      });
-      if (!project.isCuratedSeed) {
+
+      if (plan.activityOp === 'create') {
+        batch.set(activityRef, {
+          projectId: project.id.slice(0, 128),
+          projectSlug,
+          ...actor,
+          type: 'like',
+          reportReason: '',
+          createdAt: serverTimestamp(),
+        });
+      } else if (plan.activityOp === 'delete') {
+        batch.delete(activityRef);
+      }
+
+      if (plan.projectLikeOp === 'create') {
         batch.set(projectLikeRef, {
           projectId: project.id,
           userId: user.uid,
           createdAt: serverTimestamp(),
         });
+      } else if (plan.projectLikeOp === 'delete') {
+        batch.delete(projectLikeRef);
+      }
+
+      if (plan.parentCountDelta !== 0) {
         batch.update(parentRef, {
-          likesCount: increment(1),
+          likesCount: increment(plan.parentCountDelta),
           updatedAt: serverTimestamp(),
         });
       }
+
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, userLikePath);
     }
-    await batch.commit();
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, userLikePath);
-  }
+  });
 }
 
 export async function submitReportToFirestore(
@@ -1251,5 +1321,202 @@ export function subscribeToVisitorSessions(
     }
   );
 }
+
+function mapProjectCommentDoc(id: string, data: Record<string, unknown>): ProjectCommentRecord {
+  const createdAtIso = toIsoString(data.createdAt);
+  const updatedAtIso = data.updatedAt ? toIsoString(data.updatedAt) : createdAtIso;
+  return {
+    id,
+    projectId: String(data.projectId || ''),
+    projectSlug: String(data.projectSlug || ''),
+    authorUid: String(data.authorUid || ''),
+    authorName: String(data.authorName || 'W-Vibe Member'),
+    authorHandle: String(data.authorHandle || ''),
+    body: String(data.body || ''),
+    likesCount: Math.max(0, Number(data.likesCount || 0)),
+    createdAtIso,
+    updatedAtIso,
+    source: 'firestore',
+  };
+}
+
+export function subscribeToProjectComments(
+  onData: (comments: ProjectCommentRecord[]) => void,
+  onError?: (err: Error) => void,
+  limitCount = 250
+): Unsubscribe {
+  const path = 'projectComments';
+  const q = query(
+    collection(db, 'projectComments'),
+    orderBy('createdAt', 'desc'),
+    limit(Math.max(1, Math.min(400, limitCount)))
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(
+        snap.docs.map((d) => mapProjectCommentDoc(d.id, d.data() as Record<string, unknown>))
+      );
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    }
+  );
+}
+
+export function subscribeToUserCommentLikes(
+  userId: string,
+  onData: (commentIds: Set<string>) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = `users/${userId}/commentLikes`;
+  const q = query(collection(db, 'users', userId, 'commentLikes'), where('userId', '==', userId));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(new Set(snap.docs.map((d) => d.id)));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) onError(wrapped);
+      }
+    }
+  );
+}
+
+export async function createProjectCommentInFirestore(
+  user: User,
+  project: Pick<CatalogProject, 'id' | 'slug'>,
+  rawBody: string
+): Promise<ProjectCommentRecord> {
+  const validated = validateCommentBody(rawBody);
+  if (!validated.ok) {
+    throw new Error(
+      validated.reason === 'empty'
+        ? 'Comment cannot be empty'
+        : 'Comment exceeds maximum 1000 character length'
+    );
+  }
+
+  const commentId = `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const path = `projectComments/${commentId}`;
+  const actor = buildPublicActorFields(user);
+  const projectId = project.id.slice(0, 128);
+  const projectSlug = normalizeCommentProjectSlug(project.slug, projectId);
+  const nowIso = new Date().toISOString();
+
+  try {
+    await setDoc(doc(db, 'projectComments', commentId), {
+      projectId,
+      projectSlug,
+      authorUid: actor.actorUid,
+      authorName: actor.actorName,
+      authorHandle: actor.actorHandle,
+      body: validated.body,
+      likesCount: 0,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return {
+      id: commentId,
+      projectId,
+      projectSlug,
+      authorUid: actor.actorUid,
+      authorName: actor.actorName,
+      authorHandle: actor.actorHandle,
+      body: validated.body,
+      likesCount: 0,
+      createdAtIso: nowIso,
+      updatedAtIso: nowIso,
+      source: 'firestore',
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteProjectCommentInFirestore(commentId: string): Promise<void> {
+  const path = `projectComments/${commentId}`;
+  try {
+    await deleteDoc(doc(db, 'projectComments', commentId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function toggleCommentLikeInFirestore(
+  user: User,
+  comment: Pick<ProjectCommentRecord, 'id' | 'projectId'>,
+  currentlyLiked: boolean
+): Promise<void> {
+  const queueKey = `comment_like:${user.uid}:${comment.id}`;
+  return enqueueEngagementMutation(queueKey, async () => {
+    const userCommentLikePath = `users/${user.uid}/commentLikes/${comment.id}`;
+    const userCommentLikeRef = doc(db, 'users', user.uid, 'commentLikes', comment.id);
+    const commentLikeRef = doc(db, 'projectComments', comment.id, 'likes', user.uid);
+    const commentRef = doc(db, 'projectComments', comment.id);
+
+    try {
+      const [userLikeSnap, commentLikeSnap, commentSnap] = await Promise.all([
+        getDoc(userCommentLikeRef),
+        getDoc(commentLikeRef),
+        getDoc(commentRef),
+      ]);
+
+      const plan = planCommentLikeBatch({
+        currentlyLiked,
+        userCommentLikeExists: userLikeSnap.exists(),
+        commentLikeDocExists: commentLikeSnap.exists(),
+        parentCommentExists: commentSnap.exists(),
+        currentLikesCount: Number(commentSnap.data()?.likesCount ?? 0),
+      });
+
+      if (!plan.hasWrites) return;
+
+      const batch = writeBatch(db);
+      const safeProjectId = comment.projectId.slice(0, 128);
+
+      if (plan.userCommentLikeOp === 'create') {
+        batch.set(userCommentLikeRef, {
+          commentId: comment.id,
+          projectId: safeProjectId,
+          userId: user.uid,
+          createdAt: serverTimestamp(),
+        });
+      } else if (plan.userCommentLikeOp === 'delete') {
+        batch.delete(userCommentLikeRef);
+      }
+
+      if (plan.commentLikeOp === 'create') {
+        batch.set(commentLikeRef, {
+          commentId: comment.id,
+          projectId: safeProjectId,
+          userId: user.uid,
+          createdAt: serverTimestamp(),
+        });
+      } else if (plan.commentLikeOp === 'delete') {
+        batch.delete(commentLikeRef);
+      }
+
+      if (plan.parentLikesDelta !== 0) {
+        batch.update(commentRef, {
+          likesCount: increment(plan.parentLikesDelta),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, userCommentLikePath);
+    }
+  });
+}
+
 
 

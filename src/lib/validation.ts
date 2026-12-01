@@ -69,6 +69,16 @@ export function sanitizeExternalUrl(val: string): string | null {
   }
 }
 
+const SAFE_UPLOADED_IMAGE_PATH_RE = /^\/uploads\/projects\/[a-zA-Z0-9_-]+\.(png|jpe?g|webp|gif)$/;
+
+export function isSafeThumbnailUrl(val: string): boolean {
+  const trimmed = val.trim();
+  if (!trimmed) return true;
+  if (trimmed.length > 500) return false;
+  if (SAFE_UPLOADED_IMAGE_PATH_RE.test(trimmed)) return true;
+  return isSafeHttpUrl(trimmed);
+}
+
 export function generateSlug(name: string): string {
   const ascii = name
     .toLowerCase()
@@ -148,6 +158,12 @@ export const projectSubmissionSchema = z.object({
   liveDemoUrl: z.string().trim().max(500).refine(isSafeHttpUrl, 'Invalid HTTP/HTTPS URL'),
   websiteUrl: z.string().trim().max(500).refine(isSafeHttpUrl, 'Invalid HTTP/HTTPS URL'),
   githubUrl: z.string().trim().max(500).refine(isSafeHttpUrl, 'Invalid HTTP/HTTPS URL'),
+  thumbnailUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(isSafeThumbnailUrl, 'Invalid thumbnail image URL or uploaded path')
+    .default(''),
   makerName: z.string().trim().min(1).max(100),
   makerHandle: z.string().trim().max(80).default(''),
   mobileConfig: z
@@ -197,6 +213,7 @@ export type SubmitValidationField =
   | 'liveDemoUrl'
   | 'websiteUrl'
   | 'githubUrl'
+  | 'thumbnailUrl'
   | 'makerName'
   | 'makerHandle'
   | 'mobileDemoUrl'
@@ -220,6 +237,7 @@ const FIELD_ERROR_COPY: Record<AppLanguage, Record<SubmitValidationField, string
     liveDemoUrl: '올바른 http:// 또는 https:// 라이브 데모 URL 형식을 입력하세요.',
     websiteUrl: '올바른 http:// 또는 https:// 공식 웹사이트 URL 형식을 입력하세요.',
     githubUrl: '올바른 http:// 또는 https:// GitHub URL 형식을 입력하세요.',
+    thumbnailUrl: '이미지를 업로드하거나 올바른 http:// 또는 https:// 이미지 URL을 입력하세요.',
     makerName: '메이커 또는 팀 이름을 입력하세요.',
     makerHandle: '메이커 핸들은 80자 이하로 입력하세요.',
     mobileDemoUrl: '올바른 http:// 또는 https:// 모바일 데모 URL을 입력하세요.',
@@ -242,6 +260,7 @@ const FIELD_ERROR_COPY: Record<AppLanguage, Record<SubmitValidationField, string
     liveDemoUrl: 'Enter a valid http:// or https:// Live Demo URL.',
     websiteUrl: 'Enter a valid http:// or https:// Website URL.',
     githubUrl: 'Enter a valid http:// or https:// GitHub URL.',
+    thumbnailUrl: 'Upload an image or enter a valid http:// or https:// image URL.',
     makerName: 'Maker or team name is required.',
     makerHandle: 'Maker handle must be 80 characters or fewer.',
     mobileDemoUrl: 'Enter a valid http:// or https:// Mobile Demo URL.',
@@ -264,6 +283,7 @@ const FIELD_ERROR_COPY: Record<AppLanguage, Record<SubmitValidationField, string
     liveDemoUrl: '请输入有效的 http:// 或 https:// 在线演示 URL。',
     websiteUrl: '请输入有效的 http:// 或 https:// 官网 URL。',
     githubUrl: '请输入有效的 http:// 或 https:// GitHub URL。',
+    thumbnailUrl: '请上传图片或输入有效的 http:// 或 https:// 图片 URL。',
     makerName: '请填写作者或团队名称。',
     makerHandle: '作者账号标识不能超过 80 个字符。',
     mobileDemoUrl: '请输入有效的 http:// 或 https:// 移动演示 URL。',
@@ -286,6 +306,7 @@ const FIELD_ERROR_COPY: Record<AppLanguage, Record<SubmitValidationField, string
     liveDemoUrl: '有効な http:// または https:// ライブデモURLを入力してください。',
     websiteUrl: '有効な http:// または https:// 公式サイトURLを入力してください。',
     githubUrl: '有効な http:// または https:// GitHub URLを入力してください。',
+    thumbnailUrl: '画像をアップロードするか、有効な http:// または https:// 画像URLを入力してください。',
     makerName: 'メイカーまたはチーム名を入力してください。',
     makerHandle: 'メイカーハンドルは80文字以内で入力してください。',
     mobileDemoUrl: '有効な http:// または https:// モバイルデモURLを入力してください。',

@@ -761,6 +761,27 @@ export const UI_STRINGS: Record<
       roadmapOpenLink: string;
       roadmapValidationTitleRequired: string;
       roadmapValidationUrlInvalid: string;
+      roadmapMilestoneProgressAria: string;
+      roadmapClickHint: string;
+      roadmapDescriptionLabel: string;
+      roadmapUpdateNoteLabel: string;
+      roadmapMilestoneUpdateNoteLabel: string;
+      roadmapUpdateNotePlaceholder: string;
+      roadmapMilestonePriorityLabel: string;
+      roadmapPriorityHigh: string;
+      roadmapPriorityMedium: string;
+      roadmapPriorityLow: string;
+      roadmapCyclePriorityHint: string;
+      roadmapPriorityAria: string;
+      roadmapStatusFilterLabel: string;
+      roadmapShowingCount: string;
+      roadmapShowAllButton: string;
+      roadmapEmptyAllHidden: string;
+      roadmapTimelineHeading: string;
+      roadmapTimelineAria: string;
+      roadmapTimelineScrollLeft: string;
+      roadmapTimelineScrollRight: string;
+      roadmapTimelineNodeAria: string;
     };
     submit: {
       title: string;
@@ -793,6 +814,18 @@ export const UI_STRINGS: Record<
       liveDemoLabel: string;
       websiteLabel: string;
       githubUrlLabel: string;
+      cardImageSectionTitle: string;
+      cardImageSectionHint: string;
+      cardImageDropzoneLabel: string;
+      cardImageUploadButton: string;
+      cardImageReplaceButton: string;
+      cardImageRemoveButton: string;
+      cardImageUploading: string;
+      cardImageUploadedBadge: string;
+      cardImageUrlLabel: string;
+      cardImageUrlPlaceholder: string;
+      cardImagePreviewHeading: string;
+      cardImagePreviewCaption: string;
       makerNameLabel: string;
       makerHandleLabel: string;
       submitButton: string;
@@ -859,6 +892,9 @@ export const UI_STRINGS: Record<
       githubFillEmptyButton: string;
       thumbnailUrlLabel: string;
       thumbnailPreviewLabel: string;
+      thumbnailUploadButton: string;
+      thumbnailUploading: string;
+      thumbnailRemoveButton: string;
       sectionBasic: string;
       sectionClassification: string;
       sectionLinksMaker: string;
@@ -977,6 +1013,21 @@ export const UI_STRINGS: Record<
       showOriginal: string;
       showTranslated: string;
       translationErrorNotice: string;
+      translationApiKeyNotice: string;
+      detectedLanguagesLabel: string;
+      detectedLangAll: string;
+      detectedLangEn: string;
+      detectedLangZh: string;
+      detectedLangJa: string;
+      detectedLangKo: string;
+      detectedLangOther: string;
+      fastTranslateLabel: string;
+      fastTranslateOn: string;
+      fastTranslateOff: string;
+      fastTranslateRunNow: string;
+      quickTranslateRow: string;
+      translatedSummaryLabel: string;
+      detectedPrefix: string;
     };
     submittedProjects: {
       title: string;
@@ -1002,12 +1053,40 @@ export const UI_STRINGS: Record<
       emptyFilteredBody: string;
       resetFilterButton: string;
       registeredOnlyNotice: string;
+      shareAction: string;
+      shareClose: string;
+      shareLinkLabel: string;
+      shareCopyLink: string;
+      shareCopyPitch: string;
+      shareCopied: string;
+      sharePostX: string;
+      shareNative: string;
+      commentsAction: string;
+      commentsHeading: string;
+      commentsSortNewest: string;
+      commentsSortTop: string;
+      commentPlaceholder: string;
+      commentSubmit: string;
+      commentSubmitting: string;
+      commentSignInHint: string;
+      commentEmpty: string;
+      commentMakerBadge: string;
+      commentLikeAction: string;
+      commentDeleteAction: string;
+      commentDeleteConfirm: string;
+      commentErrorEmpty: string;
+      commentErrorTooLong: string;
+      commentErrorFailed: string;
     };
     authGate: {
       likeTitle: string;
       likeBody: string;
       bookmarkTitle: string;
       bookmarkBody: string;
+      commentTitle: string;
+      commentBody: string;
+      commentLikeTitle: string;
+      commentLikeBody: string;
       projectContextPrefix: string;
       signInButton: string;
       cancelButton: string;
@@ -1932,6 +2011,27 @@ export const UI_STRINGS: Record<
       roadmapOpenLink: '상세 보기',
       roadmapValidationTitleRequired: '마일스톤 제목은 최소 3자 이상 입력하세요.',
       roadmapValidationUrlInvalid: '올바른 http:// 또는 https:// URL 형식을 입력하세요.',
+      roadmapMilestoneProgressAria: '{title} 마일스톤 진행률: {percent}%',
+      roadmapClickHint: '각 마일스톤을 클릭해 상세 설명과 진행 노트를 확인하세요.',
+      roadmapDescriptionLabel: '설명',
+      roadmapUpdateNoteLabel: '진행 업데이트 노트',
+      roadmapMilestoneUpdateNoteLabel: '진행 업데이트 노트 (선택)',
+      roadmapUpdateNotePlaceholder: '최근 테스트 결과나 현재 작업 맥락을 짧게 남기세요.',
+      roadmapMilestonePriorityLabel: '우선순위',
+      roadmapPriorityHigh: '높음',
+      roadmapPriorityMedium: '보통',
+      roadmapPriorityLow: '낮음',
+      roadmapCyclePriorityHint: '클릭해 우선순위 변경',
+      roadmapPriorityAria: '우선순위: {priority}',
+      roadmapStatusFilterLabel: '상태별 표시 필터',
+      roadmapShowingCount: '{total}개 중 {visible}개 표시',
+      roadmapShowAllButton: '모든 마일스톤 표시',
+      roadmapEmptyAllHidden: '모든 상태가 숨김 처리되었습니다. 위 필터에서 표시할 상태를 하나 이상 선택하세요.',
+      roadmapTimelineHeading: '개발 단계 타임라인',
+      roadmapTimelineAria: '개발 마일스톤 가로 타임라인',
+      roadmapTimelineScrollLeft: '타임라인 왼쪽으로 스크롤',
+      roadmapTimelineScrollRight: '타임라인 오른쪽으로 스크롤',
+      roadmapTimelineNodeAria: '{step}단계 · {quarter} · {title} · {status} (클릭해 상세 보기)',
     },
     submit: {
       title: '새 프로젝트 등록',
@@ -1964,6 +2064,18 @@ export const UI_STRINGS: Record<
       liveDemoLabel: '라이브 데모 URL (https://)',
       websiteLabel: '공식 웹사이트 URL (https://)',
       githubUrlLabel: 'GitHub URL (https://)',
+      cardImageSectionTitle: '프로젝트 카드 대표 이미지',
+      cardImageSectionHint: '업로드한 이미지는 프로젝트 카드 상단에 표시됩니다. PNG, JPG, WebP, GIF (최대 10MB, 자동 최적화)',
+      cardImageDropzoneLabel: '여기에 이미지를 드래그하거나 파일을 선택하세요',
+      cardImageUploadButton: '이미지 파일 업로드',
+      cardImageReplaceButton: '이미지 변경',
+      cardImageRemoveButton: '제거',
+      cardImageUploading: '이미지 최적화 및 업로드 중...',
+      cardImageUploadedBadge: '카드 상단 이미지 적용됨',
+      cardImageUrlLabel: '또는 외부 이미지 URL 직접 입력 (https://)',
+      cardImageUrlPlaceholder: 'https://example.com/project-cover.png',
+      cardImagePreviewHeading: '프로젝트 카드 상단 표시 미리보기',
+      cardImagePreviewCaption: '등록 후 디렉터리 카드 상단에 아래와 같이 표시됩니다.',
       makerNameLabel: '메이커 / 팀 이름 *',
       makerHandleLabel: '메이커 핸들 (예: @handle)',
       submitButton: '디렉터리에 등록',
@@ -2028,8 +2140,11 @@ export const UI_STRINGS: Record<
       githubSyncHeading: 'GitHub 저장소 메타데이터 재조회',
       githubSyncHint: '최신 스타·포크·라이선스를 반영합니다. 비어 있는 소개/스택 필드만 자동으로 채워 기존 작성 내용을 보호합니다.',
       githubFillEmptyButton: '최신 GitHub 동기화',
-      thumbnailUrlLabel: '썸네일 이미지 URL (https://)',
+      thumbnailUrlLabel: '썸네일 이미지 (업로드 또는 https:// URL)',
       thumbnailPreviewLabel: '썸네일 미리보기',
+      thumbnailUploadButton: '이미지 업로드',
+      thumbnailUploading: '업로드 중...',
+      thumbnailRemoveButton: '삭제',
       sectionBasic: '기본 정보 및 소개',
       sectionClassification: '분류 · 기술 스택 · 인프라',
       sectionLinksMaker: '외부 링크 · 썸네일 · 메이커',
@@ -2143,11 +2258,26 @@ export const UI_STRINGS: Record<
       dataUnavailableBody: '랭킹 API가 일시적으로 점검 중이거나 유효하지 않은 응답(HTML 오류 페이지 등)을 반환했습니다. 잠시 후 다시 시도해 주세요.',
       retryButton: '다시 시도',
       rateLimitResetPrefix: 'API 할당량 초기화 예정',
-      translatingDescriptions: '저장소 설명 한국어 번역 중...',
+      translatingDescriptions: '감지된 언어 빠른번역 중...',
       translatedBadge: '번역됨',
       showOriginal: '원문 보기',
       showTranslated: '번역 보기',
       translationErrorNotice: '실시간 번역 서비스 연결이 원활하지 않아 GitHub 원문 설명을 표시하고 있습니다.',
+      translationApiKeyNotice: 'Gemini API 키 설정 확인이 필요합니다 (Settings > Secrets). 설정 완료 후 다시 시도해 주세요.',
+      detectedLanguagesLabel: '감지된 언어',
+      detectedLangAll: '전체',
+      detectedLangEn: '영어',
+      detectedLangZh: '중국어',
+      detectedLangJa: '일본어',
+      detectedLangKo: '한국어',
+      detectedLangOther: '기타 언어',
+      fastTranslateLabel: '빠른번역',
+      fastTranslateOn: '빠른번역 켜짐',
+      fastTranslateOff: '빠른번역 꺼짐',
+      fastTranslateRunNow: '지금 빠른번역',
+      quickTranslateRow: '빠른번역',
+      translatedSummaryLabel: '번역 완료',
+      detectedPrefix: '감지',
     },
     submittedProjects: {
       title: '등록된 프로젝트 전체 보기',
@@ -2173,18 +2303,46 @@ export const UI_STRINGS: Record<
       emptyFilteredBody: '검색어나 유형 필터를 초기화해 사이트에 등록된 모든 프로젝트를 확인해 보세요.',
       resetFilterButton: '필터 초기화',
       registeredOnlyNotice: '큐레이션 시드나 외부 GitHub Top 100 자동 수집 항목을 제외하고, 사이트에서 "등록하기"로 등록된 프로젝트만 표시합니다.',
+      shareAction: '공유',
+      shareClose: '공유 패널 닫기',
+      shareLinkLabel: '프로젝트 공유 링크',
+      shareCopyLink: '링크 복사',
+      shareCopyPitch: '소개 문구 복사',
+      shareCopied: '복사됨',
+      sharePostX: 'X 공유',
+      shareNative: '기기 공유',
+      commentsAction: '댓글',
+      commentsHeading: '커뮤니티 댓글',
+      commentsSortNewest: '최신순',
+      commentsSortTop: '좋아요순',
+      commentPlaceholder: '프로젝트에 대한 피드백이나 응원 댓글을 작성해 보세요 (최대 1,000자)...',
+      commentSubmit: '댓글 등록',
+      commentSubmitting: '등록 중...',
+      commentSignInHint: 'Google 로그인 후 댓글 작성과 댓글 좋아요를 이용할 수 있습니다.',
+      commentEmpty: '아직 작성된 댓글이 없습니다. 첫 번째 댓글을 남겨보세요.',
+      commentMakerBadge: '메이커',
+      commentLikeAction: '댓글 좋아요',
+      commentDeleteAction: '삭제',
+      commentDeleteConfirm: '삭제 확인',
+      commentErrorEmpty: '댓글 내용을 입력해 주세요.',
+      commentErrorTooLong: '댓글은 최대 1,000자까지 입력할 수 있습니다.',
+      commentErrorFailed: '댓글을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.',
     },
     authGate: {
       likeTitle: '좋아요는 로그인 사용자만 이용할 수 있습니다',
       likeBody: 'Google 계정으로 로그인하면 프로젝트에 좋아요를 남기고 커뮤니티 인기 지표에 실시간으로 반영할 수 있습니다.',
       bookmarkTitle: '북마크는 로그인 사용자만 이용할 수 있습니다',
       bookmarkBody: 'Google 계정으로 로그인하면 관심 프로젝트를 계정에 안전하게 저장하고 어느 기기에서든 이어서 확인할 수 있습니다.',
+      commentTitle: '댓글 작성은 로그인 사용자만 이용할 수 있습니다',
+      commentBody: 'Google 계정으로 로그인하면 프로젝트에 댓글을 작성하고 메이커·커뮤니티와 의견을 나눌 수 있습니다.',
+      commentLikeTitle: '댓글 좋아요는 로그인 사용자만 이용할 수 있습니다',
+      commentLikeBody: 'Google 계정으로 로그인하면 도움이 된 댓글에 좋아요를 남길 수 있습니다.',
       projectContextPrefix: '선택한 프로젝트',
       signInButton: 'Google 로그인',
       cancelButton: '닫기',
       signInRequiredTooltip: '로그인 필요',
       bookmarksSignInNotice: '북마크 목록과 좋아요 기록은 Google 로그인 사용자에게만 제공됩니다. 로그인 후 프로젝트를 저장해 보세요.',
-      likeSignInBadge: '로그인 후 좋아요·북마크 가능',
+      likeSignInBadge: '로그인 후 좋아요·북마크·댓글 가능',
       suspendedTitle: '계정 이용 권한이 정지되었습니다',
       suspendedBody: '관리자에 의해 프로젝트 등록·수정·좋아요·북마크·신고 기능이 제한되었습니다. 문의가 필요한 경우 운영팀에 연락해 주세요.',
       suspendedReasonLabel: '정지 사유',
@@ -3102,6 +3260,27 @@ export const UI_STRINGS: Record<
       roadmapOpenLink: 'View spec',
       roadmapValidationTitleRequired: 'Milestone title must be at least 3 characters.',
       roadmapValidationUrlInvalid: 'Enter a valid http:// or https:// URL.',
+      roadmapMilestoneProgressAria: '{title} milestone completion: {percent}%',
+      roadmapClickHint: 'Click any milestone to view its description and latest progress note.',
+      roadmapDescriptionLabel: 'Description',
+      roadmapUpdateNoteLabel: 'Progress Update Note',
+      roadmapMilestoneUpdateNoteLabel: 'Update Note (optional)',
+      roadmapUpdateNotePlaceholder: 'Brief note on recent progress, blockers, or release status...',
+      roadmapMilestonePriorityLabel: 'Priority',
+      roadmapPriorityHigh: 'High',
+      roadmapPriorityMedium: 'Medium',
+      roadmapPriorityLow: 'Low',
+      roadmapCyclePriorityHint: 'Click to cycle priority',
+      roadmapPriorityAria: 'Priority: {priority}',
+      roadmapStatusFilterLabel: 'Filter by status',
+      roadmapShowingCount: 'Showing {visible} of {total}',
+      roadmapShowAllButton: 'Show all milestones',
+      roadmapEmptyAllHidden: 'All milestone statuses are hidden. Toggle one or more statuses above to show milestones.',
+      roadmapTimelineHeading: 'Chronological Stage Timeline',
+      roadmapTimelineAria: 'Horizontal chronological roadmap timeline',
+      roadmapTimelineScrollLeft: 'Scroll timeline left',
+      roadmapTimelineScrollRight: 'Scroll timeline right',
+      roadmapTimelineNodeAria: 'Stage {step} · {quarter} · {title} · {status} (click to inspect details)',
     },
     submit: {
       title: 'Submit a Project',
@@ -3134,6 +3313,18 @@ export const UI_STRINGS: Record<
       liveDemoLabel: 'Live Demo URL (https://)',
       websiteLabel: 'Official Website URL (https://)',
       githubUrlLabel: 'GitHub URL (https://)',
+      cardImageSectionTitle: 'Project Card Cover Image',
+      cardImageSectionHint: 'Displayed prominently at the top of your project card. Supports PNG, JPG, WebP, GIF (auto-optimized up to 10 MB).',
+      cardImageDropzoneLabel: 'Drag & drop an image here, or choose a file',
+      cardImageUploadButton: 'Upload Image File',
+      cardImageReplaceButton: 'Replace Image',
+      cardImageRemoveButton: 'Remove',
+      cardImageUploading: 'Optimizing & uploading image...',
+      cardImageUploadedBadge: 'Card top image ready',
+      cardImageUrlLabel: 'Or paste an image URL directly (https://)',
+      cardImageUrlPlaceholder: 'https://example.com/project-cover.png',
+      cardImagePreviewHeading: 'Project Card Top Image Preview',
+      cardImagePreviewCaption: 'Preview of how your uploaded image appears at the top of the project card.',
       makerNameLabel: 'Maker / Team Name *',
       makerHandleLabel: 'Maker Handle (e.g. @handle)',
       submitButton: 'Publish Listing',
@@ -3198,8 +3389,11 @@ export const UI_STRINGS: Record<
       githubSyncHeading: 'Refresh GitHub Repository Metadata',
       githubSyncHint: 'Pulls fresh stars, forks, and license while only filling blank description or stack fields.',
       githubFillEmptyButton: 'Sync Latest GitHub',
-      thumbnailUrlLabel: 'Thumbnail Image URL (https://)',
+      thumbnailUrlLabel: 'Thumbnail Image (Upload or https:// URL)',
       thumbnailPreviewLabel: 'Thumbnail Preview',
+      thumbnailUploadButton: 'Upload Image',
+      thumbnailUploading: 'Uploading...',
+      thumbnailRemoveButton: 'Remove',
       sectionBasic: 'Core Identity & Copy',
       sectionClassification: 'Classification, Stack & Hosting',
       sectionLinksMaker: 'External Links, Thumbnail & Maker',
@@ -3313,11 +3507,26 @@ export const UI_STRINGS: Record<
       dataUnavailableBody: 'The repository ranking service is temporarily unavailable or returned an unexpected HTML page instead of data. Please try again shortly.',
       retryButton: 'Retry',
       rateLimitResetPrefix: 'Rate limit resets around',
-      translatingDescriptions: 'Translating repository descriptions...',
+      translatingDescriptions: 'Fast-translating detected descriptions...',
       translatedBadge: 'Translated',
       showOriginal: 'Original',
       showTranslated: 'Translated',
       translationErrorNotice: 'Showing original GitHub descriptions because live translation is currently unavailable.',
+      translationApiKeyNotice: 'Please verify your Gemini API key in Settings > Secrets, then click Retry.',
+      detectedLanguagesLabel: 'Detected Language',
+      detectedLangAll: 'All',
+      detectedLangEn: 'English',
+      detectedLangZh: 'Chinese',
+      detectedLangJa: 'Japanese',
+      detectedLangKo: 'Korean',
+      detectedLangOther: 'Other',
+      fastTranslateLabel: 'Fast Translate',
+      fastTranslateOn: 'Fast Translate ON',
+      fastTranslateOff: 'Fast Translate OFF',
+      fastTranslateRunNow: 'Translate Now',
+      quickTranslateRow: 'Fast Translate',
+      translatedSummaryLabel: 'Translated',
+      detectedPrefix: 'Detected',
     },
     submittedProjects: {
       title: 'Site-Registered Projects',
@@ -3343,18 +3552,46 @@ export const UI_STRINGS: Record<
       emptyFilteredBody: 'Reset your search or category filter to view all projects registered on this site.',
       resetFilterButton: 'Reset Filters',
       registeredOnlyNotice: 'Excludes curated seed items and external GitHub Top 100 entries—showing only projects registered via Submit.',
+      shareAction: 'Share',
+      shareClose: 'Close share panel',
+      shareLinkLabel: 'Direct project link',
+      shareCopyLink: 'Copy Link',
+      shareCopyPitch: 'Copy Pitch',
+      shareCopied: 'Copied',
+      sharePostX: 'Post on X',
+      shareNative: 'Share...',
+      commentsAction: 'Comments',
+      commentsHeading: 'Community Comments',
+      commentsSortNewest: 'Newest',
+      commentsSortTop: 'Top Liked',
+      commentPlaceholder: 'Share feedback, questions, or appreciation for this project (max 1,000 chars)...',
+      commentSubmit: 'Post Comment',
+      commentSubmitting: 'Posting...',
+      commentSignInHint: 'Sign in with Google to post comments and like comments.',
+      commentEmpty: 'No comments yet. Be the first to share your thoughts.',
+      commentMakerBadge: 'Maker',
+      commentLikeAction: 'Like comment',
+      commentDeleteAction: 'Delete',
+      commentDeleteConfirm: 'Confirm',
+      commentErrorEmpty: 'Please enter a comment before posting.',
+      commentErrorTooLong: 'Comments must be 1,000 characters or fewer.',
+      commentErrorFailed: 'Failed to save your comment. Please try again.',
     },
     authGate: {
       likeTitle: 'Sign in required to like projects',
       likeBody: 'Likes are reserved for signed-in members so community signals stay authentic and tied to verified accounts.',
       bookmarkTitle: 'Sign in required to bookmark projects',
       bookmarkBody: 'Sign in with Google to save projects to your personal bookmark library and sync them across sessions.',
+      commentTitle: 'Sign in required to post comments',
+      commentBody: 'Sign in with Google to post feedback and join discussions on registered projects.',
+      commentLikeTitle: 'Sign in required to like comments',
+      commentLikeBody: 'Sign in with Google to upvote helpful comments and feedback from the community.',
       projectContextPrefix: 'Selected project',
       signInButton: 'Google Sign In',
       cancelButton: 'Close',
       signInRequiredTooltip: 'Sign in required',
       bookmarksSignInNotice: 'Bookmarks and likes are available to signed-in users only. Sign in with Google to save projects.',
-      likeSignInBadge: 'Sign in required to like or bookmark',
+      likeSignInBadge: 'Sign in required to like, bookmark, or comment',
       suspendedTitle: 'Your account access has been suspended',
       suspendedBody: 'An administrator has restricted submitting, editing, liking, bookmarking, and reporting on this account.',
       suspendedReasonLabel: 'Reason',
@@ -4272,6 +4509,27 @@ export const UI_STRINGS: Record<
       roadmapOpenLink: '查看详情',
       roadmapValidationTitleRequired: '里程碑标题至少需要 3 个字符。',
       roadmapValidationUrlInvalid: '请输入有效的 http:// 或 https:// 链接。',
+      roadmapMilestoneProgressAria: '{title} 里程碑完成进度：{percent}%',
+      roadmapClickHint: '点击任意里程碑可查看详细说明与最新进度备注。',
+      roadmapDescriptionLabel: '说明',
+      roadmapUpdateNoteLabel: '进度更新备注',
+      roadmapMilestoneUpdateNoteLabel: '进度备注（可选）',
+      roadmapUpdateNotePlaceholder: '简要说明最新进展、测试结果或当前阻塞项…',
+      roadmapMilestonePriorityLabel: '优先级',
+      roadmapPriorityHigh: '高',
+      roadmapPriorityMedium: '中',
+      roadmapPriorityLow: '低',
+      roadmapCyclePriorityHint: '点击切换优先级',
+      roadmapPriorityAria: '优先级：{priority}',
+      roadmapStatusFilterLabel: '按状态显示筛选',
+      roadmapShowingCount: '显示 {visible} / {total}',
+      roadmapShowAllButton: '显示全部里程碑',
+      roadmapEmptyAllHidden: '当前已隐藏所有状态筛选，请在上方勾选至少一个状态以查看里程碑。',
+      roadmapTimelineHeading: '开发阶段时间线',
+      roadmapTimelineAria: '开发里程碑横向时间线',
+      roadmapTimelineScrollLeft: '向左滚动时间线',
+      roadmapTimelineScrollRight: '向右滚动时间线',
+      roadmapTimelineNodeAria: '第 {step} 阶段 · {quarter} · {title} · {status}（点击查看详情）',
     },
     submit: {
       title: '提交新项目',
@@ -4304,6 +4562,18 @@ export const UI_STRINGS: Record<
       liveDemoLabel: '在线演示 URL (https://)',
       websiteLabel: '官方网站 URL (https://)',
       githubUrlLabel: 'GitHub URL (https://)',
+      cardImageSectionTitle: '项目卡片封面图片',
+      cardImageSectionHint: '上传的图片将显示在项目卡片顶部。支持 PNG、JPG、WebP、GIF（最大 10 MB，自动优化）。',
+      cardImageDropzoneLabel: '将图片拖拽至此，或点击选择文件',
+      cardImageUploadButton: '上传图片文件',
+      cardImageReplaceButton: '更换图片',
+      cardImageRemoveButton: '移除',
+      cardImageUploading: '正在优化并上传图片...',
+      cardImageUploadedBadge: '卡片顶部图片已就绪',
+      cardImageUrlLabel: '或直接输入图片 URL (https://)',
+      cardImageUrlPlaceholder: 'https://example.com/project-cover.png',
+      cardImagePreviewHeading: '项目卡片顶部展示预览',
+      cardImagePreviewCaption: '发布后将在项目卡片顶部呈现如下视觉效果。',
       makerNameLabel: '创作者 / 团队名称 *',
       makerHandleLabel: '创作者账号（如 @handle）',
       submitButton: '发布到目录',
@@ -4368,8 +4638,11 @@ export const UI_STRINGS: Record<
       githubSyncHeading: '重新拉取 GitHub 仓库元数据',
       githubSyncHint: '同步最新星标、Fork 与许可证，仅自动补全尚未填写的简介或技术栈字段。',
       githubFillEmptyButton: '同步最新 GitHub',
-      thumbnailUrlLabel: '缩略图 URL (https://)',
+      thumbnailUrlLabel: '缩略图（上传或 https:// URL）',
       thumbnailPreviewLabel: '缩略图预览',
+      thumbnailUploadButton: '上传图片',
+      thumbnailUploading: '上传中...',
+      thumbnailRemoveButton: '移除',
       sectionBasic: '基本信息与介绍',
       sectionClassification: '分类 · 技术栈 · 托管架构',
       sectionLinksMaker: '外部链接 · 缩略图 · 作者',
@@ -4483,11 +4756,26 @@ export const UI_STRINGS: Record<
       dataUnavailableBody: '排行榜服务暂时不可用或返回了异常响应页面，请稍后重试。',
       retryButton: '重试',
       rateLimitResetPrefix: 'API 配额预计重置时间',
-      translatingDescriptions: '正在将仓库简介翻译为中文...',
+      translatingDescriptions: '正在快速翻译检测到的简介...',
       translatedBadge: '已翻译',
       showOriginal: '查看原文',
       showTranslated: '查看译文',
       translationErrorNotice: '实时翻译服务暂不可用，当前显示 GitHub 原始简介。',
+      translationApiKeyNotice: '请在 Settings > Secrets 中检查并更新 Gemini API 密钥后重试。',
+      detectedLanguagesLabel: '检测语言',
+      detectedLangAll: '全部',
+      detectedLangEn: '英语',
+      detectedLangZh: '中文',
+      detectedLangJa: '日语',
+      detectedLangKo: '韩语',
+      detectedLangOther: '其他语言',
+      fastTranslateLabel: '快速翻译',
+      fastTranslateOn: '快速翻译 已开启',
+      fastTranslateOff: '快速翻译 已关闭',
+      fastTranslateRunNow: '立即快速翻译',
+      quickTranslateRow: '快速翻译',
+      translatedSummaryLabel: '已翻译',
+      detectedPrefix: '检测',
     },
     submittedProjects: {
       title: '站内注册项目全览',
@@ -4513,18 +4801,46 @@ export const UI_STRINGS: Record<
       emptyFilteredBody: '请重置搜索关键词或类型筛选，以查看全部站内注册项目。',
       resetFilterButton: '重置筛选',
       registeredOnlyNotice: '已排除精选种子与外部 GitHub Top 100 自动收录条目，仅显示通过本站提交注册的项目。',
+      shareAction: '分享',
+      shareClose: '关闭分享面板',
+      shareLinkLabel: '项目直达链接',
+      shareCopyLink: '复制链接',
+      shareCopyPitch: '复制推介语',
+      shareCopied: '已复制',
+      sharePostX: '分享到 X',
+      shareNative: '系统分享',
+      commentsAction: '评论',
+      commentsHeading: '社区评论',
+      commentsSortNewest: '最新',
+      commentsSortTop: '最多点赞',
+      commentPlaceholder: '分享您对该项目的反馈、建议或鼓励（最多 1,000 字）...',
+      commentSubmit: '发表评论',
+      commentSubmitting: '提交中...',
+      commentSignInHint: '使用 Google 账号登录后即可发表评论和点赞评论。',
+      commentEmpty: '暂无评论，欢迎留下您的第一条想法。',
+      commentMakerBadge: '作者',
+      commentLikeAction: '点赞评论',
+      commentDeleteAction: '删除',
+      commentDeleteConfirm: '确认删除',
+      commentErrorEmpty: '请输入评论内容。',
+      commentErrorTooLong: '评论内容不能超过 1,000 个字符。',
+      commentErrorFailed: '评论保存失败，请稍后重试。',
     },
     authGate: {
       likeTitle: '仅登录用户可进行点赞',
       likeBody: '使用 Google 账号登录后即可为喜欢的应用点赞，并实时计入社区互动榜单。',
       bookmarkTitle: '仅登录用户可进行收藏',
       bookmarkBody: '使用 Google 账号登录后即可将心仪项目安全保存至个人收藏库并跨设备同步。',
+      commentTitle: '仅登录用户可发表评论',
+      commentBody: '使用 Google 账号登录后即可为已注册项目发表评论并与作者互动。',
+      commentLikeTitle: '仅登录用户可点赞评论',
+      commentLikeBody: '使用 Google 账号登录后即可为有价值的社区评论点赞。',
       projectContextPrefix: '当前项目',
       signInButton: 'Google 登录',
       cancelButton: '关闭',
       signInRequiredTooltip: '需要登录',
       bookmarksSignInNotice: '收藏夹与点赞功能仅面向已登录用户开放，请先使用 Google 账号登录。',
-      likeSignInBadge: '登录后可点赞与收藏',
+      likeSignInBadge: '登录后可点赞、收藏与评论',
       suspendedTitle: '您的账号权限已被暂停',
       suspendedBody: '管理员已限制此账号的项目提交、编辑、点赞、收藏及举报功能。如有疑问请联系运营团队。',
       suspendedReasonLabel: '暂停原因',
@@ -5442,6 +5758,27 @@ export const UI_STRINGS: Record<
       roadmapOpenLink: '詳細を見る',
       roadmapValidationTitleRequired: 'タイトルは3文字以上で入力してください。',
       roadmapValidationUrlInvalid: '有効な http:// または https:// URL を入力してください。',
+      roadmapMilestoneProgressAria: '{title} マイルストーン進捗率: {percent}%',
+      roadmapClickHint: '各マイルストーンをクリックすると詳細と進捗ノートを確認できます。',
+      roadmapDescriptionLabel: '説明',
+      roadmapUpdateNoteLabel: '進捗アップデートノート',
+      roadmapMilestoneUpdateNoteLabel: '進捗ノート（任意）',
+      roadmapUpdateNotePlaceholder: '直近の進捗状況や検証メモを簡潔に入力…',
+      roadmapMilestonePriorityLabel: '優先度',
+      roadmapPriorityHigh: '高',
+      roadmapPriorityMedium: '中',
+      roadmapPriorityLow: '低',
+      roadmapCyclePriorityHint: 'クリックで優先度を変更',
+      roadmapPriorityAria: '優先度: {priority}',
+      roadmapStatusFilterLabel: 'ステータス表示フィルター',
+      roadmapShowingCount: '{total}件中 {visible}件表示',
+      roadmapShowAllButton: 'すべて表示',
+      roadmapEmptyAllHidden: 'すべてのステータスが非表示です。上のフィルターから表示する状態を選択してください。',
+      roadmapTimelineHeading: '開発ステージタイムライン',
+      roadmapTimelineAria: '開発マイルストーン水平タイムライン',
+      roadmapTimelineScrollLeft: 'タイムラインを左へスクロール',
+      roadmapTimelineScrollRight: 'タイムラインを右へスクロール',
+      roadmapTimelineNodeAria: 'ステージ {step} · {quarter} · {title} · {status}（クリックして詳細を表示）',
     },
     submit: {
       title: '新しいプロジェクトを登録',
@@ -5474,6 +5811,18 @@ export const UI_STRINGS: Record<
       liveDemoLabel: 'ライブデモ URL (https://)',
       websiteLabel: '公式サイト URL (https://)',
       githubUrlLabel: 'GitHub URL (https://)',
+      cardImageSectionTitle: 'プロジェクトカード画像',
+      cardImageSectionHint: 'アップロードした画像はプロジェクトカード上部に表示されます。PNG・JPG・WebP・GIF（最大10MB・自動最適化）',
+      cardImageDropzoneLabel: 'ここに画像をドラッグ＆ドロップ、またはファイルを選択',
+      cardImageUploadButton: '画像ファイルをアップロード',
+      cardImageReplaceButton: '画像を変更',
+      cardImageRemoveButton: '削除',
+      cardImageUploading: '画像を最適化してアップロード中...',
+      cardImageUploadedBadge: 'カード上部画像を適用済み',
+      cardImageUrlLabel: 'または外部画像 URL を直接入力 (https://)',
+      cardImageUrlPlaceholder: 'https://example.com/project-cover.png',
+      cardImagePreviewHeading: 'プロジェクトカード上部表示プレビュー',
+      cardImagePreviewCaption: '公開後、ディレクトリカード上部に以下のように表示されます。',
       makerNameLabel: 'メイカー / チーム名 *',
       makerHandleLabel: 'メイカーハンドル（例: @handle）',
       submitButton: 'ディレクトリに公開',
@@ -5538,8 +5887,11 @@ export const UI_STRINGS: Record<
       githubSyncHeading: 'GitHub リポジトリ情報を再取得',
       githubSyncHint: '最新のスター数・フォーク・ライセンスを取得し、空欄の説明や技術スタックのみ自動補完します。',
       githubFillEmptyButton: 'GitHub 最新同期',
-      thumbnailUrlLabel: 'サムネイル画像 URL (https://)',
+      thumbnailUrlLabel: 'サムネイル画像（アップロードまたは https:// URL）',
       thumbnailPreviewLabel: 'サムネイルプレビュー',
+      thumbnailUploadButton: '画像をアップロード',
+      thumbnailUploading: 'アップロード中...',
+      thumbnailRemoveButton: '削除',
       sectionBasic: '基本情報・紹介文',
       sectionClassification: 'カテゴリ・技術スタック・インフラ',
       sectionLinksMaker: '外部リンク・サムネイル・メイカー',
@@ -5653,11 +6005,26 @@ export const UI_STRINGS: Record<
       dataUnavailableBody: 'ランキングサービスが一時的に利用できないか、予期しない応答ページが返されました。しばらくしてから再試行してください。',
       retryButton: '再試行',
       rateLimitResetPrefix: 'API 制限リセット予定',
-      translatingDescriptions: 'リポジトリの説明を日本語に翻訳中...',
+      translatingDescriptions: '検出された言語を高速翻訳中...',
       translatedBadge: '翻訳済み',
       showOriginal: '原文を表示',
       showTranslated: '翻訳を表示',
       translationErrorNotice: 'リアルタイム翻訳を利用できないため、GitHub の原文説明を表示しています。',
+      translationApiKeyNotice: 'Settings > Secrets で Gemini API キーを確認してから再試行してください。',
+      detectedLanguagesLabel: '検出言語',
+      detectedLangAll: 'すべて',
+      detectedLangEn: '英語',
+      detectedLangZh: '中国語',
+      detectedLangJa: '日本語',
+      detectedLangKo: '韓国語',
+      detectedLangOther: 'その他の言語',
+      fastTranslateLabel: '高速翻訳',
+      fastTranslateOn: '高速翻訳 ON',
+      fastTranslateOff: '高速翻訳 OFF',
+      fastTranslateRunNow: '今すぐ高速翻訳',
+      quickTranslateRow: '高速翻訳',
+      translatedSummaryLabel: '翻訳完了',
+      detectedPrefix: '検出',
     },
     submittedProjects: {
       title: 'サイト登録プロジェクト一覧',
@@ -5683,18 +6050,46 @@ export const UI_STRINGS: Record<
       emptyFilteredBody: '検索キーワードや種類フィルターをリセットしてすべての登録プロジェクトを確認してください。',
       resetFilterButton: 'フィルターをリセット',
       registeredOnlyNotice: 'キュレーションシードや GitHub Top 100 の自動収集は除外し、「登録」で投稿されたプロジェクトのみを表示しています。',
+      shareAction: '共有',
+      shareClose: '共有パネルを閉じる',
+      shareLinkLabel: 'プロジェクト共有リンク',
+      shareCopyLink: 'リンクをコピー',
+      shareCopyPitch: '紹介文をコピー',
+      shareCopied: 'コピー済み',
+      sharePostX: 'X で共有',
+      shareNative: '端末で共有',
+      commentsAction: 'コメント',
+      commentsHeading: 'コミュニティコメント',
+      commentsSortNewest: '新着順',
+      commentsSortTop: 'いいね順',
+      commentPlaceholder: 'このプロジェクトへのフィードバックや応援コメントを入力してください（最大1,000文字）...',
+      commentSubmit: 'コメント投稿',
+      commentSubmitting: '投稿中...',
+      commentSignInHint: 'Google ログイン後にコメントの投稿やコメントへのいいねができます。',
+      commentEmpty: 'まだコメントはありません。最初のコメントを投稿してみましょう。',
+      commentMakerBadge: 'メイカー',
+      commentLikeAction: 'コメントにいいね',
+      commentDeleteAction: '削除',
+      commentDeleteConfirm: '削除確認',
+      commentErrorEmpty: 'コメント内容を入力してください。',
+      commentErrorTooLong: 'コメントは1,000文字以内で入力してください。',
+      commentErrorFailed: 'コメントを保存できませんでした。しばらくしてから再度お試しください。',
     },
     authGate: {
       likeTitle: 'いいねはログインユーザーのみ利用できます',
       likeBody: 'Google アカウントでログインすると、プロジェクトにいいねを残してコミュニティ指標に反映できます。',
       bookmarkTitle: 'ブックマークはログインユーザーのみ利用できます',
       bookmarkBody: 'Google アカウントでログインすると、気になるプロジェクトをアカウントに保存していつでも確認できます。',
+      commentTitle: 'コメント投稿はログインユーザーのみ利用できます',
+      commentBody: 'Google アカウントでログインすると、登録プロジェクトにコメントを投稿できます。',
+      commentLikeTitle: 'コメントへのいいねはログインユーザーのみ利用できます',
+      commentLikeBody: 'Google アカウントでログインすると、参考になったコメントにいいねを残せます。',
       projectContextPrefix: '選択中のプロジェクト',
       signInButton: 'Google ログイン',
       cancelButton: '閉じる',
       signInRequiredTooltip: 'ログインが必要',
       bookmarksSignInNotice: 'ブックマーク一覧といいね機能は Google ログイン済みユーザーのみ利用できます。',
-      likeSignInBadge: 'ログイン後にいいね・ブックマーク可能',
+      likeSignInBadge: 'ログイン後にいいね・ブックマーク・コメント可能',
       suspendedTitle: 'アカウントの利用権限が停止されています',
       suspendedBody: '管理者によりプロジェクトの登録・編集・いいね・ブックマーク・通報機能が制限されています。',
       suspendedReasonLabel: '停止理由',

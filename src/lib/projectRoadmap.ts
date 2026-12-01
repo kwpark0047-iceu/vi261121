@@ -2,6 +2,7 @@ import type {
   AppLanguage,
   CatalogProject,
   ProjectRoadmapMilestone,
+  RoadmapMilestonePriority,
   RoadmapMilestoneStatus,
 } from '../types/vibeatlas';
 import type { MakerVerificationInfo } from './makerVerification';
@@ -10,6 +11,12 @@ import { sanitizeExternalUrl } from './validation';
 export const PROJECT_ROADMAP_STORAGE_KEY = 'vibeatlas_project_roadmaps_v1';
 
 export type RoadmapFilterMode = 'all' | RoadmapMilestoneStatus;
+
+export const ALL_ROADMAP_STATUSES: ReadonlyArray<RoadmapMilestoneStatus> = [
+  'completed',
+  'in_progress',
+  'planned',
+];
 
 export type RoadmapEligibilityReason =
   | 'verified_catalog'
@@ -39,6 +46,36 @@ const STATUS_SORT_WEIGHT: Record<RoadmapMilestoneStatus, number> = {
   in_progress: 1,
   planned: 2,
 };
+
+export const DEFAULT_ROADMAP_PRIORITY: RoadmapMilestonePriority = 'medium';
+
+const PRIORITY_SORT_WEIGHT: Record<RoadmapMilestonePriority, number> = {
+  high: 0,
+  medium: 1,
+  low: 2,
+};
+
+export function isValidMilestonePriority(
+  val: unknown
+): val is RoadmapMilestonePriority {
+  return val === 'high' || val === 'medium' || val === 'low';
+}
+
+export function resolveRoadmapMilestonePriority(
+  milestone: Pick<ProjectRoadmapMilestone, 'priority'>
+): RoadmapMilestonePriority {
+  return isValidMilestonePriority(milestone.priority)
+    ? milestone.priority
+    : DEFAULT_ROADMAP_PRIORITY;
+}
+
+export function getNextRoadmapPriority(
+  current: RoadmapMilestonePriority
+): RoadmapMilestonePriority {
+  if (current === 'high') return 'medium';
+  if (current === 'medium') return 'low';
+  return 'high';
+}
 
 function parseQuarterSortKey(quarter: string): number {
   const m = quarter.trim().match(/^(\d{4})\s*[- ]?\s*Q([1-4])$/i);
@@ -110,6 +147,7 @@ export function buildDerivedVerifiedRoadmap(
       summary: `Confirmed project listing authenticity, licensing metadata, and primary links for ${project.name}.`,
       summaryKo: `${project.name}의 기본 메타데이터, 라이선스 및 공식 링크 검증을 완료했습니다.`,
       status: 'completed',
+      priority: 'high',
       quarter: createdQuarter,
       category: 'Trust',
       linkUrl: safeDemoUrl ?? safeRepoUrl,
@@ -130,6 +168,7 @@ export function buildDerivedVerifiedRoadmap(
         ? `${project.githubRepo} 저장소의 스타 추이, 언어 구성 및 릴리스 주기를 지속 추적 중입니다.`
         : '검증된 라이브 데모 가용성과 메이커 중심 업데이트 로그를 지속 반영하고 있습니다.',
       status: project.lastSyncedAt || !project.githubRepo ? 'in_progress' : 'planned',
+      priority: 'high',
       quarter: '2026 Q4',
       category: 'Observability',
       linkUrl: safeRepoUrl,
@@ -144,6 +183,7 @@ export function buildDerivedVerifiedRoadmap(
       summaryKo:
         '커뮤니티 피드백 기반 사용성 개선과 차기 공개 마일스톤 일정 고도화를 준비하고 있습니다.',
       status: 'planned',
+      priority: 'medium',
       quarter: '2027 Q1',
       category: 'Release',
       source: 'derived',
@@ -161,6 +201,10 @@ export function sortRoadmapMilestones(
     if (qDiff !== 0) return qDiff;
     const sDiff = STATUS_SORT_WEIGHT[a.status] - STATUS_SORT_WEIGHT[b.status];
     if (sDiff !== 0) return sDiff;
+    const pDiff =
+      PRIORITY_SORT_WEIGHT[resolveRoadmapMilestonePriority(a)] -
+      PRIORITY_SORT_WEIGHT[resolveRoadmapMilestonePriority(b)];
+    if (pDiff !== 0) return pDiff;
     return a.title.localeCompare(b.title);
   });
 }
@@ -190,10 +234,35 @@ export function summarizeRoadmapMilestones(
   };
 }
 
+export function toggleRoadmapStatusVisibility(
+  current: ReadonlyArray<RoadmapMilestoneStatus>,
+  target: RoadmapMilestoneStatus
+): RoadmapMilestoneStatus[] {
+  const nextSet = new Set<RoadmapMilestoneStatus>(current);
+  if (nextSet.has(target)) {
+    nextSet.delete(target);
+  } else {
+    nextSet.add(target);
+  }
+  return ALL_ROADMAP_STATUSES.filter((status) => nextSet.has(status));
+}
+
+export function filterRoadmapMilestonesByStatuses(
+  milestones: ReadonlyArray<ProjectRoadmapMilestone>,
+  visibleStatuses: ReadonlyArray<RoadmapMilestoneStatus>
+): ProjectRoadmapMilestone[] {
+  if (visibleStatuses.length === 0) return [];
+  const allowed = new Set<RoadmapMilestoneStatus>(visibleStatuses);
+  return milestones.filter((item) => allowed.has(item.status));
+}
+
 export function filterRoadmapMilestones(
   milestones: ReadonlyArray<ProjectRoadmapMilestone>,
-  filter: RoadmapFilterMode
+  filter: RoadmapFilterMode | ReadonlyArray<RoadmapMilestoneStatus>
 ): ProjectRoadmapMilestone[] {
+  if (Array.isArray(filter)) {
+    return filterRoadmapMilestonesByStatuses(milestones, filter);
+  }
   if (filter === 'all') return [...milestones];
   return milestones.filter((item) => item.status === filter);
 }
@@ -206,19 +275,172 @@ export function getNextRoadmapStatus(
   return 'planned';
 }
 
-export function resolveRoadmapMilestoneText(
-  milestone: Pick<ProjectRoadmapMilestone, 'title' | 'titleKo' | 'summary' | 'summaryKo'>,
+export const MILESTONE_STATUS_COMPLETION_PERCENT: Record<RoadmapMilestoneStatus, number> = {
+  completed: 100,
+  in_progress: 50,
+  planned: 0,
+};
+
+export function getRoadmapMilestoneCompletionPercent(
+  status: RoadmapMilestoneStatus
+): number {
+  return MILESTONE_STATUS_COMPLETION_PERCENT[status] ?? 0;
+}
+
+export type RoadmapTimelineConnectorState = 'completed' | 'active' | 'upcoming' | 'none';
+
+export interface RoadmapTimelineNode {
+  id: string;
+  stepNumber: string;
+  title: string;
+  quarter: string;
+  category?: string;
+  status: RoadmapMilestoneStatus;
+  priority: RoadmapMilestonePriority;
+  completionPercent: number;
+  connectorAfter: RoadmapTimelineConnectorState;
+}
+
+export function resolveRoadmapTimelineConnectorState(
+  currentStatus: RoadmapMilestoneStatus,
+  nextStatus?: RoadmapMilestoneStatus | null
+): RoadmapTimelineConnectorState {
+  if (!nextStatus) {
+    return 'none';
+  }
+  if (currentStatus === 'completed' && nextStatus === 'completed') {
+    return 'completed';
+  }
+  if (
+    (currentStatus === 'completed' && nextStatus === 'in_progress') ||
+    (currentStatus === 'in_progress' && nextStatus === 'completed') ||
+    (currentStatus === 'in_progress' && nextStatus === 'in_progress')
+  ) {
+    return 'active';
+  }
+  return 'upcoming';
+}
+
+export function buildRoadmapTimelineNodes(
+  milestones: ReadonlyArray<ProjectRoadmapMilestone>,
   language: AppLanguage
-): { title: string; summary: string } {
+): RoadmapTimelineNode[] {
+  return milestones.map((milestone, index) => {
+    const nextMilestone = milestones[index + 1];
+    const localized = resolveRoadmapMilestoneText(milestone, language);
+    return {
+      id: milestone.id,
+      stepNumber: String(index + 1).padStart(2, '0'),
+      title: localized.title,
+      quarter: milestone.quarter,
+      category: milestone.category,
+      status: milestone.status,
+      priority: resolveRoadmapMilestonePriority(milestone),
+      completionPercent: getRoadmapMilestoneCompletionPercent(milestone.status),
+      connectorAfter: resolveRoadmapTimelineConnectorState(
+        milestone.status,
+        nextMilestone?.status
+      ),
+    };
+  });
+}
+
+export function resolveRoadmapMilestoneText(
+  milestone: Pick<
+    ProjectRoadmapMilestone,
+    'title' | 'titleKo' | 'summary' | 'summaryKo' | 'updateNote' | 'updateNoteKo'
+  >,
+  language: AppLanguage
+): { title: string; summary: string; updateNote: string } {
   if (language === 'ko') {
     return {
       title: (milestone.titleKo || '').trim() || milestone.title,
       summary: (milestone.summaryKo || '').trim() || milestone.summary,
+      updateNote: (milestone.updateNoteKo || '').trim() || (milestone.updateNote || '').trim(),
     };
   }
   return {
     title: milestone.title,
     summary: milestone.summary,
+    updateNote: (milestone.updateNote || '').trim(),
+  };
+}
+
+export interface ResolvedRoadmapMilestoneContext {
+  description: string;
+  updateNote: string;
+  updatedAt: string | null;
+  isExplicitNote: boolean;
+}
+
+const FALLBACK_PROGRESS_NOTES: Record<
+  AppLanguage,
+  Record<RoadmapMilestoneStatus, (quarter: string, category?: string) => string>
+> = {
+  ko: {
+    completed: (q, cat) =>
+      `${q}${cat ? ` (${cat})` : ''} 목표 범위를 완료하고 프로덕션 검증을 마쳤습니다.`,
+    in_progress: (q, cat) =>
+      `${q}${cat ? ` (${cat})` : ''} 배포를 목표로 현재 핵심 구현과 테스트를 진행 중입니다 (50% 완료).`,
+    planned: (q, cat) =>
+      `${q}${cat ? ` (${cat})` : ''} 일정에 맞춰 설계 범위와 선행 과제를 검토하고 있습니다.`,
+  },
+  en: {
+    completed: (q, cat) =>
+      `Completed and verified for ${q}${cat ? ` (${cat})` : ''}. All scoped deliverables are shipped.`,
+    in_progress: (q, cat) =>
+      `Active implementation underway for ${q}${cat ? ` (${cat})` : ''}. Core deliverables are currently 50% complete.`,
+    planned: (q, cat) =>
+      `Scheduled for ${q}${cat ? ` (${cat})` : ''}. Technical scoping and prerequisite checks are queued next.`,
+  },
+  zh: {
+    completed: (q, cat) =>
+      `已按 ${q}${cat ? `（${cat}）` : ''} 目标完成交付并验证上线。`,
+    in_progress: (q, cat) =>
+      `正在推进 ${q}${cat ? `（${cat}）` : ''} 核心开发与测试验证（当前进度 50%）。`,
+    planned: (q, cat) =>
+      `已排期至 ${q}${cat ? `（${cat}）` : ''}，正在进行技术方案与依赖评估。`,
+  },
+  ja: {
+    completed: (q, cat) =>
+      `${q}${cat ? `（${cat}）` : ''} の対象スコープを完了し、本番環境での検証を終えています。`,
+    in_progress: (q, cat) =>
+      `${q}${cat ? `（${cat}）` : ''} のリリースに向けて主要実装とテストを進めています（進捗 50%）。`,
+    planned: (q, cat) =>
+      `${q}${cat ? `（${cat}）` : ''} に向けて技術要件と前提タスクの整理を予定しています。`,
+  },
+};
+
+export function resolveRoadmapMilestoneContext(
+  milestone: Pick<
+    ProjectRoadmapMilestone,
+    | 'title'
+    | 'titleKo'
+    | 'summary'
+    | 'summaryKo'
+    | 'updateNote'
+    | 'updateNoteKo'
+    | 'updatedAt'
+    | 'targetDate'
+    | 'status'
+    | 'quarter'
+    | 'category'
+  >,
+  language: AppLanguage
+): ResolvedRoadmapMilestoneContext {
+  const text = resolveRoadmapMilestoneText(milestone, language);
+  const explicitNote = text.updateNote;
+  const noteBuilder = FALLBACK_PROGRESS_NOTES[language] ?? FALLBACK_PROGRESS_NOTES.en;
+  const fallbackNote = noteBuilder[milestone.status](
+    milestone.quarter,
+    milestone.category
+  );
+
+  return {
+    description: text.summary,
+    updateNote: explicitNote || fallbackNote,
+    updatedAt: milestone.updatedAt || milestone.targetDate || null,
+    isExplicitNote: Boolean(explicitNote),
   };
 }
 
@@ -336,7 +558,22 @@ export function loadStoredProjectRoadmaps(
             typeof item.summaryKo === 'string' && item.summaryKo.trim()
               ? item.summaryKo.trim().slice(0, 400)
               : undefined,
+          updateNote:
+            typeof item.updateNote === 'string' && item.updateNote.trim()
+              ? item.updateNote.trim().slice(0, 300)
+              : undefined,
+          updateNoteKo:
+            typeof item.updateNoteKo === 'string' && item.updateNoteKo.trim()
+              ? item.updateNoteKo.trim().slice(0, 300)
+              : undefined,
+          updatedAt:
+            typeof item.updatedAt === 'string' && item.updatedAt.trim()
+              ? item.updatedAt.trim().slice(0, 24)
+              : undefined,
           status: item.status,
+          priority: isValidMilestonePriority(item.priority)
+            ? item.priority
+            : DEFAULT_ROADMAP_PRIORITY,
           quarter: quarter.slice(0, 24),
           category:
             typeof item.category === 'string' && item.category.trim()
@@ -373,8 +610,10 @@ export function saveStoredProjectRoadmaps(
 export interface AddRoadmapMilestoneInput {
   title: string;
   summary: string;
+  updateNote?: string;
   quarter: string;
   status: RoadmapMilestoneStatus;
+  priority?: RoadmapMilestonePriority;
   category?: string;
   linkUrl?: string;
 }
@@ -398,13 +637,22 @@ export function validateRoadmapMilestoneInput(input: AddRoadmapMilestoneInput): 
     safeUrl = cleaned;
   }
 
+  const trimmedNote = input.updateNote?.trim()
+    ? input.updateNote.trim().slice(0, 300)
+    : undefined;
+
   return {
     valid: true,
     sanitized: {
       title: title.slice(0, 120),
       summary: input.summary.trim().slice(0, 400),
+      updateNote: trimmedNote,
+      updatedAt: trimmedNote ? new Date().toISOString().slice(0, 10) : undefined,
       quarter: (input.quarter.trim() || '2027 Q1').slice(0, 24),
       status: isValidMilestoneStatus(input.status) ? input.status : 'planned',
+      priority: isValidMilestonePriority(input.priority)
+        ? input.priority
+        : DEFAULT_ROADMAP_PRIORITY,
       category: input.category?.trim() ? input.category.trim().slice(0, 40) : undefined,
       linkUrl: safeUrl,
       source: 'maker',

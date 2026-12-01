@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import {
   Bookmark,
@@ -7,6 +7,8 @@ import {
   GitCompareArrows,
   GitFork,
   Heart,
+  MessageSquare,
+  Share2,
   Smartphone,
   Star,
 } from 'lucide-react';
@@ -77,6 +79,12 @@ interface ProjectCardProps {
   onToggleLike: (project: CatalogProject) => void;
   onToggleBookmark: (project: CatalogProject) => void;
   onToggleCompare?: (project: CatalogProject) => void;
+  commentsCount?: number;
+  isShareOpen?: boolean;
+  isCommentsOpen?: boolean;
+  onToggleShare?: (project: CatalogProject) => void;
+  onToggleComments?: (project: CatalogProject) => void;
+  expandedFooter?: ReactNode;
 }
 
 export function ProjectCard({
@@ -100,8 +108,15 @@ export function ProjectCard({
   onToggleLike,
   onToggleBookmark,
   onToggleCompare,
+  commentsCount = 0,
+  isShareOpen = false,
+  isCommentsOpen = false,
+  onToggleShare,
+  onToggleComments,
+  expandedFooter,
 }: ProjectCardProps) {
   const copy = UI_STRINGS[language].card;
+  const submittedCopy = UI_STRINGS[language].submittedProjects;
   const authGateCopy = UI_STRINGS[language].authGate;
   const typeLabel = CONTENT_TYPE_LABELS[language][project.contentType];
   const platformLabel = PLATFORM_LABELS[project.developmentPlatform];
@@ -166,37 +181,75 @@ export function ProjectCard({
     <motion.article
       whileHover={{ y: -2 }}
       transition={{ duration: 0.16, ease: 'easeOut' }}
-      className={`group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white shadow-2xs transition-all hover:border-sky-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-sky-800/80 ${
-        viewMode === 'list' ? 'sm:flex-row sm:items-center sm:gap-5 p-4 sm:p-5' : 'p-5'
-      }`}
+      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs transition-all hover:border-sky-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-sky-800/80"
     >
-      <div className={viewMode === 'list' ? 'flex flex-1 min-w-0 items-center gap-4' : ''}>
-        {viewMode === 'grid' && (
-          <div className="mb-4">
-            <ResilientProjectImage
-              src={project.thumbnailUrl}
-              alt={project.name}
-              contentType={project.contentType}
-              subtitle={typeLabel}
-              aspectClassName="aspect-[16/9]"
-              imgClassName="group-hover:scale-[1.03]"
-            />
-          </div>
-        )}
+      {viewMode === 'grid' && (
+        <button
+          type="button"
+          onClick={() => onOpenDetail(project)}
+          aria-label={`${copy.openDetail}: ${project.name}`}
+          data-testid={`project-card-top-image-${project.slug}`}
+          className="block w-full shrink-0 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-inset"
+        >
+          <ResilientProjectImage
+            src={project.thumbnailUrl}
+            alt={project.name}
+            contentType={project.contentType}
+            subtitle={typeLabel}
+            aspectClassName="aspect-[16/9]"
+            frameClassName="rounded-none border-0 border-b border-slate-200/80 dark:border-slate-800"
+            imgClassName="group-hover:scale-[1.03]"
+          />
+        </button>
+      )}
 
-        {viewMode === 'list' && (
-          <div className="hidden w-28 shrink-0 sm:block">
-            <ResilientProjectImage
-              src={project.thumbnailUrl}
-              alt={project.name}
-              contentType={project.contentType}
-              aspectClassName="aspect-[4/3]"
-              imgClassName="group-hover:scale-[1.03]"
-            />
-          </div>
-        )}
+      {viewMode === 'list' && (
+        <button
+          type="button"
+          onClick={() => onOpenDetail(project)}
+          aria-label={`${copy.openDetail}: ${project.name}`}
+          data-testid={`project-card-top-image-mobile-${project.slug}`}
+          className="block w-full shrink-0 text-left sm:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-inset"
+        >
+          <ResilientProjectImage
+            src={project.thumbnailUrl}
+            alt={project.name}
+            contentType={project.contentType}
+            subtitle={typeLabel}
+            aspectClassName="aspect-[16/9]"
+            frameClassName="rounded-none border-0 border-b border-slate-200/80 dark:border-slate-800"
+            imgClassName="group-hover:scale-[1.03]"
+          />
+        </button>
+      )}
 
-        <div className="min-w-0 flex-1">
+      <div
+        className={`flex flex-1 flex-col justify-between ${
+          viewMode === 'list'
+            ? 'p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5'
+            : 'p-5'
+        }`}
+      >
+        <div className={viewMode === 'list' ? 'flex min-w-0 flex-1 items-center gap-4' : ''}>
+          {viewMode === 'list' && (
+            <button
+              type="button"
+              onClick={() => onOpenDetail(project)}
+              aria-label={`${copy.openDetail}: ${project.name}`}
+              className="hidden w-32 shrink-0 text-left sm:block focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-xl"
+            >
+              <ResilientProjectImage
+                src={project.thumbnailUrl}
+                alt={project.name}
+                contentType={project.contentType}
+                aspectClassName="aspect-[4/3]"
+                frameClassName="rounded-xl border border-slate-200/80 dark:border-slate-800"
+                imgClassName="group-hover:scale-[1.03]"
+              />
+            </button>
+          )}
+
+          <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-x-1.5 whitespace-nowrap text-[11px] text-slate-500 dark:text-slate-400">
             {typeof project.leaderboardRank === 'number' && project.leaderboardRank > 0 && (
               <span
@@ -413,7 +466,7 @@ export function ProjectCard({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <motion.button
             type="button"
             whileTap={{ scale: 0.88 }}
@@ -459,6 +512,52 @@ export function ProjectCard({
           >
             <Bookmark className={`h-3.5 w-3.5 ${isBookmarked ? 'fill-current' : ''}`} />
           </motion.button>
+
+          {onToggleShare && (
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              data-testid={`card-share-btn-${project.slug}`}
+              aria-expanded={isShareOpen}
+              aria-label={`${submittedCopy.shareAction}: ${project.name}`}
+              title={submittedCopy.shareAction}
+              onClick={() => onToggleShare(project)}
+              className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-xl border px-2.5 text-xs font-medium transition-colors ${
+                isShareOpen
+                  ? 'border-blue-300 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200'
+                  : 'border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{submittedCopy.shareAction}</span>
+            </motion.button>
+          )}
+
+          {onToggleComments && (
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              data-testid={`card-comments-btn-${project.slug}`}
+              aria-expanded={isCommentsOpen}
+              aria-label={`${submittedCopy.commentsAction} (${commentsCount}): ${project.name}`}
+              title={submittedCopy.commentsAction}
+              onClick={() => onToggleComments(project)}
+              className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-xl border px-2.5 text-xs font-medium transition-colors ${
+                isCommentsOpen
+                  ? 'border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200'
+                  : 'border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+              }`}
+            >
+              <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{submittedCopy.commentsAction}</span>
+              <span
+                data-testid={`card-comments-count-${project.slug}`}
+                className="font-mono text-[11px] font-semibold tabular-nums"
+              >
+                {commentsCount}
+              </span>
+            </motion.button>
+          )}
 
           {(safeDemo || safeGithub) && (
             <a
@@ -517,6 +616,8 @@ export function ProjectCard({
           </button>
         )}
       </div>
+      </div>
+      {expandedFooter}
     </motion.article>
   );
 }

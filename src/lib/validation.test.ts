@@ -116,3 +116,33 @@ test('validateProjectSubmissionInput emits localized error copy for zh and ja', 
   }
 });
 
+test('validateProjectSubmissionInput accepts uploaded project image paths and rejects unsafe thumbnail URLs', () => {
+  const withUploaded = validateProjectSubmissionInput(
+    {
+      ...createValidInput(),
+      thumbnailUrl: '/uploads/projects/proj-0123456789abcdef01234567.webp',
+    },
+    'ko'
+  );
+  assert.equal(withUploaded.success, true);
+  if (withUploaded.success) {
+    assert.equal(
+      withUploaded.data.thumbnailUrl,
+      '/uploads/projects/proj-0123456789abcdef01234567.webp'
+    );
+  }
+
+  const withUnsafeThumb = validateProjectSubmissionInput(
+    {
+      ...createValidInput(),
+      thumbnailUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+    },
+    'ko'
+  );
+  assert.equal(withUnsafeThumb.success, false);
+  if (!withUnsafeThumb.success) {
+    assert.ok(withUnsafeThumb.fieldErrors.thumbnailUrl);
+  }
+});
+
+

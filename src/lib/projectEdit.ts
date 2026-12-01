@@ -19,7 +19,7 @@ import {
   normalizeMobilePlatforms,
 } from './mobileAppDemo';
 import {
-  isSafeHttpUrl,
+  isSafeThumbnailUrl,
   parseGitHubRepoSlug,
   validateProjectSubmissionInput,
   type ProjectSubmissionValidated,
@@ -82,7 +82,7 @@ export interface EditProjectDraftFields {
   mobileOrientation: MobileDemoOrientation;
 }
 
-export type EditValidationField = SubmitValidationField | 'thumbnailUrl';
+export type EditValidationField = SubmitValidationField;
 
 export interface FirestoreProjectUpdatePayload {
   name: string;
@@ -115,10 +115,10 @@ export interface FirestoreProjectUpdatePayload {
 }
 
 export const THUMBNAIL_URL_ERROR_COPY: Record<AppLanguage, string> = {
-  ko: '올바른 http:// 또는 https:// 썸네일 이미지 URL 형식을 입력하세요.',
-  en: 'Enter a valid http:// or https:// thumbnail image URL.',
-  zh: '请输入有效的 http:// 或 https:// 缩略图 URL。',
-  ja: '有効な http:// または https:// サムネイル画像 URL を入力してください。',
+  ko: '이미지를 업로드하거나 올바른 http:// 또는 https:// 썸네일 이미지 URL 형식을 입력하세요.',
+  en: 'Upload an image or enter a valid http:// or https:// thumbnail image URL.',
+  zh: '请上传图片或输入有效的 http:// 或 https:// 缩略图 URL。',
+  ja: '画像をアップロードするか、有効な http:// または https:// サムネイル画像 URL を入力してください。',
 };
 
 export function isAdminIdentity(user: ProjectEditUserIdentity | null | undefined): boolean {
@@ -375,7 +375,7 @@ export function validateEditProjectDraft(
   );
 
   const trimmedThumb = draft.thumbnailUrl.trim();
-  const thumbValid = trimmedThumb.length <= 500 && isSafeHttpUrl(trimmedThumb);
+  const thumbValid = trimmedThumb.length <= 500 && isSafeThumbnailUrl(trimmedThumb);
 
   if (baseValidation.success && thumbValid) {
     return {

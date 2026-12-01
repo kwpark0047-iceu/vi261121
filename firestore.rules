@@ -291,6 +291,44 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidProjectComment(data) {
+      return data.keys().hasAll([
+          'projectId', 'projectSlug', 'authorUid', 'authorName', 'authorHandle',
+          'body', 'likesCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'projectSlug', 'authorUid', 'authorName', 'authorHandle',
+          'body', 'likesCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.projectId) &&
+        isValidBoundedString(data.projectSlug, 2, 120) &&
+        isValidId(data.authorUid) &&
+        isValidBoundedString(data.authorName, 1, 100) &&
+        isValidBoundedString(data.authorHandle, 0, 80) &&
+        isValidBoundedString(data.body, 1, 1000) &&
+        data.likesCount is number && data.likesCount >= 0 && data.likesCount <= 10000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCommentLike(data, commentId, userId) {
+      return data.keys().hasAll(['commentId', 'projectId', 'userId', 'createdAt']) &&
+        data.keys().hasOnly(['commentId', 'projectId', 'userId', 'createdAt']) &&
+        data.commentId == commentId &&
+        isValidId(data.projectId) &&
+        data.userId == userId &&
+        data.createdAt == request.time;
+    }
+
+    function isValidUserCommentLike(data, userId, commentId) {
+      return data.keys().hasAll(['commentId', 'projectId', 'userId', 'createdAt']) &&
+        data.keys().hasOnly(['commentId', 'projectId', 'userId', 'createdAt']) &&
+        data.userId == userId &&
+        data.commentId == commentId &&
+        isValidId(data.projectId) &&
+        data.createdAt == request.time;
+    }
+
     function isValidMemberRecord(data, userId) {
       return data.keys().hasAll([
           'uid', 'email', 'displayName', 'handle', 'photoUrl', 'provider',
@@ -501,6 +539,21 @@ service cloud.firestore {
         ((isOwner(userId) && isNotSuspended()) || isAdmin());
     }
 
+    match /users/{userId}/commentLikes/{commentId} {
+      allow get: if isSignedIn() && isValidId(userId) && isValidId(commentId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidId(commentId) &&
+        isOwner(userId) &&
+        isValidUserCommentLike(incoming(), userId, commentId) &&
+        isNotSuspended();
+      allow delete: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidId(commentId) &&
+        ((isOwner(userId) && isNotSuspended()) || isAdmin());
+    }
+
     match /memberDirectory/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
@@ -670,6 +723,66 @@ service cloud.firestore {
       allow delete: if isVerifiedUser() &&
         isValidId(milestoneId) &&
         ((existing().authorUid == request.auth.uid && isNotSuspended()) || isAdmin());
+    }
+
+    match /projectComments/{commentId} {
+      allow get: if isValidId(commentId);
+      allow list: if true;
+      allow create: if isVerifiedUser() &&
+        isValidId(commentId) &&
+        isValidProjectComment(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().likesCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isNotSuspended();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(commentId) &&
+        isValidProjectComment(incoming()) &&
+        incoming().projectId == existing().projectId &&
+        incoming().projectSlug == existing().projectSlug &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isNotSuspended() && (
+          isAdmin() ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            (
+              (incoming().likesCount == existing().likesCount + 1 &&
+               existsAfter(/databases/$(database)/documents/projectComments/$(commentId)/likes/$(request.auth.uid))) ||
+              (incoming().likesCount == existing().likesCount - 1 &&
+               !existsAfter(/databases/$(database)/documents/projectComments/$(commentId)/likes/$(request.auth.uid)))
+            )
+          )
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(commentId) &&
+        ((existing().authorUid == request.auth.uid && isNotSuspended()) || isAdmin());
+
+      match /likes/{userId} {
+        allow get: if isSignedIn() && isValidId(commentId) && isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() &&
+          isValidId(commentId) &&
+          isValidId(userId) &&
+          isOwner(userId) &&
+          isValidCommentLike(incoming(), commentId, userId) &&
+          isNotSuspended() &&
+          exists(/databases/$(database)/documents/projectComments/$(commentId)) &&
+          getAfter(/databases/$(database)/documents/projectComments/$(commentId)).data.likesCount ==
+            get(/databases/$(database)/documents/projectComments/$(commentId)).data.likesCount + 1;
+        allow delete: if isVerifiedUser() &&
+          isValidId(commentId) &&
+          isValidId(userId) &&
+          (isOwner(userId) || isAdmin()) &&
+          isNotSuspended() &&
+          exists(/databases/$(database)/documents/projectComments/$(commentId)) &&
+          getAfter(/databases/$(database)/documents/projectComments/$(commentId)).data.likesCount ==
+            get(/databases/$(database)/documents/projectComments/$(commentId)).data.likesCount - 1;
+      }
     }
   }
 }

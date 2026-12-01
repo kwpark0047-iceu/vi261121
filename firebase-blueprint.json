@@ -758,6 +758,126 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ProjectComment": {
+      "title": "ProjectComment",
+      "description": "PII-free public community comment on a registered project with server-validated like counter.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectSlug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "authorHandle": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "likesCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "projectId",
+        "projectSlug",
+        "authorUid",
+        "authorName",
+        "authorHandle",
+        "body",
+        "likesCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectCommentLike": {
+      "title": "ProjectCommentLike",
+      "description": "Per-user like record on a comment synced atomically with parent comment likesCount.",
+      "type": "object",
+      "properties": {
+        "commentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["commentId", "projectId", "userId", "createdAt"]
+    },
+    "UserCommentLike": {
+      "title": "UserCommentLike",
+      "description": "Private user-scoped comment like index for efficient UI state hydration.",
+      "type": "object",
+      "properties": {
+        "commentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["commentId", "projectId", "userId", "createdAt"]
     }
   },
   "firestore": {
@@ -785,6 +905,10 @@
       "schema": { "$ref": "#/entities/UserLike" },
       "description": "Private authenticated user likes."
     },
+    "/users/{userId}/commentLikes/{commentId}": {
+      "schema": { "$ref": "#/entities/UserCommentLike" },
+      "description": "Private authenticated user comment likes."
+    },
     "/reports/{reportId}": {
       "schema": { "$ref": "#/entities/ProjectReport" },
       "description": "Project metadata inaccuracy or abuse reports."
@@ -804,6 +928,14 @@
     "/projectMilestones/{milestoneId}": {
       "schema": { "$ref": "#/entities/ProjectMilestone" },
       "description": "Creator-published project milestone and release timeline entries."
+    },
+    "/projectComments/{commentId}": {
+      "schema": { "$ref": "#/entities/ProjectComment" },
+      "description": "Public PII-free community comments for registered projects."
+    },
+    "/projectComments/{commentId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/ProjectCommentLike" },
+      "description": "Per-user comment like records synced with parent comment likesCount."
     },
     "/memberDirectory/{userId}": {
       "schema": { "$ref": "#/entities/MemberRecord" },

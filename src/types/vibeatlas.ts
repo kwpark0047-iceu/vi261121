@@ -106,13 +106,19 @@ export interface DailySignalPoint {
 
 export type RoadmapMilestoneStatus = 'completed' | 'in_progress' | 'planned';
 
+export type RoadmapMilestonePriority = 'high' | 'medium' | 'low';
+
 export interface ProjectRoadmapMilestone {
   id: string;
   title: string;
   titleKo?: string;
   summary: string;
   summaryKo?: string;
+  updateNote?: string;
+  updateNoteKo?: string;
+  updatedAt?: string;
   status: RoadmapMilestoneStatus;
+  priority?: RoadmapMilestonePriority;
   quarter: string;
   category?: string;
   targetDate?: string;
@@ -225,6 +231,20 @@ export interface ProjectActivityRecord {
   type: CommunityActivityType;
   reportReason: '' | ProjectReportRecord['reason'];
   createdAtIso: string;
+  source: 'firestore' | 'local';
+}
+
+export interface ProjectCommentRecord {
+  id: string;
+  projectId: string;
+  projectSlug: string;
+  authorUid: string;
+  authorName: string;
+  authorHandle: string;
+  body: string;
+  likesCount: number;
+  createdAtIso: string;
+  updatedAtIso: string;
   source: 'firestore' | 'local';
 }
 

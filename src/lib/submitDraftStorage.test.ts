@@ -87,3 +87,23 @@ test('hasMeaningfulDraftChanges detects edits and clearSubmitDraft removes persi
   clearSubmitDraft(storage);
   assert.equal(loadSubmitDraft(storage), null);
 });
+
+test('loadSubmitDraft persists thumbnailUrl and restores older drafts missing thumbnailUrl cleanly', () => {
+  const storage = createMemoryStorage();
+  const withImage: SubmitProjectDraftFields = {
+    ...DEFAULT_SUBMIT_DRAFT_FIELDS,
+    name: 'Visual Card App',
+    thumbnailUrl: '/uploads/projects/proj-0123456789abcdef01234567.png',
+  };
+  assert.equal(hasMeaningfulDraftChanges(withImage), true);
+  assert.equal(saveSubmitDraft(withImage, storage), true);
+  assert.equal(loadSubmitDraft(storage)?.thumbnailUrl, withImage.thumbnailUrl);
+
+  const legacyPayload = { ...DEFAULT_SUBMIT_DRAFT_FIELDS, name: 'Legacy Draft' } as Record<string, unknown>;
+  delete legacyPayload.thumbnailUrl;
+  storage.setItem(SUBMIT_DRAFT_STORAGE_KEY, JSON.stringify(legacyPayload));
+  const restoredLegacy = loadSubmitDraft(storage);
+  assert.equal(restoredLegacy?.name, 'Legacy Draft');
+  assert.equal(restoredLegacy?.thumbnailUrl, '');
+});
+

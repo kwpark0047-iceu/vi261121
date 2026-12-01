@@ -129,6 +129,13 @@ test('validateEditProjectDraft validates submission bounds and unsafe thumbnail 
   };
   const validRes = validateEditProjectDraft(BASE_PROJECT, goodDraft, 'en');
   assert.equal(validRes.success, true);
+
+  const uploadedThumbDraft = {
+    ...buildEditDraftFromProject(BASE_PROJECT),
+    thumbnailUrl: '/uploads/projects/proj-0123456789abcdef01234567.webp',
+  };
+  const uploadedRes = validateEditProjectDraft(BASE_PROJECT, uploadedThumbDraft, 'ko');
+  assert.equal(uploadedRes.success, true);
 });
 
 test('buildFirestoreProjectUpdatePayload strictly emits rules-whitelisted keys and manages GitHub sync', () => {

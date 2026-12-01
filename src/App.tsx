@@ -28,7 +28,9 @@ import {
   adminUpdateProjectVerification,
   adminUpdateReportStatus,
   createFirestoreProject,
+  createProjectCommentInFirestore,
   deleteFirestoreProject,
+  deleteProjectCommentInFirestore,
   submitOwnershipClaimToFirestore,
   submitReportToFirestore,
   subscribeNewsletterInFirestore,
@@ -38,13 +40,16 @@ import {
   subscribeToCurrentMemberRecord,
   subscribeToFirestoreProjects,
   subscribeToGlobalProjectActivities,
+  subscribeToProjectComments,
   subscribeToUserBookmarks,
   subscribeToUserClaims,
+  subscribeToUserCommentLikes,
   subscribeToUserLikes,
   subscribeToUserReports,
   subscribeToVisitorSessions,
   syncSignedInUserProfile,
   syncVisitorSessionToFirestore,
+  toggleCommentLikeInFirestore,
   toggleFirestoreBookmark,
   toggleFirestoreLike,
   updateProjectGitHubStats,
@@ -83,8 +88,14 @@ import {
   fetchTopStarredRepos,
   translateRepoDescriptionsSafely,
 } from './lib/githubApiClient';
-import { chunkTranslationItems, needsDescriptionTranslation } from './lib/repoDescriptionTranslator';
+import {
+  chunkTranslationItems,
+  hydrateRepoTranslationsFromCache,
+  needsDescriptionTranslation,
+  saveRepoTranslationsToCache,
+} from './lib/repoDescriptionTranslator';
 import { DEFAULT_SEARCH_FILTERS, parseUrlState, serializeUrlState } from './lib/urlSync';
+import { computeAuthenticatedCommentLikeSet } from './lib/projectComments';
 import type {
   ActivePage,
   AppLanguage,
@@ -94,6 +105,7 @@ import type {
   MemberRecord,
   OwnershipClaimRecord,
   ProjectActivityRecord,
+  ProjectCommentRecord,
   ProjectReportRecord,
   SearchFilters,
   VisitorSessionRecord,
@@ -177,10 +189,15 @@ export default function App() {
   const [authGatePrompt, setAuthGatePrompt] = useState<AuthRequiredPromptState | null>(null);
   const [firestoreLikes, setFirestoreLikes] = useState<Set<string>>(new Set());
   const [firestoreBookmarks, setFirestoreBookmarks] = useState<Set<string>>(new Set());
+  const [firestoreCommentLikes, setFirestoreCommentLikes] = useState<Set<string>>(new Set());
   const [optimisticLikes, setOptimisticLikes] = useState<Map<string, boolean>>(() => new Map());
   const [optimisticBookmarks, setOptimisticBookmarks] = useState<Map<string, boolean>>(
     () => new Map()
   );
+  const [optimisticCommentLikes, setOptimisticCommentLikes] = useState<Map<string, boolean>>(
+    () => new Map()
+  );
+  const [firestoreComments, setFirestoreComments] = useState<ProjectCommentRecord[]>([]);
   const [userReports, setUserReports] = useState<ProjectReportRecord[]>([]);
   const [userClaims, setUserClaims] = useState<OwnershipClaimRecord[]>([]);
   const [firestoreActivities, setFirestoreActivities] = useState<ProjectActivityRecord[]>([]);
@@ -332,9 +349,14 @@ export default function App() {
       (list) => setFirestoreActivities(list),
       (err) => console.error('Firestore global activities listener error:', err)
     );
+    const unsubComments = subscribeToProjectComments(
+      (list) => setFirestoreComments(list),
+      (err) => console.error('Firestore comments listener error:', err)
+    );
     return () => {
       unsubProjects();
       unsubGlobalActivities();
+      unsubComments();
     };
   }, []);
 
@@ -343,8 +365,10 @@ export default function App() {
       setCurrentMemberRecord(null);
       setFirestoreLikes(new Set());
       setFirestoreBookmarks(new Set());
+      setFirestoreCommentLikes(new Set());
       setOptimisticLikes(new Map());
       setOptimisticBookmarks(new Map());
+      setOptimisticCommentLikes(new Map());
       setUserReports([]);
       setUserClaims([]);
       return;
@@ -373,12 +397,24 @@ export default function App() {
         return next.size === prev.size ? prev : next;
       });
     });
+    const unsubCommentLikes = subscribeToUserCommentLikes(user.uid, (nextCommentLikes) => {
+      setFirestoreCommentLikes(nextCommentLikes);
+      setOptimisticCommentLikes((prev) => {
+        if (prev.size === 0) return prev;
+        const next = new Map(prev);
+        for (const [id, expected] of prev.entries()) {
+          if (nextCommentLikes.has(id) === expected) next.delete(id);
+        }
+        return next.size === prev.size ? prev : next;
+      });
+    });
     const unsubReports = subscribeToUserReports(user.uid, setUserReports);
     const unsubClaims = subscribeToUserClaims(user.uid, setUserClaims);
     return () => {
       unsubMember();
       unsubLikes();
       unsubBookmarks();
+      unsubCommentLikes();
       unsubReports();
       unsubClaims();
     };
@@ -465,6 +501,16 @@ export default function App() {
     [user, firestoreLikes, firestoreBookmarks, optimisticLikes, optimisticBookmarks]
   );
 
+  const effectiveLikedCommentIds = useMemo(
+    () =>
+      computeAuthenticatedCommentLikeSet({
+        user,
+        firestoreLikedCommentIds: firestoreCommentLikes,
+        optimisticCommentLikes,
+      }),
+    [user, firestoreCommentLikes, optimisticCommentLikes]
+  );
+
   const allProjects = useMemo<CatalogProject[]>(() => {
     const mergedBySlug = new Map<string, CatalogProject>();
     for (const seed of CURATED_SEED_PROJECTS) {
@@ -531,7 +577,11 @@ export default function App() {
     ) {
       return;
     }
-    const existing = webAppTranslationsByLang[language] ?? {};
+    const cached = hydrateRepoTranslationsFromCache(webAppTop100Repos, language);
+    const existing = { ...cached, ...(webAppTranslationsByLang[language] ?? {}) };
+    if (Object.keys(cached).length > 0 && !webAppTranslationsByLang[language]) {
+      setWebAppTranslationsByLang((prev) => ({ ...prev, [language]: existing }));
+    }
     const pending = webAppTop100Repos
       .filter(
         (repo) =>
@@ -545,19 +595,23 @@ export default function App() {
     let cancelled = false;
     const controller = new AbortController();
     const run = async () => {
-      const batches = chunkTranslationItems(pending, 15);
+      const batches = chunkTranslationItems(pending, 20);
       for (const batch of batches) {
         if (cancelled) break;
+        const sourceById = new Map(batch.map((b) => [b.id, b.text]));
         try {
           const outcome = await translateRepoDescriptionsSafely({
             targetLanguage: language,
             items: batch,
+            mode: 'fast',
             signal: controller.signal,
           });
           if (!outcome.ok) {
             if (
               outcome.errorCode === 'BACKEND_UNAVAILABLE' ||
               outcome.errorCode === 'MISSING_API_KEY' ||
+              outcome.errorCode === 'API_KEY_INVALID' ||
+              outcome.status === 400 ||
               outcome.status === 401 ||
               outcome.status === 403
             ) {
@@ -567,13 +621,18 @@ export default function App() {
           }
           if (!cancelled && outcome.translations) {
             const entries: Array<[number, string]> = [];
+            const cacheEntries: Array<{ sourceText: string; translatedText: string }> = [];
             for (const [k, v] of Object.entries(outcome.translations)) {
               const num = Number(k);
               if (Number.isFinite(num) && typeof v === 'string' && v.trim()) {
-                entries.push([num, v.trim()]);
+                const trimmed = v.trim();
+                entries.push([num, trimmed]);
+                const sourceText = sourceById.get(num);
+                if (sourceText) cacheEntries.push({ sourceText, translatedText: trimmed });
               }
             }
             if (entries.length > 0) {
+              saveRepoTranslationsToCache(cacheEntries, language);
               setWebAppTranslationsByLang((prev) => {
                 const langMap = { ...(prev[language] ?? {}) };
                 for (const [num, txt] of entries) langMap[num] = txt;
@@ -785,6 +844,75 @@ export default function App() {
       }
     },
     [effectiveBookmarks, user, currentMemberRecord]
+  );
+
+  const handleCreateComment = useCallback(
+    async (project: Pick<CatalogProject, 'id' | 'slug' | 'name'>, body: string) => {
+      const guard = resolveEngagementAuthGuard(user, 'comment');
+      if (!guard.allowed || !user) {
+        playUiSound('tap');
+        setAuthGatePrompt({ action: 'comment', projectName: project.name });
+        return;
+      }
+      if (!canMemberPerformAction(user, currentMemberRecord).allowed) {
+        throw new Error(UI_STRINGS[language].authGate.suspendedTitle);
+      }
+      await createProjectCommentInFirestore(user, project, body);
+    },
+    [user, currentMemberRecord, language]
+  );
+
+  const handleDeleteComment = useCallback(
+    async (commentId: string) => {
+      if (!user) return;
+      if (!canMemberPerformAction(user, currentMemberRecord).allowed) {
+        throw new Error(UI_STRINGS[language].authGate.suspendedTitle);
+      }
+      await deleteProjectCommentInFirestore(commentId);
+    },
+    [user, currentMemberRecord, language]
+  );
+
+  const handleToggleCommentLike = useCallback(
+    async (comment: ProjectCommentRecord) => {
+      const guard = resolveEngagementAuthGuard(user, 'comment_like');
+      if (!guard.allowed || !user) {
+        playUiSound('tap');
+        const targetProj = allProjects.find((p) => p.id === comment.projectId);
+        setAuthGatePrompt({
+          action: 'comment_like',
+          projectName: targetProj?.name,
+        });
+        return;
+      }
+      if (!canMemberPerformAction(user, currentMemberRecord).allowed) {
+        playUiSound('tap');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      const currentlyLiked = effectiveLikedCommentIds.has(comment.id);
+      const nextLiked = !currentlyLiked;
+      playUiSound(currentlyLiked ? 'tap' : 'pop');
+
+      setOptimisticCommentLikes((prev) => {
+        const next = new Map(prev);
+        next.set(comment.id, nextLiked);
+        return next;
+      });
+
+      try {
+        await toggleCommentLikeInFirestore(user, comment, currentlyLiked);
+      } catch (err) {
+        console.error('Failed syncing comment like to Firestore:', err);
+        setOptimisticCommentLikes((prev) => {
+          const next = new Map(prev);
+          next.delete(comment.id);
+          return next;
+        });
+      }
+    },
+    [user, currentMemberRecord, effectiveLikedCommentIds, allProjects]
   );
 
   const autoSyncedReposRef = useRef<Set<string>>(new Set());
@@ -1047,12 +1175,25 @@ export default function App() {
                 likedIds={effectiveLikes}
                 bookmarkedIds={effectiveBookmarks}
                 authRequired={!user}
+                user={user}
+                isAdmin={isAdmin}
                 userClaims={userClaims}
                 recentActivities={localActivities}
+                comments={firestoreComments}
+                likedCommentIds={effectiveLikedCommentIds}
+                firestoreLikedCommentIds={firestoreCommentLikes}
+                optimisticCommentLikes={optimisticCommentLikes}
                 snapshotRevision={snapshotRevision}
                 onOpenDetail={openDetailWithSound}
                 onToggleLike={(p) => void handleToggleLike(p)}
                 onToggleBookmark={(p) => void handleToggleBookmark(p)}
+                onCreateComment={handleCreateComment}
+                onDeleteComment={handleDeleteComment}
+                onToggleCommentLike={(cmt) => void handleToggleCommentLike(cmt)}
+                onSignIn={() => void handleSignIn()}
+                onRequireAuthForComment={(projectName) =>
+                  setAuthGatePrompt({ action: 'comment', projectName })
+                }
                 onNavigate={setActivePage}
               />
             )}
@@ -1170,6 +1311,11 @@ export default function App() {
               selectedProject?.githubRepo && autoSyncingRepo === selectedProject.githubRepo
             )}
             snapshotRevision={snapshotRevision}
+            isAdmin={isAdmin}
+            comments={firestoreComments}
+            likedCommentIds={effectiveLikedCommentIds}
+            firestoreLikedCommentIds={firestoreCommentLikes}
+            optimisticCommentLikes={optimisticCommentLikes}
             localActivities={localActivities}
             userReports={userReports}
             userClaims={userClaims}
@@ -1180,6 +1326,12 @@ export default function App() {
             onSelectProject={openDetailWithSound}
             onToggleLike={(p) => void handleToggleLike(p)}
             onToggleBookmark={(p) => void handleToggleBookmark(p)}
+            onCreateComment={handleCreateComment}
+            onDeleteComment={handleDeleteComment}
+            onToggleCommentLike={(cmt) => void handleToggleCommentLike(cmt)}
+            onRequireAuthForComment={(projectName) =>
+              setAuthGatePrompt({ action: 'comment', projectName })
+            }
             onSyncSingleGithub={(p) => void handleSyncSingleGithub(p)}
             onEditProject={handleOpenEditProject}
             editSuccessMessage={editSuccessMessage}
