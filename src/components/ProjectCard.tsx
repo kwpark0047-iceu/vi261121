@@ -44,6 +44,7 @@ import {
   type CatalogHighlightContext,
 } from '../lib/projectHighlightBadges';
 import { resolveProjectStatusBadges } from '../lib/projectStatusBadges';
+import { resolveProjectVerifiedProvenanceBadges } from '../lib/projectVerifiedBadges';
 import { playUiSound } from '../lib/soundEffects';
 import type { EngagementTrendingInfo } from '../lib/trendingEngagement';
 import { loadStarSnapshots } from '../lib/starHistory';
@@ -54,6 +55,7 @@ import { MakerVerificationBadge } from './MakerVerificationBadge';
 import { PastelCategoryIcon } from './PastelCategoryIcon';
 import { ProjectHighlightBadges } from './ProjectHighlightBadges';
 import { ProjectStatusBadges } from './ProjectStatusBadges';
+import { ProjectVerifiedProvenanceBadges } from './ProjectVerifiedProvenanceBadges';
 import { ResilientProjectImage } from './ResilientProjectImage';
 import { StarHistorySparkline } from './StarHistorySparkline';
 import { VerificationTrendingBadge } from './VerificationTrendingBadge';
@@ -152,6 +154,13 @@ export function ProjectCard({
         starTrending: trendingInfo,
       }),
     [project, engagementTrending, trendingInfo]
+  );
+  const verifiedProvenanceBadges = useMemo(
+    () =>
+      resolveProjectVerifiedProvenanceBadges(project, {
+        makerVerification,
+      }),
+    [project, makerVerification]
   );
   const hasVisibleSecondaryStatus = statusBadges.some((badge) => {
     if (badge.kind === 'verified' || badge.kind === 'unverified') return false;
@@ -306,6 +315,7 @@ export function ProjectCard({
           </div>
 
           {(verificationTrendingState.mode !== 'none' ||
+            verifiedProvenanceBadges.length > 0 ||
             hasVisibleSecondaryStatus ||
             highlightBadges.length > 0) && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -313,6 +323,13 @@ export function ProjectCard({
                 state={verificationTrendingState}
                 language={language}
                 variant={viewMode === 'list' ? 'compact' : 'card'}
+                inlineLayout="contents"
+              />
+              <ProjectVerifiedProvenanceBadges
+                badges={verifiedProvenanceBadges}
+                language={language}
+                variant={viewMode === 'list' ? 'compact' : 'card'}
+                inlineLayout="contents"
               />
               <ProjectStatusBadges
                 badges={statusBadges}
@@ -322,11 +339,13 @@ export function ProjectCard({
                 hideVerified
                 hideUnverified
                 hideTrending={verificationTrendingState.hasHighStarGrowth}
+                inlineLayout="contents"
               />
               <ProjectHighlightBadges
                 badges={highlightBadges}
                 language={language}
                 variant="card"
+                inlineLayout="contents"
               />
             </div>
           )}

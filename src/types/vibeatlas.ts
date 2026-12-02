@@ -108,6 +108,18 @@ export type RoadmapMilestoneStatus = 'completed' | 'in_progress' | 'planned';
 
 export type RoadmapMilestonePriority = 'high' | 'medium' | 'low';
 
+export type RoadmapSubMilestoneStatus = 'pending' | 'completed';
+
+export interface RoadmapSubMilestone {
+  id: string;
+  title: string;
+  titleKo?: string;
+  status: RoadmapSubMilestoneStatus;
+  dependsOn?: string[];
+  createdAt?: string;
+  source?: 'curated' | 'maker';
+}
+
 export interface ProjectRoadmapMilestone {
   id: string;
   title: string;
@@ -116,6 +128,9 @@ export interface ProjectRoadmapMilestone {
   summaryKo?: string;
   updateNote?: string;
   updateNoteKo?: string;
+  achievements?: string[];
+  achievementsKo?: string[];
+  subMilestones?: RoadmapSubMilestone[];
   updatedAt?: string;
   status: RoadmapMilestoneStatus;
   priority?: RoadmapMilestonePriority;
@@ -163,6 +178,8 @@ export interface CatalogProject {
   updatedAtIso: string;
   mobileConfig?: MobileAppConfig;
   isCuratedSeed?: boolean;
+  isCurated?: boolean;
+  isVibeCoded?: boolean;
   isFeatured?: boolean;
   leaderboardRank?: number;
   historicalSignals?: DailySignalPoint[];

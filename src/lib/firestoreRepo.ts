@@ -287,6 +287,20 @@ export function subscribeToFirestoreProjects(
           updatedAtIso: toIsoString(data.updatedAt),
           mobileConfig: parseMobileConfigFromFirestore(data.mobileConfig),
           isCuratedSeed: false,
+          ...(typeof data.isCurated === 'boolean'
+            ? { isCurated: data.isCurated }
+            : typeof data.curated === 'boolean'
+              ? { isCurated: data.curated }
+              : {}),
+          ...(typeof data.isVibeCoded === 'boolean'
+            ? { isVibeCoded: data.isVibeCoded }
+            : typeof data.vibeCoded === 'boolean'
+              ? { isVibeCoded: data.vibeCoded }
+              : {}),
+          ...(typeof data.isFeatured === 'boolean' ? { isFeatured: data.isFeatured } : {}),
+          ...(typeof data.leaderboardRank === 'number' && Number.isFinite(data.leaderboardRank)
+            ? { leaderboardRank: data.leaderboardRank }
+            : {}),
           historicalSignals: parseHistoricalSignals(data.historicalSignals),
         };
       });

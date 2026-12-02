@@ -4,10 +4,17 @@ import {
   ArrowUp,
   Calendar,
   Check,
+  CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  CircleDashed,
+  CircleDot,
   Clock,
+  ExternalLink,
   Minus,
+  X,
 } from 'lucide-react';
 import type {
   AppLanguage,
@@ -19,15 +26,35 @@ import { UI_STRINGS } from '../data/i18n';
 import {
   buildRoadmapTimelineNodes,
   type RoadmapTimelineConnectorState,
+  type RoadmapTimelineNode,
 } from '../lib/projectRoadmap';
+import { SubMilestoneDependencyPanel } from './SubMilestoneDependencyPanel';
 
 interface RoadmapHorizontalTimelineProps {
   milestones: ReadonlyArray<ProjectRoadmapMilestone>;
   language: AppLanguage;
   expandedIds: Record<string, boolean>;
+  activeMilestoneId?: string | null;
   statusLabelMap: Record<RoadmapMilestoneStatus, string>;
   priorityLabelMap: Record<RoadmapMilestonePriority, string>;
+  canManage?: boolean;
   onSelectMilestone: (milestoneId: string) => void;
+  onCloseDetail?: () => void;
+  onAddSubMilestone?: (
+    milestoneId: string,
+    title: string,
+    dependsOn?: string[]
+  ) => { valid: boolean; error?: string };
+  onToggleSubMilestone?: (milestoneId: string, subId: string) => void;
+  onDeleteSubMilestone?: (milestoneId: string, subId: string) => void;
+}
+
+interface HoveredTooltipState {
+  nodeId: string;
+  leftPx: number;
+  widthPx: number;
+  topPx: number;
+  placement: 'above' | 'below';
 }
 
 const NODE_MARKER_STYLES: Record<RoadmapMilestoneStatus, string> = {
@@ -43,6 +70,12 @@ const NODE_STATUS_TEXT_STYLES: Record<RoadmapMilestoneStatus, string> = {
   completed: 'text-emerald-700 dark:text-emerald-400',
   in_progress: 'text-blue-700 dark:text-sky-300',
   planned: 'text-slate-500 dark:text-slate-400',
+};
+
+const NODE_PROGRESS_FILL_STYLES: Record<RoadmapMilestoneStatus, string> = {
+  completed: 'bg-emerald-600 dark:bg-emerald-500',
+  in_progress: 'bg-blue-600 dark:bg-sky-400',
+  planned: 'bg-slate-400 dark:bg-slate-600',
 };
 
 const NODE_PRIORITY_TEXT_STYLES: Record<RoadmapMilestonePriority, string> = {
@@ -82,6 +115,32 @@ function renderTimelineMarkerIcon(status: RoadmapMilestoneStatus) {
   }
 }
 
+function renderAchievementBulletIcon(status: RoadmapMilestoneStatus) {
+  switch (status) {
+    case 'completed':
+      return (
+        <CheckCircle2
+          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+          aria-hidden="true"
+        />
+      );
+    case 'in_progress':
+      return (
+        <Clock
+          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-sky-400"
+          aria-hidden="true"
+        />
+      );
+    case 'planned':
+      return (
+        <CircleDot
+          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500"
+          aria-hidden="true"
+        />
+      );
+  }
+}
+
 function renderPriorityGlyph(priority: RoadmapMilestonePriority) {
   switch (priority) {
     case 'high':
@@ -97,21 +156,88 @@ export function RoadmapHorizontalTimeline({
   milestones,
   language,
   expandedIds,
+  activeMilestoneId,
   statusLabelMap,
   priorityLabelMap,
+  canManage = false,
   onSelectMilestone,
+  onCloseDetail,
+  onAddSubMilestone,
+  onToggleSubMilestone,
+  onDeleteSubMilestone,
 }: RoadmapHorizontalTimelineProps) {
   const copy = UI_STRINGS[language].detail;
+  const timelineWrapperRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const [internalActiveId, setInternalActiveId] = useState<string | null>(null);
+  const [hoveredTooltip, setHoveredTooltip] = useState<HoveredTooltipState | null>(null);
   const [scrollBounds, setScrollBounds] = useState({
     hasOverflow: false,
     canScrollLeft: false,
     canScrollRight: false,
   });
 
+  const isControlledDetail = activeMilestoneId !== undefined;
+  const resolvedActiveId = isControlledDetail ? activeMilestoneId : internalActiveId;
+
   const nodes = useMemo(
     () => buildRoadmapTimelineNodes(milestones, language),
     [milestones, language]
+  );
+
+  const activeIndex = useMemo(
+    () => (resolvedActiveId ? nodes.findIndex((n) => n.id === resolvedActiveId) : -1),
+    [nodes, resolvedActiveId]
+  );
+
+  const activeNode: RoadmapTimelineNode | null =
+    activeIndex >= 0 ? nodes[activeIndex] ?? null : null;
+
+  const activeRawMilestone = useMemo(
+    () => (activeNode ? milestones.find((m) => m.id === activeNode.id) : undefined),
+    [activeNode, milestones]
+  );
+
+  const hoveredNode: RoadmapTimelineNode | null = useMemo(() => {
+    if (!hoveredTooltip) return null;
+    return nodes.find((n) => n.id === hoveredTooltip.nodeId) ?? null;
+  }, [hoveredTooltip, nodes]);
+
+  const clearTooltip = useCallback(() => {
+    setHoveredTooltip(null);
+  }, []);
+
+  const showTooltipForButton = useCallback(
+    (nodeId: string, buttonEl: HTMLButtonElement | null) => {
+      const wrapper = timelineWrapperRef.current;
+      if (!wrapper || !buttonEl) return;
+
+      const wrapperRect = wrapper.getBoundingClientRect();
+      const btnRect = buttonEl.getBoundingClientRect();
+      if (wrapperRect.width <= 0) return;
+
+      const widthPx = Math.min(310, Math.max(220, Math.round(wrapperRect.width - 24)));
+      const centerX = btnRect.left - wrapperRect.left + btnRect.width / 2;
+      const leftPx = Math.max(
+        12,
+        Math.min(Math.round(centerX - widthPx / 2), Math.round(wrapperRect.width - widthPx - 12))
+      );
+      const placement: 'above' | 'below' = btnRect.top > 220 ? 'above' : 'below';
+      const topPx =
+        placement === 'above'
+          ? Math.round(btnRect.top - wrapperRect.top - 8)
+          : Math.round(btnRect.bottom - wrapperRect.top + 8);
+
+      setHoveredTooltip({
+        nodeId,
+        leftPx,
+        widthPx,
+        topPx,
+        placement,
+      });
+    },
+    []
   );
 
   const updateScrollBounds = useCallback(() => {
@@ -130,7 +256,10 @@ export function RoadmapHorizontalTimeline({
     const el = scrollContainerRef.current;
     if (!el) return;
 
-    const handleScroll = () => updateScrollBounds();
+    const handleScroll = () => {
+      updateScrollBounds();
+      clearTooltip();
+    };
     el.addEventListener('scroll', handleScroll, { passive: true });
 
     let observer: ResizeObserver | null = null;
@@ -149,36 +278,82 @@ export function RoadmapHorizontalTimeline({
         window.removeEventListener('resize', handleScroll);
       }
     };
-  }, [nodes.length, updateScrollBounds]);
+  }, [nodes.length, updateScrollBounds, clearTooltip]);
+
+  useEffect(() => {
+    if (!hoveredTooltip) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        clearTooltip();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [hoveredTooltip, clearTooltip]);
 
   const scrollTrackBy = (direction: 'left' | 'right') => {
     const el = scrollContainerRef.current;
     if (!el) return;
-    const delta = Math.max(200, Math.round(el.clientWidth * 0.7)) * (direction === 'left' ? -1 : 1);
+    const delta =
+      Math.max(200, Math.round(el.clientWidth * 0.7)) * (direction === 'left' ? -1 : 1);
     el.scrollBy({ left: delta, behavior: 'smooth' });
+  };
+
+  const handleNodeClick = (nodeId: string) => {
+    if (!isControlledDetail) {
+      setInternalActiveId((prev) => (prev === nodeId ? null : nodeId));
+    }
+    onSelectMilestone(nodeId);
+  };
+
+  const handleCloseExpandedDetail = () => {
+    if (!isControlledDetail) {
+      setInternalActiveId(null);
+    }
+    if (onCloseDetail) {
+      onCloseDetail();
+    } else if (activeNode) {
+      onSelectMilestone(activeNode.id);
+    }
+  };
+
+  const handleStepStage = (direction: -1 | 1) => {
+    if (activeIndex < 0) return;
+    const targetNode = nodes[activeIndex + direction];
+    if (!targetNode) return;
+    if (!isControlledDetail) {
+      setInternalActiveId(targetNode.id);
+    }
+    onSelectMilestone(targetNode.id);
   };
 
   if (nodes.length === 0) {
     return null;
   }
 
+  const detailPanelId = activeNode ? `roadmap-timeline-detail-${activeNode.id}` : undefined;
+
   return (
     <div
+      ref={timelineWrapperRef}
       data-testid="roadmap-horizontal-timeline"
       className="relative isolate rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-3 dark:border-slate-800 dark:bg-slate-900/45"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="shrink-0 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             {copy.roadmapTimelineHeading}
           </span>
-          <span className="font-mono text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+          <span className="shrink-0 font-mono text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
             01–{String(nodes.length).padStart(2, '0')}
+          </span>
+          <span className="hidden truncate text-[11px] text-slate-400 dark:text-slate-500 sm:inline">
+            · {copy.roadmapTimelineHoverHint}
           </span>
         </div>
 
         {scrollBounds.hasOverflow && (
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
               data-testid="roadmap-timeline-scroll-left"
@@ -214,7 +389,10 @@ export function RoadmapHorizontalTimeline({
           className="flex min-w-full items-stretch gap-0 p-0.5"
         >
           {nodes.map((node) => {
-            const isSelected = Boolean(expandedIds[node.id]);
+            const isDetailOpen = activeNode?.id === node.id;
+            const isSelected = isDetailOpen || Boolean(expandedIds[node.id]);
+            const isTooltipOpen = hoveredNode?.id === node.id;
+            const tooltipDomId = `roadmap-timeline-tooltip-${node.id}`;
             const statusText = statusLabelMap[node.status];
             const priorityText = priorityLabelMap[node.priority];
             const ariaLabel = copy.roadmapTimelineNodeAria
@@ -248,14 +426,23 @@ export function RoadmapHorizontalTimeline({
                   type="button"
                   data-testid="roadmap-timeline-node"
                   data-milestone-id={node.id}
-                  data-active={isSelected ? 'true' : 'false'}
-                  aria-pressed={isSelected}
+                  data-active={isDetailOpen ? 'true' : 'false'}
+                  data-expanded={isSelected ? 'true' : 'false'}
+                  aria-expanded={isDetailOpen}
+                  aria-controls={isDetailOpen ? detailPanelId : undefined}
+                  aria-describedby={isTooltipOpen ? tooltipDomId : undefined}
                   aria-label={ariaLabel}
-                  onClick={() => onSelectMilestone(node.id)}
+                  onMouseEnter={(e) => showTooltipForButton(node.id, e.currentTarget)}
+                  onMouseLeave={clearTooltip}
+                  onFocus={(e) => showTooltipForButton(node.id, e.currentTarget)}
+                  onBlur={clearTooltip}
+                  onClick={() => handleNodeClick(node.id)}
                   className={`group relative z-0 flex h-full w-[calc(100%-8px)] flex-col items-start rounded-lg p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                    isSelected
-                      ? 'bg-white/95 ring-1 ring-blue-500/70 dark:bg-slate-950/90 dark:ring-sky-400/60'
-                      : 'hover:bg-white/80 dark:hover:bg-slate-900/80'
+                    isDetailOpen
+                      ? 'bg-white ring-1 ring-blue-600/80 dark:bg-slate-950 dark:ring-sky-400/75'
+                      : isSelected
+                        ? 'bg-white/95 ring-1 ring-slate-300 dark:bg-slate-950/90 dark:ring-slate-700'
+                        : 'hover:bg-white/85 dark:hover:bg-slate-900/80'
                   }`}
                 >
                   {/* Stage Node Marker aligned with connector rail */}
@@ -294,14 +481,72 @@ export function RoadmapHorizontalTimeline({
                     {node.title}
                   </p>
 
-                  {/* Status + Completion % Footer */}
-                  <div
-                    className={`mt-auto flex w-full items-center justify-between gap-2 pt-2 text-[11px] font-medium ${NODE_STATUS_TEXT_STYLES[node.status]}`}
-                  >
-                    <span className="truncate">{statusText}</span>
-                    <span className="shrink-0 font-mono font-semibold tabular-nums">
-                      {node.completionPercent}%
-                    </span>
+                  {/* Pending Tasks Visual Indicator */}
+                  {node.pendingSubMilestoneCount > 0 ? (
+                    <div
+                      data-testid="roadmap-timeline-pending-indicator"
+                      data-pending-count={node.pendingSubMilestoneCount}
+                      className="mt-1.5 inline-flex items-center gap-1 rounded border border-amber-200/90 bg-amber-50/90 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-300"
+                    >
+                      <CircleDashed className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>
+                        {copy.roadmapPendingTasksBadge.replace(
+                          '{count}',
+                          String(node.pendingSubMilestoneCount)
+                        )}
+                      </span>
+                    </div>
+                  ) : (
+                    node.totalSubMilestoneCount > 0 && (
+                      <div
+                        data-testid="roadmap-timeline-done-indicator"
+                        className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-medium tabular-nums text-emerald-700 dark:text-emerald-400"
+                      >
+                        <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>{copy.roadmapAllSubTasksDone}</span>
+                      </div>
+                    )
+                  )}
+
+                  {/* Dynamic Progress Bar + Status & Expand Chevron Footer */}
+                  <div className="mt-auto w-full pt-2.5">
+                    <div
+                      role="progressbar"
+                      data-testid="roadmap-timeline-node-progress"
+                      data-progress-basis={node.progressBasis}
+                      aria-label={copy.roadmapMilestoneProgressAria
+                        .replace('{title}', node.title)
+                        .replace('{percent}', String(node.completionPercent))}
+                      aria-valuenow={node.completionPercent}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800"
+                    >
+                      <div
+                        data-testid="roadmap-timeline-node-progress-fill"
+                        className={`h-full rounded-full transition-all duration-300 ${NODE_PROGRESS_FILL_STYLES[node.status]}`}
+                        style={{ width: `${node.completionPercent}%` }}
+                      />
+                    </div>
+
+                    <div
+                      className={`mt-1.5 flex w-full items-center justify-between gap-2 text-[11px] font-medium ${NODE_STATUS_TEXT_STYLES[node.status]}`}
+                    >
+                      <span className="truncate">{statusText}</span>
+                      <span className="flex shrink-0 items-center gap-1">
+                        <span className="font-mono font-semibold tabular-nums">
+                          {node.completionPercent}%
+                        </span>
+                        {isDetailOpen ? (
+                          <ChevronUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown
+                            className="h-3.5 w-3.5 shrink-0 opacity-65 transition-opacity group-hover:opacity-100"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </span>
+                    </div>
                   </div>
                 </button>
               </li>
@@ -309,6 +554,246 @@ export function RoadmapHorizontalTimeline({
           })}
         </ol>
       </div>
+
+      {/* Hover / Focus Descriptive Tooltip (positioned outside horizontal scroll clipping) */}
+      {hoveredNode && hoveredTooltip && (
+        <div
+          id={`roadmap-timeline-tooltip-${hoveredNode.id}`}
+          role="tooltip"
+          data-testid="roadmap-timeline-tooltip"
+          data-milestone-id={hoveredNode.id}
+          style={{
+            left: `${hoveredTooltip.leftPx}px`,
+            width: `${hoveredTooltip.widthPx}px`,
+            top: `${hoveredTooltip.topPx}px`,
+            transform: hoveredTooltip.placement === 'above' ? 'translateY(-100%)' : 'none',
+          }}
+          className="pointer-events-none absolute z-30 rounded-lg border border-slate-200 bg-white/98 p-3 text-left shadow-lg backdrop-blur-sm transition-opacity duration-150 dark:border-slate-700 dark:bg-slate-950/98"
+        >
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px]">
+            <span className="font-mono font-semibold tabular-nums text-blue-700 dark:text-sky-300">
+              {copy.roadmapTimelineStageLabel.replace('{step}', hoveredNode.stepNumber)}
+            </span>
+            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+              ·
+            </span>
+            <span className="font-mono font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+              {hoveredNode.quarter}
+            </span>
+            {hoveredNode.category && (
+              <>
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                  ·
+                </span>
+                <span className="font-medium text-slate-500 dark:text-slate-400">
+                  {hoveredNode.category}
+                </span>
+              </>
+            )}
+            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+              ·
+            </span>
+            <span
+              className={`font-semibold tabular-nums ${NODE_STATUS_TEXT_STYLES[hoveredNode.status]}`}
+            >
+              {statusLabelMap[hoveredNode.status]} ({hoveredNode.completionPercent}%)
+            </span>
+          </div>
+
+          <p className="mt-1 text-xs font-semibold leading-snug text-slate-900 dark:text-slate-100">
+            {hoveredNode.title}
+          </p>
+
+          <ul className="mt-2 space-y-1 border-t border-slate-100 pt-2 dark:border-slate-800/80">
+            {hoveredNode.achievements.slice(0, 2).map((achievement, idx) => (
+              <li
+                key={`${hoveredNode.id}-tip-${idx}`}
+                className="flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300"
+              >
+                {renderAchievementBulletIcon(hoveredNode.status)}
+                <span className="line-clamp-2">{achievement}</span>
+              </li>
+            ))}
+          </ul>
+
+          {hoveredNode.pendingSubMilestoneCount > 0 && (
+            <div className="mt-2 inline-flex items-center gap-1 rounded border border-amber-200/90 bg-amber-50/90 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-300">
+              <CircleDashed className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>
+                {copy.roadmapPendingTasksBadge.replace(
+                  '{count}',
+                  String(hoveredNode.pendingSubMilestoneCount)
+                )}
+              </span>
+            </div>
+          )}
+
+          <p className="mt-2 text-[10px] font-medium text-slate-400 dark:text-slate-500">
+            {copy.roadmapTimelineTooltipExpandHint}
+          </p>
+        </div>
+      )}
+
+      {/* Click-to-Expand Stage Achievements Panel */}
+      {activeNode && (
+        <div
+          id={detailPanelId}
+          data-testid="roadmap-timeline-detail-panel"
+          data-milestone-id={activeNode.id}
+          className="mt-3 border-t border-slate-200/90 pt-3 dark:border-slate-800"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+                <span className="font-mono font-semibold tabular-nums text-blue-700 dark:text-sky-300">
+                  {copy.roadmapTimelineStageLabel.replace('{step}', activeNode.stepNumber)}
+                </span>
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                  ·
+                </span>
+                <span className="font-mono font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                  {activeNode.quarter}
+                </span>
+                {activeNode.category && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                      ·
+                    </span>
+                    <span className="font-medium text-slate-600 dark:text-slate-300">
+                      {activeNode.category}
+                    </span>
+                  </>
+                )}
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                  ·
+                </span>
+                <span
+                  className={`font-semibold tabular-nums ${NODE_STATUS_TEXT_STYLES[activeNode.status]}`}
+                >
+                  {statusLabelMap[activeNode.status]} ({activeNode.completionPercent}%)
+                </span>
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                  ·
+                </span>
+                <span
+                  className={`inline-flex items-center gap-0.5 font-medium ${NODE_PRIORITY_TEXT_STYLES[activeNode.priority]}`}
+                >
+                  {renderPriorityGlyph(activeNode.priority)}
+                  <span>{priorityLabelMap[activeNode.priority]}</span>
+                </span>
+              </div>
+
+              <h4 className="mt-1 text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">
+                {activeNode.title}
+              </h4>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1">
+              {nodes.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    data-testid="roadmap-timeline-prev-stage"
+                    aria-label={copy.roadmapTimelinePrevStage}
+                    disabled={activeIndex <= 0}
+                    onClick={() => handleStepStage(-1)}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="roadmap-timeline-next-stage"
+                    aria-label={copy.roadmapTimelineNextStage}
+                    disabled={activeIndex >= nodes.length - 1}
+                    onClick={() => handleStepStage(1)}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </>
+              )}
+
+              <button
+                type="button"
+                data-testid="roadmap-timeline-close-detail"
+                aria-label={copy.roadmapTimelineCloseDetail}
+                onClick={handleCloseExpandedDetail}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-2.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              {copy.roadmapTimelineAchievementsTitle}
+            </p>
+            <ul
+              data-testid="roadmap-timeline-achievements"
+              className="mt-1.5 space-y-1.5"
+            >
+              {activeNode.achievements.map((achievement, idx) => (
+                <li
+                  key={`${activeNode.id}-ach-${idx}`}
+                  data-testid="roadmap-timeline-achievement-item"
+                  className="flex items-start gap-2 text-xs leading-relaxed text-slate-700 dark:text-slate-200"
+                >
+                  {renderAchievementBulletIcon(activeNode.status)}
+                  <span>{achievement}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <SubMilestoneDependencyPanel
+            milestoneId={activeNode.id}
+            subMilestones={activeRawMilestone?.subMilestones}
+            language={language}
+            variant="timeline"
+            canManage={canManage}
+            onAddSubMilestone={onAddSubMilestone}
+            onToggleSubMilestone={onToggleSubMilestone}
+            onDeleteSubMilestone={onDeleteSubMilestone}
+          />
+
+          {(activeNode.targetDate || activeNode.updatedAt || activeNode.linkUrl) && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2 dark:border-slate-800/80">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                {activeNode.targetDate && (
+                  <span>
+                    {copy.roadmapTimelineTargetDate.replace('{date}', activeNode.targetDate)}
+                  </span>
+                )}
+                {activeNode.targetDate && activeNode.updatedAt && (
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                    ·
+                  </span>
+                )}
+                {activeNode.updatedAt && (
+                  <span>
+                    {copy.roadmapTimelineUpdatedAt.replace('{date}', activeNode.updatedAt)}
+                  </span>
+                )}
+              </div>
+
+              {activeNode.linkUrl && (
+                <a
+                  href={activeNode.linkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="roadmap-timeline-detail-link"
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold text-blue-700 transition-colors hover:text-blue-800 dark:text-sky-300 dark:hover:text-sky-200"
+                >
+                  <span>{copy.roadmapOpenLink}</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -9,6 +9,7 @@ interface VerificationTrendingBadgeProps {
   state: VerificationTrendingBadgeState;
   language: AppLanguage;
   variant?: 'card' | 'compact';
+  inlineLayout?: 'group' | 'contents';
   className?: string;
 }
 
@@ -16,6 +17,7 @@ export function VerificationTrendingBadge({
   state,
   language,
   variant = 'card',
+  inlineLayout = 'group',
   className = '',
 }: VerificationTrendingBadgeProps) {
   if (state.mode === 'none') return null;
@@ -49,7 +51,11 @@ export function VerificationTrendingBadge({
       data-badge-mode={state.mode}
       role="group"
       aria-label={copy.verificationTrendingLabel}
-      className={`inline-flex flex-wrap items-center gap-1.5 ${className}`.trim()}
+      className={
+        inlineLayout === 'contents'
+          ? `contents ${className}`.trim()
+          : `inline-flex flex-wrap items-center gap-1.5 ${className}`.trim()
+      }
     >
       {state.isVerified && (
         <span

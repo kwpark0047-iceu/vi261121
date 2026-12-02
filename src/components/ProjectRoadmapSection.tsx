@@ -1,19 +1,26 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import {
   ArrowDown,
   ArrowUp,
   Calendar,
+  CalendarClock,
   Check,
   CheckCircle2,
   ChevronDown,
+  CircleDashed,
   Clock,
+  Copy,
+  Download,
   ExternalLink,
+  FileJson,
   FileText,
   Filter,
   Lock,
   Map as MapIcon,
+  MessageSquarePlus,
   Minus,
+  Pencil,
   Plus,
   ShieldCheck,
   Trash2,
@@ -24,26 +31,46 @@ import type {
   ProjectRoadmapMilestone,
   RoadmapMilestonePriority,
   RoadmapMilestoneStatus,
+  RoadmapSubMilestone,
 } from '../types/vibeatlas';
 import { UI_STRINGS } from '../data/i18n';
 import { isAdminUser } from '../lib/adminAuth';
 import type { MakerVerificationInfo } from '../lib/makerVerification';
 import {
   ALL_ROADMAP_STATUSES,
+  applyRoadmapFilterDropdownSelection,
   filterRoadmapMilestonesByStatuses,
   getNextRoadmapPriority,
   getNextRoadmapStatus,
-  getRoadmapMilestoneCompletionPercent,
+  loadStoredMilestoneNotes,
   loadStoredProjectRoadmaps,
+  loadStoredSubMilestones,
+  resolveDynamicMilestoneProgress,
   resolveProjectRoadmap,
+  resolveRoadmapCompletionEstimate,
+  resolveRoadmapFilterDropdownValue,
   resolveRoadmapMilestoneContext,
   resolveRoadmapMilestonePriority,
   resolveRoadmapMilestoneText,
+  resolveStageSubMilestoneSummary,
+  saveStoredMilestoneNotes,
   saveStoredProjectRoadmaps,
+  saveStoredSubMilestones,
   toggleRoadmapStatusVisibility,
+  toggleSubMilestoneStatus,
+  validateMilestoneNoteInput,
   validateRoadmapMilestoneInput,
+  validateSubMilestoneInput,
 } from '../lib/projectRoadmap';
+import {
+  buildRoadmapExportFilename,
+  buildRoadmapExportPayload,
+  formatRoadmapExportJson,
+  formatRoadmapExportText,
+  triggerFileDownload,
+} from '../lib/projectRoadmapExport';
 import { RoadmapHorizontalTimeline } from './RoadmapHorizontalTimeline';
+import { SubMilestoneDependencyPanel } from './SubMilestoneDependencyPanel';
 
 interface ProjectRoadmapSectionProps {
   project: CatalogProject;
@@ -116,8 +143,21 @@ export function ProjectRoadmapSection({
     ...ALL_ROADMAP_STATUSES,
   ]);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [activeTimelineStageId, setActiveTimelineStageId] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState<boolean>(false);
   const [customByProject, setCustomByProject] = useState(() => loadStoredProjectRoadmaps());
+  const [customSubMilestonesByProject, setCustomSubMilestonesByProject] = useState(() =>
+    loadStoredSubMilestones()
+  );
+  const [customNotesByProject, setCustomNotesByProject] = useState(() =>
+    loadStoredMilestoneNotes()
+  );
+  const [editingNoteStageId, setEditingNoteStageId] = useState<string | null>(null);
+  const [noteInputValue, setNoteInputValue] = useState('');
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [exportFeedback, setExportFeedback] = useState<string | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [titleInput, setTitleInput] = useState('');
   const [summaryInput, setSummaryInput] = useState('');
@@ -132,8 +172,14 @@ export function ProjectRoadmapSection({
   useEffect(() => {
     setVisibleStatuses([...ALL_ROADMAP_STATUSES]);
     setExpandedIds({});
+    setActiveTimelineStageId(null);
     setComposerOpen(false);
     setFormError(null);
+    setEditingNoteStageId(null);
+    setNoteInputValue('');
+    setNoteError(null);
+    setExportMenuOpen(false);
+    setExportFeedback(null);
     setTitleInput('');
     setSummaryInput('');
     setUpdateNoteInput('');
@@ -144,24 +190,70 @@ export function ProjectRoadmapSection({
     setLinkInput('');
   }, [project.id]);
 
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        exportMenuRef.current &&
+        !exportMenuRef.current.contains(event.target as Node)
+      ) {
+        setExportMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setExportMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [exportMenuOpen]);
+
+  useEffect(() => {
+    if (!exportFeedback) return;
+    const timer = window.setTimeout(() => {
+      setExportFeedback(null);
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [exportFeedback]);
+
   const isAdmin = isAdminUser(user);
-  const isOwner = Boolean(user && !project.isCuratedSeed && project.ownerUid === user.uid);
+  const isOwner = Boolean(
+    user &&
+      ((!project.isCuratedSeed && project.ownerUid === user.uid) ||
+        makerVerification.isCurrentUserOwner ||
+        (makerVerification.status === 'claimed_verified' &&
+          makerVerification.matchedClaim?.claimantUid === user.uid))
+  );
   const canManage = Boolean(user && (isOwner || isAdmin));
 
   const customMilestones = customByProject[project.id] ?? [];
+  const customSubMilestones = customSubMilestonesByProject[project.id];
+  const customMilestoneNotes = customNotesByProject[project.id];
 
   const resolved = useMemo(
     () =>
       resolveProjectRoadmap(project, {
         makerVerification,
         customMilestones,
+        customSubMilestones,
+        customMilestoneNotes,
       }),
-    [project, makerVerification, customMilestones]
+    [project, makerVerification, customMilestones, customSubMilestones, customMilestoneNotes]
   );
 
   const visibleMilestones = useMemo(
     () => filterRoadmapMilestonesByStatuses(resolved.milestones, visibleStatuses),
     [resolved.milestones, visibleStatuses]
+  );
+
+  const completionEstimate = useMemo(
+    () => resolveRoadmapCompletionEstimate(resolved.milestones),
+    [resolved.milestones]
   );
 
   const statusLabelMap: Record<RoadmapMilestoneStatus, string> = {
@@ -183,6 +275,10 @@ export function ProjectRoadmapSection({
   };
 
   const isAllStatusesVisible = visibleStatuses.length === ALL_ROADMAP_STATUSES.length;
+  const dropdownFilterValue = useMemo(
+    () => resolveRoadmapFilterDropdownValue(visibleStatuses),
+    [visibleStatuses]
+  );
 
   const handleToggleStatusVisibility = (status: RoadmapMilestoneStatus) => {
     setVisibleStatuses((prev) => toggleRoadmapStatusVisibility(prev, status));
@@ -190,6 +286,17 @@ export function ProjectRoadmapSection({
 
   const handleShowAllStatuses = () => {
     setVisibleStatuses([...ALL_ROADMAP_STATUSES]);
+  };
+
+  const handleDropdownFilterChange = (value: string) => {
+    if (
+      value === 'all' ||
+      value === 'completed' ||
+      value === 'in_progress' ||
+      value === 'planned'
+    ) {
+      setVisibleStatuses(applyRoadmapFilterDropdownSelection(value));
+    }
   };
 
   const handleAddMilestone = (e: FormEvent) => {
@@ -251,19 +358,21 @@ export function ProjectRoadmapSection({
   };
 
   const handleSelectTimelineMilestone = (milestoneId: string) => {
-    const wasExpanded = Boolean(expandedIds[milestoneId]);
+    const isCurrentlyActive = activeTimelineStageId === milestoneId;
+    if (isCurrentlyActive) {
+      setActiveTimelineStageId(null);
+      setExpandedIds((prev) => ({
+        ...prev,
+        [milestoneId]: false,
+      }));
+      return;
+    }
+
+    setActiveTimelineStageId(milestoneId);
     setExpandedIds((prev) => ({
       ...prev,
-      [milestoneId]: !wasExpanded,
+      [milestoneId]: true,
     }));
-
-    if (!wasExpanded && typeof window !== 'undefined') {
-      window.requestAnimationFrame(() => {
-        document
-          .getElementById(`roadmap-milestone-item-${milestoneId}`)
-          ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      });
-    }
   };
 
   const handleCycleStatus = (milestoneId: string) => {
@@ -303,9 +412,267 @@ export function ProjectRoadmapSection({
     saveStoredProjectRoadmaps(nextMap);
   };
 
+  const handleAddSubMilestone = (
+    milestoneId: string,
+    rawTitle: string,
+    dependsOn?: string[]
+  ): { valid: boolean; error?: string } => {
+    if (!canManage) return { valid: false };
+    const validation = validateSubMilestoneInput({ title: rawTitle, dependsOn });
+    if (!validation.valid || !validation.sanitized) {
+      return { valid: false, error: copy.roadmapSubMilestoneTitleRequired };
+    }
+
+    const newSub: RoadmapSubMilestone = {
+      id: `sub_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      ...validation.sanitized,
+    };
+
+    const existingProjectStages = customSubMilestonesByProject[project.id] ?? {};
+    const existingStageSubs = existingProjectStages[milestoneId] ?? [];
+    const nextMap = {
+      ...customSubMilestonesByProject,
+      [project.id]: {
+        ...existingProjectStages,
+        [milestoneId]: [...existingStageSubs, newSub],
+      },
+    };
+    setCustomSubMilestonesByProject(nextMap);
+    saveStoredSubMilestones(nextMap);
+    return { valid: true };
+  };
+
+  const handleToggleSubMilestone = (milestoneId: string, subId: string) => {
+    if (!canManage) return;
+    const stage = resolved.milestones.find((m) => m.id === milestoneId);
+    const targetSub = stage?.subMilestones?.find((s) => s.id === subId);
+    if (!targetSub) return;
+
+    const toggled: RoadmapSubMilestone = {
+      ...targetSub,
+      status: toggleSubMilestoneStatus(targetSub.status),
+    };
+
+    const existingProjectStages = customSubMilestonesByProject[project.id] ?? {};
+    const existingStageSubs = existingProjectStages[milestoneId] ?? [];
+    const hasCustomEntry = existingStageSubs.some((s) => s.id === subId);
+    const nextStageSubs = hasCustomEntry
+      ? existingStageSubs.map((s) => (s.id === subId ? toggled : s))
+      : [...existingStageSubs, toggled];
+
+    const nextMap = {
+      ...customSubMilestonesByProject,
+      [project.id]: {
+        ...existingProjectStages,
+        [milestoneId]: nextStageSubs,
+      },
+    };
+    setCustomSubMilestonesByProject(nextMap);
+    saveStoredSubMilestones(nextMap);
+  };
+
+  const handleDeleteSubMilestone = (milestoneId: string, subId: string) => {
+    if (!canManage) return;
+    const existingProjectStages = customSubMilestonesByProject[project.id] ?? {};
+    const existingStageSubs = existingProjectStages[milestoneId] ?? [];
+    const nextStageSubs = existingStageSubs
+      .filter((s) => !(s.id === subId && (s.source ?? 'maker') === 'maker'))
+      .map((s) => {
+        if (!Array.isArray(s.dependsOn) || !s.dependsOn.includes(subId)) return s;
+        const filteredDeps = s.dependsOn.filter((dep) => dep !== subId);
+        return filteredDeps.length > 0
+          ? { ...s, dependsOn: filteredDeps }
+          : { ...s, dependsOn: undefined };
+      });
+
+    const nextProjectStages = { ...existingProjectStages };
+    if (nextStageSubs.length > 0) {
+      nextProjectStages[milestoneId] = nextStageSubs;
+    } else {
+      delete nextProjectStages[milestoneId];
+    }
+
+    const nextMap = { ...customSubMilestonesByProject };
+    if (Object.keys(nextProjectStages).length > 0) {
+      nextMap[project.id] = nextProjectStages;
+    } else {
+      delete nextMap[project.id];
+    }
+    setCustomSubMilestonesByProject(nextMap);
+    saveStoredSubMilestones(nextMap);
+  };
+
+  const handleOpenNoteEditor = (milestoneId: string, existingNote: string) => {
+    if (!canManage) return;
+    if (editingNoteStageId === milestoneId) {
+      setEditingNoteStageId(null);
+      setNoteInputValue('');
+      setNoteError(null);
+      return;
+    }
+    setEditingNoteStageId(milestoneId);
+    setNoteInputValue(existingNote);
+    setNoteError(null);
+  };
+
+  const handleSaveMilestoneNote = (e: FormEvent, milestoneId: string) => {
+    e.preventDefault();
+    if (!canManage) return;
+    const validation = validateMilestoneNoteInput({ note: noteInputValue });
+    if (!validation.valid || !validation.sanitized) {
+      setNoteError(
+        validation.errorKey === 'note_too_long'
+          ? copy.roadmapNoteTooLong
+          : copy.roadmapNoteRequired
+      );
+      return;
+    }
+
+    const existingProjectNotes = customNotesByProject[project.id] ?? {};
+    const nextMap = {
+      ...customNotesByProject,
+      [project.id]: {
+        ...existingProjectNotes,
+        [milestoneId]: validation.sanitized,
+      },
+    };
+    setCustomNotesByProject(nextMap);
+    saveStoredMilestoneNotes(nextMap);
+    setEditingNoteStageId(null);
+    setNoteInputValue('');
+    setNoteError(null);
+  };
+
+  const handleClearMilestoneNote = (milestoneId: string) => {
+    if (!canManage) return;
+    const existingProjectNotes = customNotesByProject[project.id] ?? {};
+    const nextProjectNotes = { ...existingProjectNotes };
+    delete nextProjectNotes[milestoneId];
+
+    const nextMap = { ...customNotesByProject };
+    if (Object.keys(nextProjectNotes).length > 0) {
+      nextMap[project.id] = nextProjectNotes;
+    } else {
+      delete nextMap[project.id];
+    }
+    setCustomNotesByProject(nextMap);
+    saveStoredMilestoneNotes(nextMap);
+    setEditingNoteStageId(null);
+    setNoteInputValue('');
+    setNoteError(null);
+  };
+
   const completedSummaryText = copy.roadmapCompletedOfTotal
     .replace('{completed}', String(resolved.summary.completed))
     .replace('{total}', String(resolved.summary.total));
+
+  const completionEstimateText =
+    completionEstimate.status === 'completed'
+      ? copy.roadmapCompletionEstimateAllDone.replace(
+          '{target}',
+          completionEstimate.targetLabel || '—'
+        )
+      : completionEstimate.daysRemaining !== null && completionEstimate.daysRemaining > 0
+        ? copy.roadmapCompletionEstimateDays
+            .replace('{target}', completionEstimate.targetLabel || '—')
+            .replace('{days}', String(completionEstimate.daysRemaining))
+            .replace('{remaining}', String(completionEstimate.remainingCount))
+        : copy.roadmapCompletionEstimateScheduled
+            .replace('{target}', completionEstimate.targetLabel || '—')
+            .replace('{remaining}', String(completionEstimate.remainingCount));
+
+  const buildCurrentExportData = () => {
+    const milestonesToExport =
+      visibleMilestones.length > 0 ? visibleMilestones : resolved.milestones;
+    const scopeValue =
+      visibleMilestones.length > 0 ? dropdownFilterValue : 'all';
+    const scopeLabelMap: Record<typeof dropdownFilterValue, string> = {
+      all: `${copy.roadmapFilterAll} (${resolved.summary.total})`,
+      completed: `${copy.roadmapStatusCompleted} (${statusCounts.completed})`,
+      in_progress: `${copy.roadmapStatusInProgress} (${statusCounts.in_progress})`,
+      planned: `${copy.roadmapStatusPlanned} (${statusCounts.planned})`,
+      custom: `${copy.roadmapFilterCustom} (${visibleMilestones.length})`,
+    };
+    const exportedAtIso = new Date().toISOString();
+    const payload = buildRoadmapExportPayload({
+      project,
+      milestones: milestonesToExport,
+      summary: resolved.summary,
+      completionEstimate,
+      language,
+      scope: scopeValue,
+      statusLabels: statusLabelMap,
+      priorityLabels: priorityLabelMap,
+      exportedAtIso,
+    });
+    return {
+      exportedAtIso,
+      payload,
+      labels: {
+        statusLabels: statusLabelMap,
+        priorityLabels: priorityLabelMap,
+        roadmapTitle: copy.roadmapTitle,
+        completionPercentLabel: copy.roadmapProgressLabel,
+        completionEstimateLabel: copy.roadmapCompletionEstimateLabel,
+        completionEstimateText,
+        scopeLabel: copy.roadmapExportScopeLabel,
+        scopeValueLabel: scopeLabelMap[scopeValue],
+        exportedAtLabel: copy.roadmapExportAtLabel,
+        milestonesHeading: copy.roadmapExportMilestonesHeading,
+        descriptionLabel: copy.roadmapDescriptionLabel,
+        updateNoteLabel: copy.roadmapUpdateNoteLabel,
+        achievementsLabel: copy.roadmapTimelineAchievementsTitle,
+        subTasksLabel: copy.roadmapSubMilestonesTitle,
+        blockedLabel: copy.roadmapSubDependencyBlockedLabel,
+        readyLabel: copy.roadmapSubDependencyReadyLabel,
+        doneLabel: copy.roadmapSubMilestoneDoneStatus,
+        requiresPrefix: copy.roadmapSubDependencyRequiresPrefix,
+        linkLabel: copy.roadmapOpenLink,
+        emptyMilestonesLabel: copy.roadmapEmptyFilter,
+      },
+    };
+  };
+
+  const handleExportRoadmapJson = () => {
+    const { exportedAtIso, payload } = buildCurrentExportData();
+    const filename = buildRoadmapExportFilename(project, 'json', exportedAtIso);
+    const jsonContent = formatRoadmapExportJson(payload);
+    triggerFileDownload(jsonContent, filename, 'application/json;charset=utf-8');
+    setExportMenuOpen(false);
+    setExportFeedback(
+      copy.roadmapExportDownloadedFeedback.replace('{filename}', filename)
+    );
+  };
+
+  const handleExportRoadmapText = () => {
+    const { exportedAtIso, payload, labels } = buildCurrentExportData();
+    const filename = buildRoadmapExportFilename(project, 'txt', exportedAtIso);
+    const textContent = formatRoadmapExportText(payload, labels);
+    triggerFileDownload(textContent, filename, 'text/plain;charset=utf-8');
+    setExportMenuOpen(false);
+    setExportFeedback(
+      copy.roadmapExportDownloadedFeedback.replace('{filename}', filename)
+    );
+  };
+
+  const handleCopyRoadmapText = async () => {
+    const { payload, labels } = buildCurrentExportData();
+    const textContent = formatRoadmapExportText(payload, labels);
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(textContent);
+      }
+      setExportMenuOpen(false);
+      setExportFeedback(copy.roadmapExportCopiedFeedback);
+    } catch {
+      const filename = buildRoadmapExportFilename(project, 'txt', payload.exportedAt);
+      triggerFileDownload(textContent, filename, 'text/plain;charset=utf-8');
+      setExportMenuOpen(false);
+      setExportFeedback(
+        copy.roadmapExportDownloadedFeedback.replace('{filename}', filename)
+      );
+    }
+  };
 
   return (
     <section
@@ -350,34 +717,146 @@ export function ProjectRoadmapSection({
         </div>
 
         {resolved.eligible && (
-          <div className="flex shrink-0 items-center gap-2.5">
-            <div
-              data-testid="roadmap-progress-summary"
-              className="text-right text-xs"
-            >
-              <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
-                {resolved.summary.completionPercent}%
-              </span>
-              <span className="ml-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                {completedSummaryText}
-              </span>
+          <div className="flex w-full min-w-0 flex-col items-start gap-1.5 sm:w-auto sm:shrink-0 sm:items-end">
+            <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
+              <div
+                data-testid="roadmap-progress-summary"
+                className="text-left text-xs sm:text-right"
+              >
+                <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
+                  {resolved.summary.completionPercent}%
+                </span>
+                <span className="ml-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  {completedSummaryText}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {resolved.milestones.length > 0 && (
+                  <div ref={exportMenuRef} className="relative">
+                    <button
+                      type="button"
+                      data-testid="roadmap-export-button"
+                      aria-haspopup="menu"
+                      aria-expanded={exportMenuOpen}
+                      onClick={() => setExportMenuOpen((prev) => !prev)}
+                      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                        exportMenuOpen
+                          ? 'border-slate-400 bg-slate-100 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white'
+                          : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>{copy.roadmapExportButton}</span>
+                      <ChevronDown
+                        className={`h-3 w-3 shrink-0 ${
+                          exportMenuOpen ? 'rotate-180' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    {exportMenuOpen && (
+                      <div
+                        role="menu"
+                        aria-label={copy.roadmapExportMenuAria}
+                        data-testid="roadmap-export-menu"
+                        className="absolute right-0 z-30 mt-1.5 min-w-[216px] max-w-[calc(100vw-3rem)] rounded-lg border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+                      >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="roadmap-export-json"
+                        onClick={handleExportRoadmapJson}
+                        className="flex w-full items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-2 text-left text-xs font-medium text-slate-800 transition-colors hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800"
+                      >
+                        <FileJson
+                          className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-sky-400"
+                          aria-hidden="true"
+                        />
+                        <span>{copy.roadmapExportJsonOption}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="roadmap-export-txt"
+                        onClick={handleExportRoadmapText}
+                        className="flex w-full items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-2 text-left text-xs font-medium text-slate-800 transition-colors hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800"
+                      >
+                        <FileText
+                          className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                          aria-hidden="true"
+                        />
+                        <span>{copy.roadmapExportTextOption}</span>
+                      </button>
+
+                      <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="roadmap-export-copy"
+                        onClick={() => void handleCopyRoadmapText()}
+                        className="flex w-full items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-2 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        <Copy
+                          className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400"
+                          aria-hidden="true"
+                        />
+                        <span>{copy.roadmapExportCopyOption}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {canManage && (
+                <button
+                  type="button"
+                  data-testid="roadmap-add-toggle"
+                  aria-expanded={composerOpen}
+                  onClick={() => setComposerOpen((prev) => !prev)}
+                  className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                    composerOpen
+                      ? 'border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
+                      : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{composerOpen ? copy.roadmapCloseForm : copy.roadmapAddButton}</span>
+                </button>
+              )}
+              </div>
             </div>
 
-            {canManage && (
-              <button
-                type="button"
-                data-testid="roadmap-add-toggle"
-                aria-expanded={composerOpen}
-                onClick={() => setComposerOpen((prev) => !prev)}
-                className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                  composerOpen
-                    ? 'border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
-                    : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800'
-                }`}
+            {completionEstimate.status !== 'empty' && (
+              <div
+                data-testid="roadmap-completion-estimate"
+                className="flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-600 dark:text-slate-300"
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{composerOpen ? copy.roadmapCloseForm : copy.roadmapAddButton}</span>
-              </button>
+                <CalendarClock
+                  className="h-3 w-3 shrink-0 text-blue-600 dark:text-sky-400"
+                  aria-hidden="true"
+                />
+                <span className="font-medium text-slate-500 dark:text-slate-400">
+                  {copy.roadmapCompletionEstimateLabel}:
+                </span>
+                <span className="font-mono font-semibold tabular-nums text-slate-800 dark:text-slate-100">
+                  {completionEstimateText}
+                </span>
+              </div>
+            )}
+
+            {exportFeedback && (
+              <div
+                role="status"
+                data-testid="roadmap-export-feedback"
+                className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300"
+              >
+                <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">{exportFeedback}</span>
+              </div>
             )}
           </div>
         )}
@@ -440,18 +919,52 @@ export function ProjectRoadmapSection({
           {/* Status Visibility Filter Interface */}
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-              <span className="inline-flex items-center gap-1.5 font-medium">
+              <label
+                htmlFor="roadmap-status-filter-select"
+                className="inline-flex items-center gap-1.5 font-medium"
+              >
                 <Filter className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>{copy.roadmapStatusFilterLabel}</span>
-              </span>
-              <span
-                data-testid="roadmap-visible-count"
-                className="font-mono tabular-nums text-slate-600 dark:text-slate-300"
-              >
-                {copy.roadmapShowingCount
-                  .replace('{visible}', String(visibleMilestones.length))
-                  .replace('{total}', String(resolved.summary.total))}
-              </span>
+              </label>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  id="roadmap-status-filter-select"
+                  data-testid="roadmap-filter-dropdown"
+                  aria-label={copy.roadmapFilterDropdownAria}
+                  value={dropdownFilterValue}
+                  onChange={(e) => handleDropdownFilterChange(e.target.value)}
+                  className="shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 shadow-2xs transition-colors hover:border-slate-300 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-600"
+                >
+                  <option value="all">
+                    {copy.roadmapFilterAll} ({resolved.summary.total})
+                  </option>
+                  <option value="completed">
+                    {copy.roadmapStatusCompleted} ({statusCounts.completed})
+                  </option>
+                  <option value="in_progress">
+                    {copy.roadmapStatusInProgress} ({statusCounts.in_progress})
+                  </option>
+                  <option value="planned">
+                    {copy.roadmapStatusPlanned} ({statusCounts.planned})
+                  </option>
+                  {dropdownFilterValue === 'custom' && (
+                    <option value="custom" disabled>
+                      {copy.roadmapFilterCustom} ({visibleStatuses.length}/
+                      {ALL_ROADMAP_STATUSES.length})
+                    </option>
+                  )}
+                </select>
+
+                <span
+                  data-testid="roadmap-visible-count"
+                  className="font-mono tabular-nums text-slate-600 dark:text-slate-300"
+                >
+                  {copy.roadmapShowingCount
+                    .replace('{visible}', String(visibleMilestones.length))
+                    .replace('{total}', String(resolved.summary.total))}
+                </span>
+              </div>
             </div>
 
             <div
@@ -724,9 +1237,15 @@ export function ProjectRoadmapSection({
                 milestones={visibleMilestones}
                 language={language}
                 expandedIds={expandedIds}
+                activeMilestoneId={activeTimelineStageId}
                 statusLabelMap={statusLabelMap}
                 priorityLabelMap={priorityLabelMap}
+                canManage={canManage}
                 onSelectMilestone={handleSelectTimelineMilestone}
+                onCloseDetail={() => setActiveTimelineStageId(null)}
+                onAddSubMilestone={handleAddSubMilestone}
+                onToggleSubMilestone={handleToggleSubMilestone}
+                onDeleteSubMilestone={handleDeleteSubMilestone}
               />
 
               <ol
@@ -745,7 +1264,8 @@ export function ProjectRoadmapSection({
                   const isCustom = item.source === 'maker' && canManage;
                   const isExpanded = Boolean(expandedIds[item.id]);
                   const panelId = `roadmap-milestone-panel-${item.id}`;
-                  const milestonePercent = getRoadmapMilestoneCompletionPercent(item.status);
+                  const milestonePercent = resolveDynamicMilestoneProgress(item).percent;
+                  const subSummary = resolveStageSubMilestoneSummary(item.subMilestones);
                   const progressAriaLabel = copy.roadmapMilestoneProgressAria
                     .replace('{title}', text.title)
                     .replace('{percent}', String(milestonePercent));
@@ -765,45 +1285,180 @@ export function ProjectRoadmapSection({
                     >
                     <div className="px-3.5 py-3 sm:px-4">
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                        <button
-                          type="button"
-                          data-testid="roadmap-milestone-trigger"
-                          aria-expanded={isExpanded}
-                          aria-controls={panelId}
-                          onClick={() => toggleMilestoneExpanded(item.id)}
-                          className="group flex min-w-0 flex-1 flex-col rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                        >
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                            <span className="font-mono text-[11px] font-semibold tabular-nums text-slate-600 dark:text-slate-300">
-                              {item.quarter}
-                            </span>
-                            {item.category && (
-                              <>
+                        <div className="min-w-0 flex-1">
+                          <button
+                            type="button"
+                            data-testid="roadmap-milestone-trigger"
+                            aria-expanded={isExpanded}
+                            aria-controls={panelId}
+                            onClick={() => toggleMilestoneExpanded(item.id)}
+                            className="group flex w-full min-w-0 flex-col rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                          >
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                              <span className="font-mono text-[11px] font-semibold tabular-nums text-slate-600 dark:text-slate-300">
+                                {item.quarter}
+                              </span>
+                              {item.category && (
+                                <>
+                                  <span
+                                    aria-hidden="true"
+                                    className="text-slate-300 dark:text-slate-700"
+                                  >
+                                    ·
+                                  </span>
+                                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                    {item.category}
+                                  </span>
+                                </>
+                              )}
+                              {subSummary.pending > 0 ? (
                                 <span
-                                  aria-hidden="true"
-                                  className="text-slate-300 dark:text-slate-700"
+                                  data-testid="roadmap-milestone-pending-indicator"
+                                  data-pending-count={subSummary.pending}
+                                  className="inline-flex items-center gap-1 rounded border border-amber-200/90 bg-amber-50/90 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-300"
                                 >
-                                  ·
+                                  <CircleDashed className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                  <span>
+                                    {copy.roadmapPendingTasksBadge.replace(
+                                      '{count}',
+                                      String(subSummary.pending)
+                                    )}
+                                  </span>
                                 </span>
-                                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                                  {item.category}
-                                </span>
-                              </>
-                            )}
-                          </div>
+                              ) : (
+                                subSummary.total > 0 && (
+                                  <span
+                                    data-testid="roadmap-milestone-done-indicator"
+                                    className="inline-flex items-center gap-1 text-[10px] font-medium tabular-nums text-emerald-700 dark:text-emerald-400"
+                                  >
+                                    <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                    <span>{copy.roadmapAllSubTasksDone}</span>
+                                  </span>
+                                )
+                              )}
+                            </div>
 
-                          <div className="mt-1 flex items-center gap-1.5">
-                            <h4 className="text-xs font-semibold leading-snug text-slate-900 transition-colors group-hover:text-blue-700 sm:text-sm dark:text-slate-100 dark:group-hover:text-sky-300">
-                              {text.title}
-                            </h4>
-                            <ChevronDown
-                              className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200 group-hover:text-slate-700 dark:text-slate-500 dark:group-hover:text-slate-200 ${
-                                isExpanded ? 'rotate-180' : ''
-                              }`}
-                              aria-hidden="true"
-                            />
-                          </div>
-                        </button>
+                            <div className="mt-1 flex items-center gap-1.5">
+                              <h4 className="text-xs font-semibold leading-snug text-slate-900 transition-colors group-hover:text-blue-700 sm:text-sm dark:text-slate-100 dark:group-hover:text-sky-300">
+                                {text.title}
+                              </h4>
+                              <ChevronDown
+                                className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-200 group-hover:text-slate-700 dark:text-slate-500 dark:group-hover:text-slate-200 ${
+                                  isExpanded ? 'rotate-180' : ''
+                                }`}
+                                aria-hidden="true"
+                              />
+                            </div>
+
+                            {context.isExplicitNote && (
+                              <p
+                                data-testid="roadmap-milestone-note-snippet"
+                                className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300"
+                              >
+                                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                                  {copy.roadmapNotePrefix}:
+                                </span>{' '}
+                                {context.updateNote}
+                                {context.updatedAt && (
+                                  <span className="ml-1.5 inline-block whitespace-nowrap font-mono text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+                                    · {context.updatedAt}
+                                  </span>
+                                )}
+                              </p>
+                            )}
+                          </button>
+
+                          {canManage && (
+                            <div className="mt-1.5">
+                              <button
+                                type="button"
+                                data-testid="roadmap-milestone-note-toggle"
+                                aria-expanded={editingNoteStageId === item.id}
+                                onClick={() =>
+                                  handleOpenNoteEditor(
+                                    item.id,
+                                    customMilestoneNotes?.[item.id]?.note ??
+                                      (context.isExplicitNote ? context.updateNote : '')
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 transition-colors hover:text-blue-700 dark:text-slate-400 dark:hover:text-sky-300"
+                              >
+                                {context.isExplicitNote ? (
+                                  <Pencil className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                ) : (
+                                  <MessageSquarePlus
+                                    className="h-3 w-3 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <span>
+                                  {context.isExplicitNote
+                                    ? copy.roadmapEditNoteButton
+                                    : copy.roadmapAddNoteButton}
+                                </span>
+                              </button>
+
+                              {editingNoteStageId === item.id && (
+                                <form
+                                  data-testid="roadmap-milestone-note-form"
+                                  onSubmit={(e) => handleSaveMilestoneNote(e, item.id)}
+                                  className="mt-2 flex flex-wrap items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50/90 p-2 dark:border-slate-800 dark:bg-slate-900/70"
+                                >
+                                  <input
+                                    type="text"
+                                    data-testid="roadmap-milestone-note-input"
+                                    maxLength={180}
+                                    value={noteInputValue}
+                                    onChange={(e) => {
+                                      setNoteInputValue(e.target.value);
+                                      if (noteError) setNoteError(null);
+                                    }}
+                                    placeholder={copy.roadmapMilestoneNotePlaceholder}
+                                    className="min-w-[180px] flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                                  />
+                                  <div className="flex shrink-0 items-center gap-1.5">
+                                    <button
+                                      type="submit"
+                                      data-testid="roadmap-milestone-note-submit"
+                                      className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200"
+                                    >
+                                      {copy.roadmapSaveNoteButton}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingNoteStageId(null);
+                                        setNoteInputValue('');
+                                        setNoteError(null);
+                                      }}
+                                      className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800"
+                                    >
+                                      {copy.roadmapCancelNoteButton}
+                                    </button>
+                                    {Boolean(customMilestoneNotes?.[item.id]) && (
+                                      <button
+                                        type="button"
+                                        data-testid="roadmap-milestone-note-clear"
+                                        onClick={() => handleClearMilestoneNote(item.id)}
+                                        className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-300"
+                                      >
+                                        {copy.roadmapRemoveNoteButton}
+                                      </button>
+                                    )}
+                                  </div>
+                                  {noteError && (
+                                    <p
+                                      role="alert"
+                                      className="w-full text-[11px] font-medium text-rose-700 dark:text-rose-400"
+                                    >
+                                      {noteError}
+                                    </p>
+                                  )}
+                                </form>
+                              )}
+                            </div>
+                          )}
+                        </div>
 
                         <div className="flex flex-wrap shrink-0 items-center gap-1.5 self-start">
                           {isCustom ? (
@@ -934,6 +1589,17 @@ export function ProjectRoadmapSection({
                               {context.updateNote}
                             </p>
                           </div>
+
+                          <SubMilestoneDependencyPanel
+                            milestoneId={item.id}
+                            subMilestones={item.subMilestones}
+                            language={language}
+                            variant="list"
+                            canManage={canManage}
+                            onAddSubMilestone={handleAddSubMilestone}
+                            onToggleSubMilestone={handleToggleSubMilestone}
+                            onDeleteSubMilestone={handleDeleteSubMilestone}
+                          />
 
                           {item.linkUrl && (
                             <div>

@@ -102,6 +102,23 @@ export const CURATED_SEED_PROJECTS: CatalogProject[] = [
         quarter: '2026 Q4',
         category: 'Security',
         linkUrl: 'https://modelcontextprotocol.io',
+        subMilestones: [
+          {
+            id: 'mcp-sub-1',
+            title: 'Verify PKCE token refresh handshake',
+            titleKo: 'PKCE 토큰 갱신 핸드셰이크 통합 검증',
+            status: 'completed',
+            source: 'curated',
+          },
+          {
+            id: 'mcp-sub-2',
+            title: 'Enforce per-tool incremental scope consent UI',
+            titleKo: '도구별 세분화 권한 동의 UI 규격 확정',
+            status: 'pending',
+            dependsOn: ['mcp-sub-1'],
+            source: 'curated',
+          },
+        ],
       },
       {
         id: 'mcp-rm-3',
@@ -285,6 +302,31 @@ export const CURATED_SEED_PROJECTS: CatalogProject[] = [
         priority: 'medium',
         quarter: '2026 Q4',
         category: 'Reliability',
+        subMilestones: [
+          {
+            id: 'bu-sub-1',
+            title: 'Finalize deterministic JSON trace schema',
+            titleKo: '결정적 JSON 트레이스 직렬화 스키마 확정',
+            status: 'completed',
+            source: 'curated',
+          },
+          {
+            id: 'bu-sub-2',
+            title: 'Harden shadow DOM & dynamic SPA selector retries',
+            titleKo: '동적 SPA·Shadow DOM 셀렉터 재시도 안정화',
+            status: 'pending',
+            dependsOn: ['bu-sub-1'],
+            source: 'curated',
+          },
+          {
+            id: 'bu-sub-3',
+            title: 'Add Playwright script export CLI flag',
+            titleKo: 'Playwright 스크립트 내보내기 CLI 옵션 추가',
+            status: 'pending',
+            dependsOn: ['bu-sub-2'],
+            source: 'curated',
+          },
+        ],
       },
       {
         id: 'bu-rm-3',
@@ -299,6 +341,15 @@ export const CURATED_SEED_PROJECTS: CatalogProject[] = [
         priority: 'low',
         quarter: '2027 Q1',
         category: 'Security',
+        subMilestones: [
+          {
+            id: 'bu-sub-4',
+            title: 'Benchmark container cold-start latency under 400ms',
+            titleKo: '컨테이너 콜드 스타트 400ms 미만 벤치마크',
+            status: 'pending',
+            source: 'curated',
+          },
+        ],
       },
     ],
   },

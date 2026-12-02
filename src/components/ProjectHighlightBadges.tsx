@@ -11,6 +11,7 @@ interface ProjectHighlightBadgesProps {
   badges: ReadonlyArray<ProjectHighlightBadge>;
   language: AppLanguage;
   variant?: 'card' | 'detail';
+  inlineLayout?: 'group' | 'contents';
   className?: string;
 }
 
@@ -85,6 +86,7 @@ export function ProjectHighlightBadges({
   badges,
   language,
   variant = 'card',
+  inlineLayout = 'group',
   className = '',
 }: ProjectHighlightBadgesProps) {
   if (!badges || badges.length === 0) return null;
@@ -97,7 +99,11 @@ export function ProjectHighlightBadges({
     <div
       data-testid={variant === 'detail' ? 'detail-highlight-badges' : 'card-highlight-badges'}
       aria-label={copy.containerLabel}
-      className={`flex flex-wrap items-center gap-1.5 ${className}`.trim()}
+      className={
+        inlineLayout === 'contents'
+          ? `contents ${className}`.trim()
+          : `flex flex-wrap items-center gap-1.5 ${className}`.trim()
+      }
     >
       {badges.map((badge) => {
         const { label, tooltip } = resolveBadgeText(badge, language);

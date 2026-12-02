@@ -362,6 +362,14 @@ export const UI_STRINGS: Record<
       trendingStarGrowth7dTooltip: string;
       trendingStarGrowthDaysTooltip: string;
       trendingRateUnit: string;
+      verifiedProvenanceLabel: string;
+      vibeCodedVerifiedBadge: string;
+      vibeCodedVerifiedWithPlatformBadge: string;
+      vibeCodedVerifiedTooltip: string;
+      vibeCodedVerifiedPlatformTooltip: string;
+      curatedVerifiedBadge: string;
+      curatedVerifiedTooltip: string;
+      curatedEditorialTooltip: string;
     };
     highlights: {
       containerLabel: string;
@@ -782,6 +790,60 @@ export const UI_STRINGS: Record<
       roadmapTimelineScrollLeft: string;
       roadmapTimelineScrollRight: string;
       roadmapTimelineNodeAria: string;
+      roadmapTimelineHoverHint: string;
+      roadmapTimelineTooltipExpandHint: string;
+      roadmapTimelineAchievementsTitle: string;
+      roadmapTimelineStageLabel: string;
+      roadmapTimelineCloseDetail: string;
+      roadmapTimelinePrevStage: string;
+      roadmapTimelineNextStage: string;
+      roadmapTimelineUpdatedAt: string;
+      roadmapCompletionEstimateLabel: string;
+      roadmapCompletionEstimateAllDone: string;
+      roadmapCompletionEstimateScheduled: string;
+      roadmapCompletionEstimateDays: string;
+      roadmapTimelineTargetDate: string;
+      roadmapSubMilestonesTitle: string;
+      roadmapPendingTasksBadge: string;
+      roadmapAllSubTasksDone: string;
+      roadmapAddSubMilestonePlaceholder: string;
+      roadmapAddSubMilestoneButton: string;
+      roadmapSubMilestoneTitleRequired: string;
+      roadmapSubMilestoneToggleAria: string;
+      roadmapSubMilestoneDeleteAria: string;
+      roadmapSubMilestonePendingStatus: string;
+      roadmapSubMilestoneDoneStatus: string;
+      roadmapSubMilestonesEmpty: string;
+      roadmapFilterDropdownAria: string;
+      roadmapFilterCustom: string;
+      roadmapNotePrefix: string;
+      roadmapAddNoteButton: string;
+      roadmapEditNoteButton: string;
+      roadmapMilestoneNotePlaceholder: string;
+      roadmapSaveNoteButton: string;
+      roadmapCancelNoteButton: string;
+      roadmapRemoveNoteButton: string;
+      roadmapNoteRequired: string;
+      roadmapNoteTooLong: string;
+      roadmapSubDependencyFlowLabel: string;
+      roadmapSubDependencyLegendDone: string;
+      roadmapSubDependencyLegendBlocked: string;
+      roadmapSubDependencyBlockedLabel: string;
+      roadmapSubDependencyReadyLabel: string;
+      roadmapSubDependencyRequiresPrefix: string;
+      roadmapSubDependencySelectLabel: string;
+      roadmapSubDependencyNoneOption: string;
+      roadmapSubDependencyArrowAria: string;
+      roadmapExportButton: string;
+      roadmapExportMenuAria: string;
+      roadmapExportJsonOption: string;
+      roadmapExportTextOption: string;
+      roadmapExportCopyOption: string;
+      roadmapExportDownloadedFeedback: string;
+      roadmapExportCopiedFeedback: string;
+      roadmapExportScopeLabel: string;
+      roadmapExportAtLabel: string;
+      roadmapExportMilestonesHeading: string;
     };
     submit: {
       title: string;
@@ -1609,6 +1671,14 @@ export const UI_STRINGS: Record<
       trendingStarGrowth7dTooltip: '최근 7일간 GitHub 스타 +{stars}개 급상승 ({rate}★/일)',
       trendingStarGrowthDaysTooltip: '최근 {days}일간 GitHub 스타 +{stars}개 상승 ({rate}★/일)',
       trendingRateUnit: '★/일',
+      verifiedProvenanceLabel: '검증된 제작 방식 및 큐레이션 배지',
+      vibeCodedVerifiedBadge: '바이브코딩 인증',
+      vibeCodedVerifiedWithPlatformBadge: '바이브코딩 · {platform}',
+      vibeCodedVerifiedTooltip: 'Firestore 검증 메타데이터가 확인된 바이브코딩 프로젝트입니다.',
+      vibeCodedVerifiedPlatformTooltip: '{platform} 기반으로 제작되어 메타데이터가 검증된 바이브코딩 프로젝트입니다.',
+      curatedVerifiedBadge: '큐레이션 인증',
+      curatedVerifiedTooltip: '에디터 큐레이션 카탈로그에서 메타데이터가 검증된 프로젝트입니다.',
+      curatedEditorialTooltip: 'Firestore 에디터 큐레이션 및 검증 상태가 확인된 프로젝트입니다.',
     },
     highlights: {
       containerLabel: '프로젝트 주요 배지',
@@ -2032,6 +2102,60 @@ export const UI_STRINGS: Record<
       roadmapTimelineScrollLeft: '타임라인 왼쪽으로 스크롤',
       roadmapTimelineScrollRight: '타임라인 오른쪽으로 스크롤',
       roadmapTimelineNodeAria: '{step}단계 · {quarter} · {title} · {status} (클릭해 상세 보기)',
+      roadmapTimelineHoverHint: '단계를 호버하거나 클릭해 주요 성과를 확인하세요.',
+      roadmapTimelineTooltipExpandHint: '클릭하여 단계별 성과 펼치기',
+      roadmapTimelineAchievementsTitle: '단계별 주요 성과 및 산출물',
+      roadmapTimelineStageLabel: '단계 {step}',
+      roadmapTimelineCloseDetail: '단계 상세 닫기',
+      roadmapTimelinePrevStage: '이전 단계',
+      roadmapTimelineNextStage: '다음 단계',
+      roadmapTimelineUpdatedAt: '업데이트 {date}',
+      roadmapCompletionEstimateLabel: '완료 예상',
+      roadmapCompletionEstimateAllDone: '모든 단계 완료 ({target})',
+      roadmapCompletionEstimateScheduled: '{target} 목표 · 잔여 {remaining}건',
+      roadmapCompletionEstimateDays: '{target} (~{days}일) · 잔여 {remaining}건',
+      roadmapTimelineTargetDate: '목표 {date}',
+      roadmapSubMilestonesTitle: '단계별 세부 작업 (서브 마일스톤)',
+      roadmapPendingTasksBadge: '대기 작업 {count}',
+      roadmapAllSubTasksDone: '세부 작업 {count}건 완료',
+      roadmapAddSubMilestonePlaceholder: '이 단계에 추가할 세부 작업 입력...',
+      roadmapAddSubMilestoneButton: '작업 추가',
+      roadmapSubMilestoneTitleRequired: '세부 작업 제목은 2자 이상 입력해주세요.',
+      roadmapSubMilestoneToggleAria: '{title} 작업 상태 전환',
+      roadmapSubMilestoneDeleteAria: '{title} 세부 작업 삭제',
+      roadmapSubMilestonePendingStatus: '대기 중',
+      roadmapSubMilestoneDoneStatus: '완료',
+      roadmapSubMilestonesEmpty: '이 단계에 등록된 세부 작업이 아직 없습니다.',
+      roadmapFilterDropdownAria: '마일스톤 상태 드롭다운 필터',
+      roadmapFilterCustom: '사용자 지정',
+      roadmapNotePrefix: '메이커 노트',
+      roadmapAddNoteButton: '노트 추가',
+      roadmapEditNoteButton: '노트 수정',
+      roadmapMilestoneNotePlaceholder: '커뮤니티에 공유할 짧은 진행 노트나 업데이트를 입력하세요…',
+      roadmapSaveNoteButton: '저장',
+      roadmapCancelNoteButton: '취소',
+      roadmapRemoveNoteButton: '노트 삭제',
+      roadmapNoteRequired: '업데이트 노트는 2자 이상 입력해주세요.',
+      roadmapNoteTooLong: '업데이트 노트는 180자 이내로 입력해주세요.',
+      roadmapSubDependencyFlowLabel: '작업 의존성 흐름',
+      roadmapSubDependencyLegendDone: '선행 완료 → 시작 가능',
+      roadmapSubDependencyLegendBlocked: '선행 대기 → 잠금됨',
+      roadmapSubDependencyBlockedLabel: '선행 대기',
+      roadmapSubDependencyReadyLabel: '진행 가능',
+      roadmapSubDependencyRequiresPrefix: '선행 필수',
+      roadmapSubDependencySelectLabel: '선행 작업 지정',
+      roadmapSubDependencyNoneOption: '선행 작업 없음',
+      roadmapSubDependencyArrowAria: '{from} 완료 후 {to} 시작',
+      roadmapExportButton: '로드맵 내보내기',
+      roadmapExportMenuAria: '로드맵 내보내기 형식 선택',
+      roadmapExportJsonOption: 'JSON 다운로드 (.json)',
+      roadmapExportTextOption: '텍스트 요약 다운로드 (.txt)',
+      roadmapExportCopyOption: '텍스트 요약 복사',
+      roadmapExportDownloadedFeedback: '{filename} 다운로드 완료',
+      roadmapExportCopiedFeedback: '로드맵 요약이 클립보드에 복사되었습니다.',
+      roadmapExportScopeLabel: '내보내기 범위',
+      roadmapExportAtLabel: '내보낸 시각',
+      roadmapExportMilestonesHeading: '마일스톤 상세',
     },
     submit: {
       title: '새 프로젝트 등록',
@@ -2858,6 +2982,14 @@ export const UI_STRINGS: Record<
       trendingStarGrowth7dTooltip: 'Gained +{stars} GitHub stars over 7 days ({rate}★/day)',
       trendingStarGrowthDaysTooltip: 'Gained +{stars} GitHub stars over {days} days ({rate}★/day)',
       trendingRateUnit: '★/d',
+      verifiedProvenanceLabel: 'Verified vibe-coded and curated badges',
+      vibeCodedVerifiedBadge: 'Vibe-Coded Verified',
+      vibeCodedVerifiedWithPlatformBadge: 'Vibe-Coded · {platform}',
+      vibeCodedVerifiedTooltip: 'Verified vibe-coded project confirmed via Firestore project metadata.',
+      vibeCodedVerifiedPlatformTooltip: 'Verified vibe-coded project built with {platform} (Firestore metadata verified).',
+      curatedVerifiedBadge: 'Curated Verified',
+      curatedVerifiedTooltip: 'Verified entry from the curated W-Vibe catalog.',
+      curatedEditorialTooltip: 'Verified editorial-curated project confirmed via Firestore metadata.',
     },
     highlights: {
       containerLabel: 'Project highlights',
@@ -3281,6 +3413,60 @@ export const UI_STRINGS: Record<
       roadmapTimelineScrollLeft: 'Scroll timeline left',
       roadmapTimelineScrollRight: 'Scroll timeline right',
       roadmapTimelineNodeAria: 'Stage {step} · {quarter} · {title} · {status} (click to inspect details)',
+      roadmapTimelineHoverHint: 'Hover or click any stage to inspect specific achievements.',
+      roadmapTimelineTooltipExpandHint: 'Click stage to expand achievements',
+      roadmapTimelineAchievementsTitle: 'Stage Achievements & Deliverables',
+      roadmapTimelineStageLabel: 'Stage {step}',
+      roadmapTimelineCloseDetail: 'Collapse stage details',
+      roadmapTimelinePrevStage: 'Previous stage',
+      roadmapTimelineNextStage: 'Next stage',
+      roadmapTimelineUpdatedAt: 'Updated {date}',
+      roadmapCompletionEstimateLabel: 'Completion Estimate',
+      roadmapCompletionEstimateAllDone: 'Completed ({target})',
+      roadmapCompletionEstimateScheduled: '{target} · {remaining} remaining',
+      roadmapCompletionEstimateDays: '{target} (~{days}d) · {remaining} left',
+      roadmapTimelineTargetDate: 'Target {date}',
+      roadmapSubMilestonesTitle: 'Stage Sub-Milestones & Tasks',
+      roadmapPendingTasksBadge: '{count} pending',
+      roadmapAllSubTasksDone: 'All {count} tasks done',
+      roadmapAddSubMilestonePlaceholder: 'Add a sub-milestone or task to this stage...',
+      roadmapAddSubMilestoneButton: 'Add Task',
+      roadmapSubMilestoneTitleRequired: 'Sub-milestone title must be at least 2 characters.',
+      roadmapSubMilestoneToggleAria: 'Toggle task status: {title}',
+      roadmapSubMilestoneDeleteAria: 'Delete sub-milestone: {title}',
+      roadmapSubMilestonePendingStatus: 'Pending',
+      roadmapSubMilestoneDoneStatus: 'Done',
+      roadmapSubMilestonesEmpty: 'No sub-milestones added to this stage yet.',
+      roadmapFilterDropdownAria: 'Milestone status filter dropdown',
+      roadmapFilterCustom: 'Custom',
+      roadmapNotePrefix: 'Update',
+      roadmapAddNoteButton: 'Add note',
+      roadmapEditNoteButton: 'Edit note',
+      roadmapMilestoneNotePlaceholder: 'Share a short public update or note for the community...',
+      roadmapSaveNoteButton: 'Save',
+      roadmapCancelNoteButton: 'Cancel',
+      roadmapRemoveNoteButton: 'Remove',
+      roadmapNoteRequired: 'Public note must be at least 2 characters.',
+      roadmapNoteTooLong: 'Public note must be 180 characters or fewer.',
+      roadmapSubDependencyFlowLabel: 'Task Dependency Flow',
+      roadmapSubDependencyLegendDone: 'Prerequisite done → Unlocked',
+      roadmapSubDependencyLegendBlocked: 'Pending prereq → Blocked',
+      roadmapSubDependencyBlockedLabel: 'Blocked',
+      roadmapSubDependencyReadyLabel: 'Ready',
+      roadmapSubDependencyRequiresPrefix: 'Requires',
+      roadmapSubDependencySelectLabel: 'Prerequisite task',
+      roadmapSubDependencyNoneOption: 'No prerequisite',
+      roadmapSubDependencyArrowAria: '{to} starts after {from} is completed',
+      roadmapExportButton: 'Export Roadmap',
+      roadmapExportMenuAria: 'Choose roadmap export format',
+      roadmapExportJsonOption: 'Download JSON (.json)',
+      roadmapExportTextOption: 'Download Text Summary (.txt)',
+      roadmapExportCopyOption: 'Copy Text Summary',
+      roadmapExportDownloadedFeedback: 'Downloaded {filename}',
+      roadmapExportCopiedFeedback: 'Roadmap summary copied to clipboard.',
+      roadmapExportScopeLabel: 'Exported scope',
+      roadmapExportAtLabel: 'Exported at',
+      roadmapExportMilestonesHeading: 'Milestones',
     },
     submit: {
       title: 'Submit a Project',
@@ -4107,6 +4293,14 @@ export const UI_STRINGS: Record<
       trendingStarGrowth7dTooltip: '近 7 天 GitHub 星标增长 +{stars}（{rate}★/天）',
       trendingStarGrowthDaysTooltip: '近 {days} 天 GitHub 星标增长 +{stars}（{rate}★/天）',
       trendingRateUnit: '★/天',
+      verifiedProvenanceLabel: '已认证的 Vibe-Coded 与精选徽章',
+      vibeCodedVerifiedBadge: 'Vibe-Coded 认证',
+      vibeCodedVerifiedWithPlatformBadge: 'Vibe-Coded · {platform}',
+      vibeCodedVerifiedTooltip: '已通过 Firestore 项目元数据验证的 Vibe-Coded 项目。',
+      vibeCodedVerifiedPlatformTooltip: '使用 {platform} 构建并通过元数据验证的 Vibe-Coded 项目。',
+      curatedVerifiedBadge: '精选认证',
+      curatedVerifiedTooltip: '经过验证的 W-Vibe 精选目录项目。',
+      curatedEditorialTooltip: '经 Firestore 编辑精选并完成元数据验证的项目。',
     },
     highlights: {
       containerLabel: '项目亮点徽章',
@@ -4530,6 +4724,60 @@ export const UI_STRINGS: Record<
       roadmapTimelineScrollLeft: '向左滚动时间线',
       roadmapTimelineScrollRight: '向右滚动时间线',
       roadmapTimelineNodeAria: '第 {step} 阶段 · {quarter} · {title} · {status}（点击查看详情）',
+      roadmapTimelineHoverHint: '悬停或点击任意阶段即可查看具体成果与进展。',
+      roadmapTimelineTooltipExpandHint: '点击展开该阶段成果详情',
+      roadmapTimelineAchievementsTitle: '阶段关键成果与交付物',
+      roadmapTimelineStageLabel: '第 {step} 阶段',
+      roadmapTimelineCloseDetail: '收起阶段详情',
+      roadmapTimelinePrevStage: '上一阶段',
+      roadmapTimelineNextStage: '下一阶段',
+      roadmapTimelineUpdatedAt: '更新于 {date}',
+      roadmapCompletionEstimateLabel: '预计完成',
+      roadmapCompletionEstimateAllDone: '全部完成（{target}）',
+      roadmapCompletionEstimateScheduled: '{target} · 剩余 {remaining} 项',
+      roadmapCompletionEstimateDays: '{target}（约 {days} 天）· 剩余 {remaining} 项',
+      roadmapTimelineTargetDate: '目标 {date}',
+      roadmapSubMilestonesTitle: '阶段子任务与细分里程碑',
+      roadmapPendingTasksBadge: '待办 {count}',
+      roadmapAllSubTasksDone: '全部 {count} 项已完成',
+      roadmapAddSubMilestonePlaceholder: '为此阶段添加子里程碑或待办任务…',
+      roadmapAddSubMilestoneButton: '添加子任务',
+      roadmapSubMilestoneTitleRequired: '子任务标题至少需要 2 个字符。',
+      roadmapSubMilestoneToggleAria: '切换任务状态：{title}',
+      roadmapSubMilestoneDeleteAria: '删除子任务：{title}',
+      roadmapSubMilestonePendingStatus: '待办',
+      roadmapSubMilestoneDoneStatus: '已完成',
+      roadmapSubMilestonesEmpty: '该阶段暂未添加子任务。',
+      roadmapFilterDropdownAria: '里程碑状态筛选下拉菜单',
+      roadmapFilterCustom: '自定义',
+      roadmapNotePrefix: '进展备注',
+      roadmapAddNoteButton: '添加备注',
+      roadmapEditNoteButton: '编辑备注',
+      roadmapMilestoneNotePlaceholder: '输入面向社区公开的简短进展更新或备注…',
+      roadmapSaveNoteButton: '保存',
+      roadmapCancelNoteButton: '取消',
+      roadmapRemoveNoteButton: '移除备注',
+      roadmapNoteRequired: '备注至少需要 2 个字符。',
+      roadmapNoteTooLong: '备注不能超过 180 个字符。',
+      roadmapSubDependencyFlowLabel: '任务依赖流向',
+      roadmapSubDependencyLegendDone: '前置完成 → 可开始',
+      roadmapSubDependencyLegendBlocked: '等待前置 → 已阻塞',
+      roadmapSubDependencyBlockedLabel: '等待前置',
+      roadmapSubDependencyReadyLabel: '可开始',
+      roadmapSubDependencyRequiresPrefix: '需先完成',
+      roadmapSubDependencySelectLabel: '前置任务',
+      roadmapSubDependencyNoneOption: '无前置依赖',
+      roadmapSubDependencyArrowAria: '完成 {from} 后开始 {to}',
+      roadmapExportButton: '导出路线图',
+      roadmapExportMenuAria: '选择路线图导出格式',
+      roadmapExportJsonOption: '下载 JSON (.json)',
+      roadmapExportTextOption: '下载文本摘要 (.txt)',
+      roadmapExportCopyOption: '复制文本摘要',
+      roadmapExportDownloadedFeedback: '已下载 {filename}',
+      roadmapExportCopiedFeedback: '路线图摘要已复制到剪贴板。',
+      roadmapExportScopeLabel: '导出范围',
+      roadmapExportAtLabel: '导出时间',
+      roadmapExportMilestonesHeading: '里程碑明细',
     },
     submit: {
       title: '提交新项目',
@@ -5356,6 +5604,14 @@ export const UI_STRINGS: Record<
       trendingStarGrowth7dTooltip: '過去 7 日間で GitHub スター +{stars} 増加（{rate}★/日）',
       trendingStarGrowthDaysTooltip: '過去 {days} 日間で GitHub スター +{stars} 増加（{rate}★/日）',
       trendingRateUnit: '★/日',
+      verifiedProvenanceLabel: '認証済みバイブコーディング・キュレーションバッジ',
+      vibeCodedVerifiedBadge: 'Vibe-Coded 認証',
+      vibeCodedVerifiedWithPlatformBadge: 'Vibe-Coded · {platform}',
+      vibeCodedVerifiedTooltip: 'Firestore メタデータで検証済みのバイブコーディング作品です。',
+      vibeCodedVerifiedPlatformTooltip: '{platform} で開発され、メタデータ検証済みのバイブコーディング作品です。',
+      curatedVerifiedBadge: 'キュレーション認証',
+      curatedVerifiedTooltip: '検証済みキュレーションカタログ掲載プロジェクトです。',
+      curatedEditorialTooltip: 'Firestore の編集キュレーションおよび検証ステータスが確認された作品です。',
     },
     highlights: {
       containerLabel: 'プロジェクト注目バッジ',
@@ -5779,6 +6035,60 @@ export const UI_STRINGS: Record<
       roadmapTimelineScrollLeft: 'タイムラインを左へスクロール',
       roadmapTimelineScrollRight: 'タイムラインを右へスクロール',
       roadmapTimelineNodeAria: 'ステージ {step} · {quarter} · {title} · {status}（クリックして詳細を表示）',
+      roadmapTimelineHoverHint: '各ステージにカーソルを合わせるかクリックして主な成果を確認できます。',
+      roadmapTimelineTooltipExpandHint: 'クリックしてステージ成果を展開',
+      roadmapTimelineAchievementsTitle: 'ステージ別の主な成果・達成事項',
+      roadmapTimelineStageLabel: 'ステージ {step}',
+      roadmapTimelineCloseDetail: 'ステージ詳細を閉じる',
+      roadmapTimelinePrevStage: '前のステージ',
+      roadmapTimelineNextStage: '次のステージ',
+      roadmapTimelineUpdatedAt: '更新 {date}',
+      roadmapCompletionEstimateLabel: '完了予定',
+      roadmapCompletionEstimateAllDone: '全ステージ完了（{target}）',
+      roadmapCompletionEstimateScheduled: '{target} 目標 · 残り {remaining}件',
+      roadmapCompletionEstimateDays: '{target}（約 {days}日）· 残り {remaining}件',
+      roadmapTimelineTargetDate: '目標 {date}',
+      roadmapSubMilestonesTitle: 'ステージ別サブマイルストーン',
+      roadmapPendingTasksBadge: '未完了 {count}',
+      roadmapAllSubTasksDone: '全{count}件完了',
+      roadmapAddSubMilestonePlaceholder: 'このステージに追加するサブタスクを入力…',
+      roadmapAddSubMilestoneButton: '追加',
+      roadmapSubMilestoneTitleRequired: 'サブタスク名は2文字以上で入力してください。',
+      roadmapSubMilestoneToggleAria: 'タスク状態を切り替え: {title}',
+      roadmapSubMilestoneDeleteAria: 'サブタスクを削除: {title}',
+      roadmapSubMilestonePendingStatus: '未完了',
+      roadmapSubMilestoneDoneStatus: '完了',
+      roadmapSubMilestonesEmpty: 'このステージのサブタスクはまだありません。',
+      roadmapFilterDropdownAria: 'マイルストーン状態フィルタードロップダウン',
+      roadmapFilterCustom: 'カスタム',
+      roadmapNotePrefix: '最新ノート',
+      roadmapAddNoteButton: 'ノートを追加',
+      roadmapEditNoteButton: 'ノートを編集',
+      roadmapMilestoneNotePlaceholder: 'コミュニティ向けの短い進捗ノートやアップデートを入力…',
+      roadmapSaveNoteButton: '保存',
+      roadmapCancelNoteButton: 'キャンセル',
+      roadmapRemoveNoteButton: '削除',
+      roadmapNoteRequired: 'ノートは2文字以上で入力してください。',
+      roadmapNoteTooLong: 'ノートは180文字以内で入力してください。',
+      roadmapSubDependencyFlowLabel: 'タスク依存フロー',
+      roadmapSubDependencyLegendDone: '前提完了 → 開始可能',
+      roadmapSubDependencyLegendBlocked: '前提待ち → ブロック中',
+      roadmapSubDependencyBlockedLabel: '前提待ち',
+      roadmapSubDependencyReadyLabel: '開始可能',
+      roadmapSubDependencyRequiresPrefix: '前提タスク',
+      roadmapSubDependencySelectLabel: '前提タスクを指定',
+      roadmapSubDependencyNoneOption: '前提なし',
+      roadmapSubDependencyArrowAria: '{from} 完了後に {to} を開始',
+      roadmapExportButton: 'ロードマップを出力',
+      roadmapExportMenuAria: 'ロードマップのエクスポート形式を選択',
+      roadmapExportJsonOption: 'JSON をダウンロード (.json)',
+      roadmapExportTextOption: 'テキスト要約をダウンロード (.txt)',
+      roadmapExportCopyOption: 'テキスト要約をコピー',
+      roadmapExportDownloadedFeedback: '{filename} をダウンロードしました',
+      roadmapExportCopiedFeedback: 'ロードマップ要約をクリップボードにコピーしました。',
+      roadmapExportScopeLabel: '出力範囲',
+      roadmapExportAtLabel: '出力日時',
+      roadmapExportMilestonesHeading: 'マイルストーン一覧',
     },
     submit: {
       title: '新しいプロジェクトを登録',

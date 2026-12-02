@@ -70,6 +70,7 @@ import {
   computeCatalogHighlightContext,
   resolveProjectHighlightBadges,
 } from '../lib/projectHighlightBadges';
+import { resolveProjectVerifiedProvenanceBadges } from '../lib/projectVerifiedBadges';
 import { playUiSound } from '../lib/soundEffects';
 import {
   buildProjectShareUrl,
@@ -95,6 +96,7 @@ import { ProjectHighlightBadges } from './ProjectHighlightBadges';
 import { ProjectInsightsDashboard } from './ProjectInsightsDashboard';
 import { ProjectMilestoneTimeline } from './ProjectMilestoneTimeline';
 import { ProjectRoadmapSection } from './ProjectRoadmapSection';
+import { ProjectVerifiedProvenanceBadges } from './ProjectVerifiedProvenanceBadges';
 import { RecentGitHubActivitySection } from './RecentGitHubActivitySection';
 import { RepositoryLanguageChart } from './RepositoryLanguageChart';
 import {
@@ -388,6 +390,9 @@ export function ProjectDetailModal({
     activities: communityActivities,
     maxBadges: 3,
   });
+  const verifiedProvenanceBadges = resolveProjectVerifiedProvenanceBadges(project, {
+    makerVerification,
+  });
   const formattedLicenseLabel = formatLicenseBadgeLabel(project.license);
   const licenseBadgeText =
     formattedLicenseLabel ??
@@ -543,6 +548,11 @@ export function ProjectDetailModal({
                         language={language}
                         variant="header"
                       />
+                      <ProjectVerifiedProvenanceBadges
+                        badges={verifiedProvenanceBadges}
+                        language={language}
+                        variant="detail"
+                      />
                       <ProjectHighlightBadges
                         badges={highlightBadges}
                         language={language}
@@ -596,11 +606,16 @@ export function ProjectDetailModal({
                 <span>{promoCopied === 'link' ? copy.copiedFeedback : copy.shareButton}</span>
               </button>
 
-              <div className="flex items-center gap-1.5 sm:hidden">
+              <div className="flex flex-wrap items-center gap-1.5 sm:hidden">
                 <MakerVerificationBadge
                   verification={makerVerification}
                   language={language}
                   variant="header"
+                />
+                <ProjectVerifiedProvenanceBadges
+                  badges={verifiedProvenanceBadges}
+                  language={language}
+                  variant="card"
                 />
               </div>
 

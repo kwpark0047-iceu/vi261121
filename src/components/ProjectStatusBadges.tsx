@@ -14,6 +14,7 @@ interface ProjectStatusBadgesProps {
   hideVerified?: boolean;
   hideUnverified?: boolean;
   hideTrending?: boolean;
+  inlineLayout?: 'group' | 'contents';
   className?: string;
 }
 
@@ -25,6 +26,7 @@ export function ProjectStatusBadges({
   hideVerified = false,
   hideUnverified = false,
   hideTrending = false,
+  inlineLayout = 'group',
   className = '',
 }: ProjectStatusBadgesProps) {
   const copy = UI_STRINGS[language].card;
@@ -42,7 +44,11 @@ export function ProjectStatusBadges({
     <div
       data-testid="card-status-badges"
       aria-label={copy.statusBadgesLabel}
-      className={`flex flex-wrap items-center gap-1.5 ${className}`.trim()}
+      className={
+        inlineLayout === 'contents'
+          ? `contents ${className}`.trim()
+          : `flex flex-wrap items-center gap-1.5 ${className}`.trim()
+      }
     >
       {visibleBadges.map((badge) => {
         if (badge.kind === 'verified') {
