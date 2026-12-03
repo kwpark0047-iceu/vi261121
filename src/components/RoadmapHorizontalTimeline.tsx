@@ -21,6 +21,7 @@ import type {
   ProjectRoadmapMilestone,
   RoadmapMilestonePriority,
   RoadmapMilestoneStatus,
+  RoadmapSubMilestoneKind,
 } from '../types/vibeatlas';
 import { UI_STRINGS } from '../data/i18n';
 import {
@@ -38,12 +39,17 @@ interface RoadmapHorizontalTimelineProps {
   statusLabelMap: Record<RoadmapMilestoneStatus, string>;
   priorityLabelMap: Record<RoadmapMilestonePriority, string>;
   canManage?: boolean;
+  canEditSubMilestones?: boolean;
   onSelectMilestone: (milestoneId: string) => void;
   onCloseDetail?: () => void;
   onAddSubMilestone?: (
     milestoneId: string,
     title: string,
-    dependsOn?: string[]
+    dependsOn?: string[],
+    options?: {
+      kind?: RoadmapSubMilestoneKind;
+      deliverableSpec?: string;
+    }
   ) => { valid: boolean; error?: string };
   onToggleSubMilestone?: (milestoneId: string, subId: string) => void;
   onDeleteSubMilestone?: (milestoneId: string, subId: string) => void;
@@ -160,6 +166,7 @@ export function RoadmapHorizontalTimeline({
   statusLabelMap,
   priorityLabelMap,
   canManage = false,
+  canEditSubMilestones = false,
   onSelectMilestone,
   onCloseDetail,
   onAddSubMilestone,
@@ -503,7 +510,12 @@ export function RoadmapHorizontalTimeline({
                         className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-medium tabular-nums text-emerald-700 dark:text-emerald-400"
                       >
                         <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>{copy.roadmapAllSubTasksDone}</span>
+                        <span>
+                          {copy.roadmapAllSubTasksDone.replace(
+                            '{count}',
+                            String(node.totalSubMilestoneCount)
+                          )}
+                        </span>
                       </div>
                     )
                   )}
@@ -747,12 +759,41 @@ export function RoadmapHorizontalTimeline({
             </ul>
           </div>
 
+          {(activeNode.details || activeNode.notes) && (
+            <div className="mt-2.5 space-y-2 border-t border-slate-200/70 pt-2.5 dark:border-slate-800/80">
+              {activeNode.details && (
+                <div data-testid="roadmap-timeline-details-context">
+                  <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    {copy.roadmapMilestoneDetailsLabel}
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                    {activeNode.details}
+                  </p>
+                </div>
+              )}
+              {activeNode.notes && (
+                <div
+                  data-testid="roadmap-timeline-notes-context"
+                  className="rounded-md bg-slate-100/70 px-2.5 py-2 dark:bg-slate-800/45"
+                >
+                  <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    {copy.roadmapMilestoneNotesLabel}
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    {activeNode.notes}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
           <SubMilestoneDependencyPanel
             milestoneId={activeNode.id}
             subMilestones={activeRawMilestone?.subMilestones}
             language={language}
             variant="timeline"
             canManage={canManage}
+            canEditSubMilestones={canEditSubMilestones}
             onAddSubMilestone={onAddSubMilestone}
             onToggleSubMilestone={onToggleSubMilestone}
             onDeleteSubMilestone={onDeleteSubMilestone}

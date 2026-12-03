@@ -84,6 +84,10 @@ export function buildCatalogMilestoneEntries(
       kind: 'launch',
       title: titleByLang[language],
       summary: summaryByLang[language],
+      details:
+        language === 'ko'
+          ? `프로젝트 식별자(${project.slug})와 기술 스택, 라이선스 및 공식 링크 검증용 기본 메타데이터를 인덱스했습니다.`
+          : `Indexed slug "${project.slug}", stack attribution, license metadata, and external link references for directory discovery.`,
       versionTag: 'Index',
       actorLabel: project.makerName || 'W-Vibe',
       externalUrl: projectRefUrl,
@@ -142,6 +146,9 @@ export function buildCatalogMilestoneEntries(
       kind: 'verified',
       title: claimTitleByLang[language],
       summary: claimSummaryByLang[language],
+      notes: makerVerification.matchedClaim?.verificationMethod
+        ? `Method: ${makerVerification.matchedClaim.verificationMethod}`
+        : undefined,
       versionTag: 'Verified',
       actorLabel: project.makerName || 'Maker',
       externalUrl: '',
@@ -190,12 +197,15 @@ export function buildTimelineEntries(params: {
       if (!tsMs) continue;
       const safeUrl = sanitizeExternalUrl(rel.htmlUrl) || '';
       const entryId = `gh_rel_${rel.id}`;
+      const shortSummary = cleanReleaseSummary(rel.bodySummary);
+      const extendedNotes = cleanReleaseSummary(rel.bodySummary, 1200);
       byId.set(entryId, {
         id: entryId,
         source: 'github_release',
         kind: 'release',
         title: rel.name || rel.tagName,
-        summary: cleanReleaseSummary(rel.bodySummary),
+        summary: shortSummary,
+        ...(extendedNotes && extendedNotes !== shortSummary ? { notes: extendedNotes } : {}),
         versionTag: rel.tagName,
         actorLabel: rel.authorLogin ? `@${rel.authorLogin}` : 'GitHub Release',
         externalUrl: safeUrl,
@@ -242,6 +252,8 @@ export function buildTimelineEntries(params: {
       kind: log.kind,
       title: log.title,
       summary: log.summary,
+      ...(log.details?.trim() ? { details: log.details.trim() } : {}),
+      ...(log.notes?.trim() ? { notes: log.notes.trim() } : {}),
       versionTag: log.versionTag,
       actorLabel: log.authorHandle ? `${log.authorName} (${log.authorHandle})` : log.authorName,
       externalUrl: safeUrl,
@@ -264,6 +276,24 @@ export function buildTimelineEntries(params: {
   return entries;
 }
 
+export interface ResolvedTimelineEntryDetails {
+  details: string;
+  notes: string;
+  hasExpandableContext: boolean;
+}
+
+export function resolveTimelineEntryDetails(
+  entry: Pick<TimelineEntry, 'details' | 'notes' | 'creatorRecord'>
+): ResolvedTimelineEntryDetails {
+  const details = (entry.details || entry.creatorRecord?.details || '').trim();
+  const notes = (entry.notes || entry.creatorRecord?.notes || '').trim();
+  return {
+    details,
+    notes,
+    hasExpandableContext: Boolean(details || notes),
+  };
+}
+
 export function isReleaseMilestoneEntry(entry: TimelineEntry): boolean {
   return (
     entry.source === 'github_release' ||
@@ -283,6 +313,60 @@ export function filterTimelineEntries(
     return entries.filter((item) => item.source === 'github_commit');
   }
   return entries.filter((item) => item.source === 'creator_log');
+}
+
+const TIMELINE_SOURCE_SEARCH_ALIASES: Record<
+  TimelineEntry['source'],
+  ReadonlyArray<string>
+> = {
+  github_release: ['release', 'releases', '릴리스', '发布', 'リリース', 'tag'],
+  github_commit: ['commit', 'commits', '커밋', '提交', 'コミット'],
+  creator_log: ['creator', 'maker', 'log', '메이커', '로그', '作者'],
+  catalog_event: [
+    'catalog',
+    'directory',
+    'verified',
+    'sync',
+    'index',
+    '디렉터리',
+    '검증',
+    '동기화',
+  ],
+};
+
+export function filterTimelineEntriesByQuery(
+  entries: ReadonlyArray<TimelineEntry>,
+  query: string,
+  options: {
+    sourceLabels?: Partial<Record<TimelineEntry['source'], string>>;
+    kindLabels?: Partial<Record<TimelineEntry['kind'], string>>;
+  } = {}
+): TimelineEntry[] {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) return [...entries];
+  const tokens = normalized.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return [...entries];
+
+  return entries.filter((entry) => {
+    const sourceAliases = TIMELINE_SOURCE_SEARCH_ALIASES[entry.source] ?? [];
+    const sourceLabel = options.sourceLabels?.[entry.source] ?? '';
+    const kindLabel = options.kindLabels?.[entry.kind] ?? '';
+    const searchable = [
+      entry.title,
+      entry.versionTag ?? '',
+      entry.actorLabel ?? '',
+      entry.source,
+      entry.kind,
+      entry.prerelease ? 'prerelease pre-release' : '',
+      sourceLabel,
+      kindLabel,
+      ...sourceAliases,
+    ]
+      .join(' ')
+      .toLowerCase();
+
+    return tokens.every((token) => searchable.includes(token));
+  });
 }
 
 export function summarizeTimelineCounts(entries: ReadonlyArray<TimelineEntry>): {

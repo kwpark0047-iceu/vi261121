@@ -4,6 +4,7 @@ import type {
   ProjectRoadmapMilestone,
   RoadmapMilestonePriority,
   RoadmapMilestoneStatus,
+  RoadmapSubMilestoneKind,
   RoadmapSubMilestoneStatus,
 } from '../types/vibeatlas';
 import {
@@ -23,6 +24,8 @@ export interface RoadmapExportSubMilestoneEntry {
   id: string;
   stepNumber: number;
   title: string;
+  kind: RoadmapSubMilestoneKind;
+  deliverableSpec?: string;
   status: RoadmapSubMilestoneStatus;
   dependsOn: string[];
   blockedByIds: string[];
@@ -43,6 +46,8 @@ export interface RoadmapExportMilestoneEntry {
   priorityLabel: string;
   completionPercent: number;
   summary: string;
+  details?: string | null;
+  notes?: string | null;
   updateNote: string | null;
   updatedAt: string | null;
   achievements: string[];
@@ -172,6 +177,8 @@ export function buildRoadmapExportPayload(params: {
       id: node.id,
       stepNumber: node.stepNumber,
       title: node.title,
+      kind: node.kind,
+      ...(node.deliverableSpec ? { deliverableSpec: node.deliverableSpec } : {}),
       status: node.status,
       dependsOn: [...node.dependsOn],
       blockedByIds: [...node.blockedByIds],
@@ -192,6 +199,8 @@ export function buildRoadmapExportPayload(params: {
       priorityLabel: params.priorityLabels[priority] ?? priority,
       completionPercent: progress.percent,
       summary: context.description,
+      ...(context.details ? { details: context.details } : {}),
+      ...(context.notes ? { notes: context.notes } : {}),
       updateNote: context.isExplicitNote ? context.updateNote : null,
       updatedAt: context.updatedAt,
       achievements,
@@ -270,6 +279,12 @@ export function formatRoadmapExportText(
     if (m.summary) {
       lines.push(`    ${labels.descriptionLabel}: ${m.summary}`);
     }
+    if (m.details) {
+      lines.push(`    Details: ${m.details}`);
+    }
+    if (m.notes) {
+      lines.push(`    Notes: ${m.notes}`);
+    }
     if (m.updateNote) {
       const dateSuffix = m.updatedAt ? ` (${m.updatedAt})` : '';
       lines.push(`    ${labels.updateNoteLabel}${dateSuffix}: ${m.updateNote}`);
@@ -305,8 +320,10 @@ export function formatRoadmapExportText(
                 .map((depId) => subStepMap.get(depId) ?? depId)
                 .join(', ')})`
             : '';
+        const kindTag = sub.kind === 'deliverable' ? ' [Deliverable]' : '';
+        const specPart = sub.deliverableSpec ? ` — ${sub.deliverableSpec}` : '';
         lines.push(
-          `      ${marker} #${String(sub.stepNumber).padStart(2, '0')} ${sub.title} [${stateTag}]${depPart}`
+          `      ${marker} #${String(sub.stepNumber).padStart(2, '0')}${kindTag} ${sub.title} [${stateTag}]${depPart}${specPart}`
         );
       });
     }

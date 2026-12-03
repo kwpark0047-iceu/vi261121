@@ -81,6 +81,14 @@ export const CURATED_SEED_PROJECTS: CatalogProject[] = [
         summaryKo: '경로 샌드박싱이 적용된 stdio 및 SSE 표준 도구 스키마를 출시했습니다.',
         updateNote: 'Audited path-traversal guards and released v0.6 reference packages across npm and PyPI.',
         updateNoteKo: '경로 탐색 보안 감사를 완료하고 npm 및 PyPI에 v0.6 참조 패키지를 배포했습니다.',
+        details:
+          'Separated read-only file inspection scopes from write capabilities, enforced canonical symlink normalization before allowlist matching, and added strict schema validation across stdio and SSE transports.',
+        detailsKo:
+          '읽기 전용 파일 탐색 범위와 쓰기 권한을 분리하고, 허용 경로 비교 전 심볼릭 링크 정규화 및 stdio·SSE 전송 계층 스키마 검증을 적용했습니다.',
+        notes:
+          'Recommended baseline package versions: @modelcontextprotocol/server-filesystem >= 0.6.2 and server-postgres >= 0.6.1.',
+        notesKo:
+          '권장 최소 버전: @modelcontextprotocol/server-filesystem >= 0.6.2 및 server-postgres >= 0.6.1',
         updatedAt: '2026-09-28',
         status: 'completed',
         priority: 'high',
@@ -96,6 +104,10 @@ export const CURATED_SEED_PROJECTS: CatalogProject[] = [
         summaryKo: '원격 MCP 서버 세션 재개와 세분화된 토큰 권한 범위 표준화를 진행 중입니다.',
         updateNote: 'PKCE consent handshake and SSE reconnect tokens passed integration testing on staging.',
         updateNoteKo: '스테이징 환경에서 PKCE 권한 동의 핸드셰이크와 SSE 재연결 토큰 통합 테스트를 통과했습니다.',
+        details:
+          'Remote clients negotiate short-lived session tokens via RFC 9728 protected resource metadata while preserving incremental scope upgrades when an agent requests an ungranted tool.',
+        detailsKo:
+          '원격 클라이언트가 RFC 9728 보호 리소스 메타데이터로 단기 세션 토큰을 협상하고, 미승인 도구 호출 시 단계적 권한 상승 동의를 요청합니다.',
         updatedAt: '2026-11-24',
         status: 'in_progress',
         priority: 'high',
@@ -283,6 +295,14 @@ export const CURATED_SEED_PROJECTS: CatalogProject[] = [
         summaryKo: '접근성 트리 기반 요소 인덱싱과 최소 토큰 스크린샷 보조 파서를 배포했습니다.',
         updateNote: 'Shipped unified bounding-box overlay tags cutting prompt token footprint in half.',
         updateNoteKo: '프롬프트 토큰 사용량을 절반으로 줄이는 통합 바운딩 박스 인덱싱을 배포했습니다.',
+        details:
+          'Combines Chromium accessibility snapshots with compact interactive element indices so vision models only inspect ambiguous canvas or custom WebGL widgets instead of parsing raw full-page HTML.',
+        detailsKo:
+          'Chromium 접근성 스냅샷과 경량 요소 인덱스를 결합해, 전체 HTML 대신 모호한 캔버스·커스텀 위젯 구간만 비전 모델이 선택적으로 판별하도록 최적화했습니다.',
+        notes:
+          'Benchmarked across 120 real-world SaaS & e-commerce checkout flows; prompt token usage dropped by 51% compared to raw DOM dumps.',
+        notesKo:
+          '실제 SaaS·이커머스 120개 플로우 벤치마크 기준 순수 DOM 덤프 대비 프롬프트 토큰 소비량을 51% 절감했습니다.',
         updatedAt: '2026-09-25',
         status: 'completed',
         priority: 'high',
@@ -297,6 +317,14 @@ export const CURATED_SEED_PROJECTS: CatalogProject[] = [
         summaryKo: '반복 가능한 브라우저 워크플로우를 공유 가능한 스크립트로 저장하는 기능을 개발 중입니다.',
         updateNote: 'JSON trace serialization works locally; working on selector resilience across dynamic SPAs.',
         updateNoteKo: '로컬 JSON 트레이스 직렬화를 마쳤으며 동적 SPA 환경의 셀렉터 안정성을 보강 중입니다.',
+        details:
+          'Captures role, ARIA name, and fallback structural locators on every agent click/input step so recorded agent trajectories can replay deterministically without incurring LLM calls on CI runs.',
+        detailsKo:
+          '에이전트의 클릭·입력 단계마다 Role, ARIA 이름 및 보조 구조 로케이터를 함께 기록해 CI 환경에서는 LLM 재호출 없이 결정적으로 재생할 수 있도록 구현 중입니다.',
+        notes:
+          'Upcoming trace format v1.2 adds per-step latency timings and optional screenshot redaction hooks for PII fields.',
+        notesKo:
+          '예정된 v1.2 트레이스 규격에는 단계별 지연 시간 측정과 민감 입력 필드 자동 마스킹 훅이 포함됩니다.',
         updatedAt: '2026-11-26',
         status: 'in_progress',
         priority: 'medium',

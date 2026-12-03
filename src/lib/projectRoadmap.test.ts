@@ -4,19 +4,25 @@ import type { CatalogProject, ProjectRoadmapMilestone } from '../types/vibeatlas
 import {
   ALL_ROADMAP_STATUSES,
   applyRoadmapFilterDropdownSelection,
+  buildRoadmapStatisticsSummary,
   buildRoadmapTimelineNodes,
   buildSubMilestoneDependencyGraph,
   DEFAULT_ROADMAP_PRIORITY,
   filterRoadmapMilestones,
+  filterRoadmapMilestonesByPriority,
+  filterRoadmapMilestonesByQuery,
   filterRoadmapMilestonesByStatuses,
+  formatRoadmapDurationEstimate,
   getNextRoadmapPriority,
   getNextRoadmapStatus,
   getRoadmapMilestoneCompletionPercent,
   isProjectRoadmapEligible,
   loadStoredMilestoneNotes,
+  loadStoredMilestonePriorities,
   loadStoredProjectRoadmaps,
   loadStoredSubMilestones,
   mergeStageSubMilestones,
+  PROJECT_MILESTONE_PRIORITIES_STORAGE_KEY,
   resolveDynamicMilestoneProgress,
   resolveLocalizedSubMilestones,
   resolveMilestoneCompletionWindow,
@@ -31,9 +37,11 @@ import {
   resolveStageSubMilestoneSummary,
   sanitizeSubMilestoneDependencies,
   saveStoredMilestoneNotes,
+  saveStoredMilestonePriorities,
   saveStoredProjectRoadmaps,
   saveStoredSubMilestones,
   sortRoadmapMilestones,
+  summarizeSubMilestoneBreakdown,
   toggleRoadmapStatusVisibility,
   toggleSubMilestoneStatus,
   validateMilestoneNoteInput,
@@ -1011,6 +1019,450 @@ test('sanitizeSubMilestoneDependencies and buildSubMilestoneDependencyGraph comp
   const loaded = loadStoredSubMilestones(mockStorage);
   assert.deepEqual(loaded['proj-verified-1']?.m2?.[0]?.dependsOn, ['bu-2']);
 });
+
+test('buildRoadmapStatisticsSummary computes milestone counts, completion percentage, date window spans, and edge states', () => {
+  const refNow = Date.UTC(2026, 11, 2, 12, 0, 0); // 2026-12-02
+
+  const empty = buildRoadmapStatisticsSummary([], refNow);
+  assert.equal(empty.totalMilestones, 0);
+  assert.equal(empty.completedMilestones, 0);
+  assert.equal(empty.inProgressMilestones, 0);
+  assert.equal(empty.plannedMilestones, 0);
+  assert.equal(empty.completionPercent, 0);
+  assert.equal(empty.weightedProgressPercent, 0);
+  assert.equal(empty.estimate.status, 'empty');
+  assert.equal(empty.earliestDateLabel, null);
+  assert.equal(empty.furthestDateLabel, null);
+  assert.equal(empty.dateSpanDays, null);
+
+  const scheduled = buildRoadmapStatisticsSummary(SAMPLE_MILESTONES, refNow);
+  assert.equal(scheduled.totalMilestones, 3);
+  assert.equal(scheduled.completedMilestones, 1);
+  assert.equal(scheduled.inProgressMilestones, 1);
+  assert.equal(scheduled.plannedMilestones, 1);
+  assert.equal(scheduled.completionPercent, 33);
+  assert.ok(scheduled.weightedProgressPercent > 45 && scheduled.weightedProgressPercent < 70);
+  assert.equal(scheduled.earliestDateLabel, '2026 Q3');
+  assert.equal(scheduled.furthestDateLabel, '2027 Q1');
+  assert.ok((scheduled.dateSpanDays ?? 0) >= 270);
+  assert.equal(scheduled.estimate.targetLabel, '2027 Q1');
+  assert.ok((scheduled.estimate.daysRemaining ?? 0) > 100 && (scheduled.estimate.daysRemaining ?? 0) < 130);
+
+  const allDone = buildRoadmapStatisticsSummary(
+    SAMPLE_MILESTONES.map((m) => ({ ...m, status: 'completed' as const })),
+    refNow
+  );
+  assert.equal(allDone.completionPercent, 100);
+  assert.equal(allDone.weightedProgressPercent, 100);
+  assert.equal(allDone.estimate.status, 'completed');
+  assert.equal(allDone.estimate.daysRemaining, 0);
+});
+
+test('formatRoadmapDurationEstimate formats TBD, due now, days, weeks, and months across locales', () => {
+  assert.equal(formatRoadmapDurationEstimate(null, 'en'), 'Date TBD');
+  assert.equal(formatRoadmapDurationEstimate(null, 'ko'), '일정 미정');
+  assert.equal(formatRoadmapDurationEstimate(null, 'zh'), '待定排期');
+  assert.equal(formatRoadmapDurationEstimate(null, 'ja'), '時期未定');
+
+  assert.equal(formatRoadmapDurationEstimate(0, 'en'), 'Due now');
+  assert.equal(formatRoadmapDurationEstimate(0, 'ko'), '목표 기간 내');
+
+  assert.equal(formatRoadmapDurationEstimate(8, 'en'), '8d left');
+  assert.equal(formatRoadmapDurationEstimate(8, 'ko'), '8일 남음');
+
+  assert.equal(formatRoadmapDurationEstimate(21, 'en'), '~3 wks (21d)');
+  assert.equal(formatRoadmapDurationEstimate(21, 'ko'), '약 3주 (21일)');
+
+  assert.equal(formatRoadmapDurationEstimate(119, 'en'), '~4 mo (119d)');
+  assert.equal(formatRoadmapDurationEstimate(119, 'ko'), '약 4개월 (119일)');
+  assert.equal(formatRoadmapDurationEstimate(119, 'zh'), '约 4 个月 (119天)');
+  assert.equal(formatRoadmapDurationEstimate(119, 'ja'), '約 4か月 (119日)');
+});
+
+test('resolveRoadmapMilestoneContext, validateRoadmapMilestoneInput, storage, and timeline nodes handle optional details and notes fields cleanly', () => {
+  const withoutOptional: ProjectRoadmapMilestone = {
+    id: 'plain-stage',
+    title: 'Plain Milestone',
+    summary: 'Concise summary only.',
+    status: 'planned',
+    quarter: '2027 Q2',
+  };
+  const plainCtx = resolveRoadmapMilestoneContext(withoutOptional, 'en');
+  assert.equal(plainCtx.details, '');
+  assert.equal(plainCtx.notes, '');
+  assert.equal(plainCtx.hasCustomNotesOrDetails, false);
+
+  const withOptional: ProjectRoadmapMilestone = {
+    id: 'detailed-stage',
+    title: 'Hybrid DOM Parser',
+    titleKo: '하이브리드 DOM 파서',
+    summary: 'Structured accessibility indexing.',
+    summaryKo: '접근성 기반 구조 인덱싱.',
+    details: 'Combines accessibility snapshot extraction with selective region screenshots.',
+    detailsKo: '접근성 스냅샷 추출과 선택적 영역 스크린샷을 결합합니다.',
+    notes: 'Token footprint dropped 51% across 120 test flows.',
+    notesKo: '120개 테스트 플로우에서 토큰 사용량 51% 절감.',
+    status: 'completed',
+    quarter: '2026 Q4',
+  };
+
+  const enCtx = resolveRoadmapMilestoneContext(withOptional, 'en');
+  assert.equal(
+    enCtx.details,
+    'Combines accessibility snapshot extraction with selective region screenshots.'
+  );
+  assert.equal(enCtx.notes, 'Token footprint dropped 51% across 120 test flows.');
+  assert.equal(enCtx.hasCustomNotesOrDetails, true);
+
+  const koCtx = resolveRoadmapMilestoneContext(withOptional, 'ko');
+  assert.equal(
+    koCtx.details,
+    '접근성 스냅샷 추출과 선택적 영역 스크린샷을 결합합니다.'
+  );
+  assert.equal(koCtx.notes, '120개 테스트 플로우에서 토큰 사용량 51% 절감.');
+  assert.equal(koCtx.hasCustomNotesOrDetails, true);
+
+  const nodes = buildRoadmapTimelineNodes([withoutOptional, withOptional], 'en');
+  assert.equal(nodes[0]?.details, undefined);
+  assert.equal(nodes[0]?.notes, undefined);
+  assert.equal(
+    nodes[1]?.details,
+    'Combines accessibility snapshot extraction with selective region screenshots.'
+  );
+  assert.equal(nodes[1]?.notes, 'Token footprint dropped 51% across 120 test flows.');
+
+  const validated = validateRoadmapMilestoneInput({
+    title: 'Security Audit',
+    summary: 'External sandbox audit',
+    details: '  Covers container egress rules and cookie vault encryption.  ',
+    notes: '  Targeted completion ahead of Q2 release.  ',
+    quarter: '2027 Q1',
+    status: 'planned',
+  });
+  assert.equal(validated.valid, true);
+  assert.equal(
+    validated.sanitized?.details,
+    'Covers container egress rules and cookie vault encryption.'
+  );
+  assert.equal(
+    validated.sanitized?.notes,
+    'Targeted completion ahead of Q2 release.'
+  );
+
+  const memory = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => memory.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      memory.set(k, v);
+    },
+  };
+  saveStoredProjectRoadmaps(
+    {
+      'proj-verified-1': [
+        {
+          id: 'rm_custom_ctx',
+          ...validated.sanitized!,
+        },
+      ],
+    },
+    mockStorage
+  );
+  const reloaded = loadStoredProjectRoadmaps(mockStorage);
+  assert.equal(
+    reloaded['proj-verified-1']?.[0]?.details,
+    'Covers container egress rules and cookie vault encryption.'
+  );
+  assert.equal(
+    reloaded['proj-verified-1']?.[0]?.notes,
+    'Targeted completion ahead of Q2 release.'
+  );
+});
+
+test('filterRoadmapMilestonesByQuery filters milestones by English/Korean name and status keywords', () => {
+  assert.equal(filterRoadmapMilestonesByQuery(SAMPLE_MILESTONES, '').length, 3);
+  assert.equal(filterRoadmapMilestonesByQuery(SAMPLE_MILESTONES, '   ').length, 3);
+
+  const byEnName = filterRoadmapMilestonesByQuery(SAMPLE_MILESTONES, 'oauth');
+  assert.deepEqual(
+    byEnName.map((m) => m.id),
+    ['m2']
+  );
+
+  const byKoName = filterRoadmapMilestonesByQuery(SAMPLE_MILESTONES, '레지스트리');
+  assert.deepEqual(
+    byKoName.map((m) => m.id),
+    ['m3']
+  );
+
+  const byStatusCompleted = filterRoadmapMilestonesByQuery(
+    SAMPLE_MILESTONES,
+    'completed'
+  );
+  assert.deepEqual(
+    byStatusCompleted.map((m) => m.id),
+    ['m1']
+  );
+
+  const byStatusInProgress = filterRoadmapMilestonesByQuery(
+    SAMPLE_MILESTONES,
+    'in progress'
+  );
+  assert.deepEqual(
+    byStatusInProgress.map((m) => m.id),
+    ['m2']
+  );
+
+  const byLocalizedStatus = filterRoadmapMilestonesByQuery(
+    SAMPLE_MILESTONES,
+    '예정됨',
+    {
+      statusLabels: {
+        completed: '완료',
+        in_progress: '진행 중',
+        planned: '예정됨',
+      },
+    }
+  );
+  assert.deepEqual(
+    byLocalizedStatus.map((m) => m.id),
+    ['m3']
+  );
+
+  const multiToken = filterRoadmapMilestonesByQuery(
+    SAMPLE_MILESTONES,
+    'planned 2027'
+  );
+  assert.deepEqual(
+    multiToken.map((m) => m.id),
+    ['m3']
+  );
+
+  assert.deepEqual(
+    filterRoadmapMilestonesByQuery(SAMPLE_MILESTONES, 'nonexistent-keyword'),
+    []
+  );
+});
+
+test('validateSubMilestoneInput, loadStoredSubMilestones, buildSubMilestoneDependencyGraph, and summarizeSubMilestoneBreakdown track subtasks and deliverables', () => {
+  const defaultTask = validateSubMilestoneInput({
+    title: 'Wire rate limiter middleware',
+  });
+  assert.equal(defaultTask.valid, true);
+  assert.equal(defaultTask.sanitized?.kind, 'subtask');
+  assert.equal(defaultTask.sanitized?.deliverableSpec, undefined);
+
+  const deliverable = validateSubMilestoneInput({
+    title: '  OpenAPI v3 SDK package  ',
+    kind: 'deliverable',
+    deliverableSpec: `  Published npm tarball with TypeScript declarations ${'x'.repeat(200)}`,
+  });
+  assert.equal(deliverable.valid, true);
+  assert.equal(deliverable.sanitized?.kind, 'deliverable');
+  assert.equal(deliverable.sanitized?.title, 'OpenAPI v3 SDK package');
+  assert.equal(deliverable.sanitized?.deliverableSpec?.length, 180);
+
+  const memory = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => memory.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      memory.set(k, v);
+    },
+  };
+
+  saveStoredSubMilestones(
+    {
+      'proj-verified-1': {
+        m1: [
+          { id: 'deliv-1', ...deliverable.sanitized! },
+          { id: 'task-1', ...defaultTask.sanitized!, dependsOn: ['deliv-1'] },
+        ],
+      },
+    },
+    mockStorage
+  );
+
+  const reloaded = loadStoredSubMilestones(mockStorage);
+  assert.equal(reloaded['proj-verified-1']?.m1?.[0]?.kind, 'deliverable');
+  assert.ok(reloaded['proj-verified-1']?.m1?.[0]?.deliverableSpec?.startsWith('Published npm tarball'));
+  assert.equal(reloaded['proj-verified-1']?.m1?.[1]?.kind, 'subtask');
+
+  // Unknown kind falls back safely to subtask
+  memory.set(
+    'vibeatlas_project_roadmap_submilestones_v1',
+    JSON.stringify({
+      'proj-verified-1': {
+        m1: [
+          {
+            id: 'deliv-x',
+            title: 'Release tarball',
+            kind: 'unknown_kind',
+            deliverableSpec: '  checksum sha256 verified  ',
+            status: 'completed',
+          },
+        ],
+      },
+    })
+  );
+  const sanitized = loadStoredSubMilestones(mockStorage);
+  assert.equal(sanitized['proj-verified-1']?.m1?.[0]?.kind, 'subtask');
+  assert.equal(sanitized['proj-verified-1']?.m1?.[0]?.deliverableSpec, 'checksum sha256 verified');
+
+  const graph = buildSubMilestoneDependencyGraph(
+    [
+      {
+        id: 'd1',
+        title: 'API Schema Spec',
+        kind: 'deliverable',
+        deliverableSpec: 'OpenAPI 3.1 YAML committed',
+        status: 'completed',
+      },
+      {
+        id: 't1',
+        title: 'Generate client hooks',
+        kind: 'subtask',
+        status: 'pending',
+        dependsOn: ['d1'],
+      },
+      {
+        id: 'd2',
+        title: 'SDK Release Artifact',
+        kind: 'deliverable',
+        deliverableSpec: 'v1.0.0 tag + changelog',
+        status: 'pending',
+        dependsOn: ['t1'],
+      },
+    ],
+    'en'
+  );
+  assert.equal(graph.nodes[0]?.kind, 'deliverable');
+  assert.equal(graph.nodes[0]?.deliverableSpec, 'OpenAPI 3.1 YAML committed');
+  assert.equal(graph.nodes[1]?.kind, 'subtask');
+  assert.equal(graph.nodes[2]?.kind, 'deliverable');
+
+  const breakdown = summarizeSubMilestoneBreakdown(graph.nodes);
+  assert.deepEqual(breakdown, {
+    total: 3,
+    completed: 1,
+    pending: 2,
+    completionRatioPercent: 33,
+    hasPending: true,
+    deliverablesTotal: 2,
+    deliverablesCompleted: 1,
+    subtasksTotal: 1,
+    subtasksCompleted: 0,
+  });
+});
+
+test('loadStoredMilestonePriorities, saveStoredMilestonePriorities, resolveProjectRoadmap customPriorities, and priority filtering/search', () => {
+  const memory = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => memory.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      memory.set(k, v);
+    },
+  };
+
+  assert.deepEqual(loadStoredMilestonePriorities(mockStorage), {});
+
+  saveStoredMilestonePriorities(
+    {
+      'proj-verified-1': {
+        m1: 'low',
+        m3: 'high',
+      },
+    },
+    mockStorage
+  );
+  assert.deepEqual(loadStoredMilestonePriorities(mockStorage), {
+    'proj-verified-1': {
+      m1: 'low',
+      m3: 'high',
+    },
+  });
+
+  // Malformed JSON returns {}
+  memory.set(PROJECT_MILESTONE_PRIORITIES_STORAGE_KEY, '{not-valid-json');
+  assert.deepEqual(loadStoredMilestonePriorities(mockStorage), {});
+
+  // Invalid priority entries are sanitized out while valid ones survive
+  memory.set(
+    PROJECT_MILESTONE_PRIORITIES_STORAGE_KEY,
+    JSON.stringify({
+      'proj-verified-1': {
+        m1: 'critical',
+        m2: 'high',
+        m3: 42,
+      },
+      'empty-proj': {
+        x: 'urgent',
+      },
+      badList: ['high'],
+    })
+  );
+  assert.deepEqual(loadStoredMilestonePriorities(mockStorage), {
+    'proj-verified-1': {
+      m2: 'high',
+    },
+  });
+
+  // resolveProjectRoadmap merges customPriorities onto curated milestones
+  const resolved = resolveProjectRoadmap(
+    {
+      ...BASE_PROJECT,
+      roadmap: SAMPLE_MILESTONES,
+    },
+    {
+      customPriorities: {
+        m1: 'low',
+        m3: 'high',
+      },
+    }
+  );
+  const byId = new Map(resolved.milestones.map((m) => [m.id, m.priority]));
+  assert.equal(byId.get('m1'), 'low');
+  assert.equal(byId.get('m2'), undefined); // falls back to DEFAULT_ROADMAP_PRIORITY ('medium')
+  assert.equal(byId.get('m3'), 'high');
+
+  assert.deepEqual(
+    filterRoadmapMilestonesByPriority(resolved.milestones, 'all').map((m) => m.id),
+    resolved.milestones.map((m) => m.id)
+  );
+  assert.deepEqual(
+    filterRoadmapMilestonesByPriority(resolved.milestones, 'high').map((m) => m.id),
+    ['m3']
+  );
+  assert.deepEqual(
+    filterRoadmapMilestonesByPriority(resolved.milestones, 'medium').map((m) => m.id),
+    ['m2']
+  );
+  assert.deepEqual(
+    filterRoadmapMilestonesByPriority(resolved.milestones, 'low').map((m) => m.id),
+    ['m1']
+  );
+
+  // Search filters by English priority keywords and localized priority labels
+  assert.deepEqual(
+    filterRoadmapMilestonesByQuery(resolved.milestones, 'high').map((m) => m.id),
+    ['m3']
+  );
+  assert.deepEqual(
+    filterRoadmapMilestonesByQuery(resolved.milestones, 'low').map((m) => m.id),
+    ['m1']
+  );
+  assert.deepEqual(
+    filterRoadmapMilestonesByQuery(resolved.milestones, '높음', {
+      priorityLabels: {
+        high: '높음',
+        medium: '보통',
+        low: '낮음',
+      },
+    }).map((m) => m.id),
+    ['m3']
+  );
+});
+
+
+
 
 
 

@@ -228,4 +228,40 @@ test('formatRoadmapExportText produces readable plain-text milestone report with
   const textKo = formatRoadmapExportText(payloadKo, koLabels);
   assert.match(textKo, /핵심 DOM 제어 루프 출시 — 완료 \(100%\)/);
   assert.match(textKo, /Playwright 스크립트 내보내기 CLI 추가 \[선행 대기\]/);
+
+  const withDeliverable: ProjectRoadmapMilestone[] = [
+    {
+      ...SAMPLE_MILESTONES[0]!,
+      subMilestones: [
+        {
+          id: 'deliv-json',
+          title: 'OpenAPI Telemetry Schema',
+          kind: 'deliverable',
+          deliverableSpec: 'JSON schema v1.2 validated in CI',
+          status: 'completed',
+          source: 'maker',
+        },
+      ],
+    },
+  ];
+  const delivPayload = buildRoadmapExportPayload({
+    project: SAMPLE_PROJECT,
+    milestones: withDeliverable,
+    summary: summarizeRoadmapMilestones(withDeliverable),
+    language: 'en',
+    scope: 'all',
+    statusLabels: EN_LABELS.statusLabels,
+    priorityLabels: EN_LABELS.priorityLabels,
+  });
+  assert.equal(delivPayload.milestones[0]?.subMilestones[0]?.kind, 'deliverable');
+  assert.equal(
+    delivPayload.milestones[0]?.subMilestones[0]?.deliverableSpec,
+    'JSON schema v1.2 validated in CI'
+  );
+  const delivText = formatRoadmapExportText(delivPayload, EN_LABELS);
+  assert.match(
+    delivText,
+    /\[x\] #01 \[Deliverable\] OpenAPI Telemetry Schema \[Done\] — JSON schema v1\.2 validated in CI/
+  );
 });
+

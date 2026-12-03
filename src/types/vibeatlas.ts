@@ -110,10 +110,14 @@ export type RoadmapMilestonePriority = 'high' | 'medium' | 'low';
 
 export type RoadmapSubMilestoneStatus = 'pending' | 'completed';
 
+export type RoadmapSubMilestoneKind = 'subtask' | 'deliverable';
+
 export interface RoadmapSubMilestone {
   id: string;
   title: string;
   titleKo?: string;
+  kind?: RoadmapSubMilestoneKind;
+  deliverableSpec?: string;
   status: RoadmapSubMilestoneStatus;
   dependsOn?: string[];
   createdAt?: string;
@@ -126,6 +130,10 @@ export interface ProjectRoadmapMilestone {
   titleKo?: string;
   summary: string;
   summaryKo?: string;
+  details?: string;
+  detailsKo?: string;
+  notes?: string;
+  notesKo?: string;
   updateNote?: string;
   updateNoteKo?: string;
   achievements?: string[];
@@ -417,6 +425,8 @@ export interface ProjectMilestoneRecord {
   versionTag: string;
   title: string;
   summary: string;
+  details?: string;
+  notes?: string;
   externalUrl: string;
   occurredAtIso: string;
   createdAtIso: string;
@@ -432,6 +442,8 @@ export interface TimelineEntry {
   kind: CreatorMilestoneKind | 'commit' | 'launch' | 'sync' | 'verified';
   title: string;
   summary: string;
+  details?: string;
+  notes?: string;
   versionTag: string;
   actorLabel: string;
   externalUrl: string;

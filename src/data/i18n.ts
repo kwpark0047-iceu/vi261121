@@ -580,6 +580,14 @@ export const UI_STRINGS: Record<
       timelineSourceCommit: string;
       timelineSourceCreator: string;
       timelineSourceCatalog: string;
+      timelineDetailsToggleExpand: string;
+      timelineDetailsToggleCollapse: string;
+      timelineDetailsContextLabel: string;
+      timelineNotesLabel: string;
+      timelineSearchPlaceholder: string;
+      timelineSearchAria: string;
+      timelineSearchEmptyTitle: string;
+      timelineSearchEmptyBody: string;
       volatilityTitle: string;
       volatilitySubtitle: string;
       volatilityModePace: string;
@@ -781,6 +789,12 @@ export const UI_STRINGS: Record<
       roadmapPriorityLow: string;
       roadmapCyclePriorityHint: string;
       roadmapPriorityAria: string;
+      roadmapPriorityLegendLabel: string;
+      roadmapPriorityFilterAll: string;
+      roadmapPrioritySetAria: string;
+      roadmapPriorityColorGroupAria: string;
+      roadmapPriorityFilterEmpty: string;
+      roadmapPriorityResetFilter: string;
       roadmapStatusFilterLabel: string;
       roadmapShowingCount: string;
       roadmapShowAllButton: string;
@@ -804,9 +818,16 @@ export const UI_STRINGS: Record<
       roadmapCompletionEstimateDays: string;
       roadmapTimelineTargetDate: string;
       roadmapSubMilestonesTitle: string;
+      roadmapSubKindLabel: string;
+      roadmapSubKindSubtask: string;
+      roadmapSubKindDeliverable: string;
+      roadmapSubDeliverableSpecPlaceholder: string;
+      roadmapSubDeliverablesSummaryBadge: string;
+      roadmapSubProgressBarAria: string;
       roadmapPendingTasksBadge: string;
       roadmapAllSubTasksDone: string;
       roadmapAddSubMilestonePlaceholder: string;
+      roadmapAddDeliverablePlaceholder: string;
       roadmapAddSubMilestoneButton: string;
       roadmapSubMilestoneTitleRequired: string;
       roadmapSubMilestoneToggleAria: string;
@@ -844,6 +865,32 @@ export const UI_STRINGS: Record<
       roadmapExportScopeLabel: string;
       roadmapExportAtLabel: string;
       roadmapExportMilestonesHeading: string;
+      roadmapStatsSummaryAria: string;
+      roadmapStatsTotalLabel: string;
+      roadmapStatsBreakdown: string;
+      roadmapStatsCompletionLabel: string;
+      roadmapStatsWeightedHint: string;
+      roadmapStatsTimeToCompleteLabel: string;
+      roadmapStatsAllCompleteValue: string;
+      roadmapStatsCompletedTargetMeta: string;
+      roadmapStatsPendingDateMeta: string;
+      roadmapVerticalTimelineHeading: string;
+      roadmapVerticalTimelineAria: string;
+      roadmapVerticalDateMarkerDue: string;
+      roadmapVerticalDateMarkerUpdated: string;
+      roadmapMilestoneDetailsLabel: string;
+      roadmapMilestoneNotesLabel: string;
+      roadmapExpandDetailsAction: string;
+      roadmapCollapseDetailsAction: string;
+      roadmapComposerDetailsLabel: string;
+      roadmapComposerDetailsPlaceholder: string;
+      roadmapComposerNotesLabel: string;
+      roadmapComposerNotesPlaceholder: string;
+      roadmapVerticalSearchPlaceholder: string;
+      roadmapVerticalSearchAria: string;
+      roadmapVerticalSearchClear: string;
+      roadmapVerticalSearchEmpty: string;
+      roadmapVerticalSearchCount: string;
     };
     submit: {
       title: string;
@@ -1892,6 +1939,14 @@ export const UI_STRINGS: Record<
       timelineSourceCommit: '커밋',
       timelineSourceCreator: '메이커 로그',
       timelineSourceCatalog: '디렉터리 이력',
+      timelineDetailsToggleExpand: '상세 컨텍스트 보기',
+      timelineDetailsToggleCollapse: '상세 컨텍스트 접기',
+      timelineDetailsContextLabel: '세부 컨텍스트',
+      timelineNotesLabel: '참고 메모',
+      timelineSearchPlaceholder: '릴리스, 커밋, 상태 키워드 검색...',
+      timelineSearchAria: '타임라인 이벤트 검색',
+      timelineSearchEmptyTitle: '일치하는 타임라인 이벤트가 없습니다',
+      timelineSearchEmptyBody: '"{query}"에 해당하는 마일스톤이나 상태 키워드가 없습니다.',
       volatilityTitle: '바이브 스코어 변동성 vs GitHub 스타 성장률',
       volatilitySubtitle: '시간에 따른 커뮤니티 체감 점수 변동폭(±σ 밴드)과 저장소 일일 스타 증가율(D3 이중 추세선)을 비교합니다.',
       volatilityModePace: '이중 추세 비교',
@@ -2093,6 +2148,12 @@ export const UI_STRINGS: Record<
       roadmapPriorityLow: '낮음',
       roadmapCyclePriorityHint: '클릭해 우선순위 변경',
       roadmapPriorityAria: '우선순위: {priority}',
+      roadmapPriorityLegendLabel: '중요도 색상',
+      roadmapPriorityFilterAll: '전체',
+      roadmapPrioritySetAria: '{title} 중요도를 {priority}(으)로 색상 지정',
+      roadmapPriorityColorGroupAria: '{title} 중요도 선택',
+      roadmapPriorityFilterEmpty: '선택한 중요도에 해당하는 마일스톤이 없습니다.',
+      roadmapPriorityResetFilter: '모든 중요도 보기',
       roadmapStatusFilterLabel: '상태별 표시 필터',
       roadmapShowingCount: '{total}개 중 {visible}개 표시',
       roadmapShowAllButton: '모든 마일스톤 표시',
@@ -2115,17 +2176,24 @@ export const UI_STRINGS: Record<
       roadmapCompletionEstimateScheduled: '{target} 목표 · 잔여 {remaining}건',
       roadmapCompletionEstimateDays: '{target} (~{days}일) · 잔여 {remaining}건',
       roadmapTimelineTargetDate: '목표 {date}',
-      roadmapSubMilestonesTitle: '단계별 세부 작업 (서브 마일스톤)',
+      roadmapSubMilestonesTitle: '단계별 세부 작업 & 산출물',
+      roadmapSubKindLabel: '항목 유형 선택',
+      roadmapSubKindSubtask: '세부 작업',
+      roadmapSubKindDeliverable: '산출물',
+      roadmapSubDeliverableSpecPlaceholder: '완료 기준 또는 결과물 메모 (선택)…',
+      roadmapSubDeliverablesSummaryBadge: '산출물 {done}/{total}',
+      roadmapSubProgressBarAria: '단계 세부 작업 완료율 {percent}%',
       roadmapPendingTasksBadge: '대기 작업 {count}',
       roadmapAllSubTasksDone: '세부 작업 {count}건 완료',
       roadmapAddSubMilestonePlaceholder: '이 단계에 추가할 세부 작업 입력...',
-      roadmapAddSubMilestoneButton: '작업 추가',
-      roadmapSubMilestoneTitleRequired: '세부 작업 제목은 2자 이상 입력해주세요.',
+      roadmapAddDeliverablePlaceholder: '이 단계의 구체적 산출물 입력...',
+      roadmapAddSubMilestoneButton: '항목 추가',
+      roadmapSubMilestoneTitleRequired: '세부 작업 또는 산출물 제목은 2자 이상 입력해주세요.',
       roadmapSubMilestoneToggleAria: '{title} 작업 상태 전환',
       roadmapSubMilestoneDeleteAria: '{title} 세부 작업 삭제',
       roadmapSubMilestonePendingStatus: '대기 중',
       roadmapSubMilestoneDoneStatus: '완료',
-      roadmapSubMilestonesEmpty: '이 단계에 등록된 세부 작업이 아직 없습니다.',
+      roadmapSubMilestonesEmpty: '아직 등록된 세부 작업이나 산출물이 없습니다. 아래에서 추가해 보세요.',
       roadmapFilterDropdownAria: '마일스톤 상태 드롭다운 필터',
       roadmapFilterCustom: '사용자 지정',
       roadmapNotePrefix: '메이커 노트',
@@ -2156,6 +2224,32 @@ export const UI_STRINGS: Record<
       roadmapExportScopeLabel: '내보내기 범위',
       roadmapExportAtLabel: '내보낸 시각',
       roadmapExportMilestonesHeading: '마일스톤 상세',
+      roadmapStatsSummaryAria: '로드맵 통계 요약',
+      roadmapStatsTotalLabel: '전체 마일스톤',
+      roadmapStatsBreakdown: '완료 {completed} · 진행 {inProgress} · 예정 {planned}',
+      roadmapStatsCompletionLabel: '완료율',
+      roadmapStatsWeightedHint: '단계 평균 진행률 {percent}%',
+      roadmapStatsTimeToCompleteLabel: '예상 완료 기간',
+      roadmapStatsAllCompleteValue: '전체 완료',
+      roadmapStatsCompletedTargetMeta: '최종 목표 {target}',
+      roadmapStatsPendingDateMeta: '목표 {target} · {remaining}개 남음',
+      roadmapVerticalTimelineHeading: '세로형 마일스톤 타임라인',
+      roadmapVerticalTimelineAria: '완료 상태와 날짜 마커가 표시된 세로형 마일스톤 타임라인',
+      roadmapVerticalDateMarkerDue: '목표 {date}',
+      roadmapVerticalDateMarkerUpdated: '갱신 {date}',
+      roadmapMilestoneDetailsLabel: '세부 구현 내용',
+      roadmapMilestoneNotesLabel: '추가 참고 메모',
+      roadmapExpandDetailsAction: '상세 보기',
+      roadmapCollapseDetailsAction: '상세 닫기',
+      roadmapComposerDetailsLabel: '세부 구현 내용 (선택)',
+      roadmapComposerDetailsPlaceholder: '아키텍처 변경, 검증 범위 등 확장 시 표시할 세부 설명…',
+      roadmapComposerNotesLabel: '참고 메모 (선택)',
+      roadmapComposerNotesPlaceholder: '버전 제약, 벤치마크 수치 등 참고 메모를 입력…',
+      roadmapVerticalSearchPlaceholder: '이름 또는 상태 키워드 검색 (예: 완료, 진행 중)…',
+      roadmapVerticalSearchAria: '세로형 타임라인 마일스톤 검색',
+      roadmapVerticalSearchClear: '검색어 지우기',
+      roadmapVerticalSearchEmpty: '검색어와 일치하는 마일스톤이 없습니다. 이름이나 상태 키워드(완료, 진행 중, 예정됨)를 확인해 보세요.',
+      roadmapVerticalSearchCount: '{visible} / {total}건',
     },
     submit: {
       title: '새 프로젝트 등록',
@@ -3203,6 +3297,14 @@ export const UI_STRINGS: Record<
       timelineSourceCommit: 'Commit',
       timelineSourceCreator: 'Creator Log',
       timelineSourceCatalog: 'Catalog Event',
+      timelineDetailsToggleExpand: 'Show details',
+      timelineDetailsToggleCollapse: 'Hide details',
+      timelineDetailsContextLabel: 'Milestone Context',
+      timelineNotesLabel: 'Notes',
+      timelineSearchPlaceholder: 'Search events by name or status...',
+      timelineSearchAria: 'Search timeline events',
+      timelineSearchEmptyTitle: 'No matching timeline events',
+      timelineSearchEmptyBody: 'No timeline milestones matched "{query}".',
       volatilityTitle: 'Vibe Score Volatility vs. GitHub Star Growth Rate',
       volatilitySubtitle: 'D3 dual-trend analysis pairing Vibe Score dispersion (±σ band) against daily repository star growth rate.',
       volatilityModePace: 'Dual Trend',
@@ -3404,6 +3506,12 @@ export const UI_STRINGS: Record<
       roadmapPriorityLow: 'Low',
       roadmapCyclePriorityHint: 'Click to cycle priority',
       roadmapPriorityAria: 'Priority: {priority}',
+      roadmapPriorityLegendLabel: 'Importance',
+      roadmapPriorityFilterAll: 'All',
+      roadmapPrioritySetAria: 'Set {title} priority to {priority}',
+      roadmapPriorityColorGroupAria: 'Choose priority color for {title}',
+      roadmapPriorityFilterEmpty: 'No milestones match the selected priority.',
+      roadmapPriorityResetFilter: 'Show all priorities',
       roadmapStatusFilterLabel: 'Filter by status',
       roadmapShowingCount: 'Showing {visible} of {total}',
       roadmapShowAllButton: 'Show all milestones',
@@ -3426,17 +3534,24 @@ export const UI_STRINGS: Record<
       roadmapCompletionEstimateScheduled: '{target} · {remaining} remaining',
       roadmapCompletionEstimateDays: '{target} (~{days}d) · {remaining} left',
       roadmapTimelineTargetDate: 'Target {date}',
-      roadmapSubMilestonesTitle: 'Stage Sub-Milestones & Tasks',
+      roadmapSubMilestonesTitle: 'Sub-tasks & Deliverables',
+      roadmapSubKindLabel: 'Select item type',
+      roadmapSubKindSubtask: 'Sub-task',
+      roadmapSubKindDeliverable: 'Deliverable',
+      roadmapSubDeliverableSpecPlaceholder: 'Target output or acceptance note (optional)...',
+      roadmapSubDeliverablesSummaryBadge: '{done}/{total} deliverables',
+      roadmapSubProgressBarAria: 'Stage sub-task completion {percent}%',
       roadmapPendingTasksBadge: '{count} pending',
       roadmapAllSubTasksDone: 'All {count} tasks done',
-      roadmapAddSubMilestonePlaceholder: 'Add a sub-milestone or task to this stage...',
-      roadmapAddSubMilestoneButton: 'Add Task',
-      roadmapSubMilestoneTitleRequired: 'Sub-milestone title must be at least 2 characters.',
+      roadmapAddSubMilestonePlaceholder: 'Add a sub-task to this milestone...',
+      roadmapAddDeliverablePlaceholder: 'Add a specific deliverable to this milestone...',
+      roadmapAddSubMilestoneButton: 'Add Item',
+      roadmapSubMilestoneTitleRequired: 'Title must be at least 2 characters.',
       roadmapSubMilestoneToggleAria: 'Toggle task status: {title}',
       roadmapSubMilestoneDeleteAria: 'Delete sub-milestone: {title}',
       roadmapSubMilestonePendingStatus: 'Pending',
       roadmapSubMilestoneDoneStatus: 'Done',
-      roadmapSubMilestonesEmpty: 'No sub-milestones added to this stage yet.',
+      roadmapSubMilestonesEmpty: 'No sub-tasks or deliverables yet. Add one below to track granular progress.',
       roadmapFilterDropdownAria: 'Milestone status filter dropdown',
       roadmapFilterCustom: 'Custom',
       roadmapNotePrefix: 'Update',
@@ -3467,6 +3582,32 @@ export const UI_STRINGS: Record<
       roadmapExportScopeLabel: 'Exported scope',
       roadmapExportAtLabel: 'Exported at',
       roadmapExportMilestonesHeading: 'Milestones',
+      roadmapStatsSummaryAria: 'Roadmap statistics summary',
+      roadmapStatsTotalLabel: 'Total Milestones',
+      roadmapStatsBreakdown: '{completed} done · {inProgress} active · {planned} planned',
+      roadmapStatsCompletionLabel: 'Completion',
+      roadmapStatsWeightedHint: 'Stage avg {percent}%',
+      roadmapStatsTimeToCompleteLabel: 'Time to Complete',
+      roadmapStatsAllCompleteValue: 'Completed',
+      roadmapStatsCompletedTargetMeta: 'Final target {target}',
+      roadmapStatsPendingDateMeta: 'Target {target} · {remaining} left',
+      roadmapVerticalTimelineHeading: 'Milestone Vertical Timeline',
+      roadmapVerticalTimelineAria: 'Vertical milestone timeline with completion status and date markers',
+      roadmapVerticalDateMarkerDue: 'Target {date}',
+      roadmapVerticalDateMarkerUpdated: 'Updated {date}',
+      roadmapMilestoneDetailsLabel: 'Details & Context',
+      roadmapMilestoneNotesLabel: 'Milestone Notes',
+      roadmapExpandDetailsAction: 'Details',
+      roadmapCollapseDetailsAction: 'Hide',
+      roadmapComposerDetailsLabel: 'Detailed Context (Optional)',
+      roadmapComposerDetailsPlaceholder: 'Architecture background, verification scope, or rollout details revealed on click…',
+      roadmapComposerNotesLabel: 'Additional Notes (Optional)',
+      roadmapComposerNotesPlaceholder: 'Version constraints, benchmark numbers, or caveat notes…',
+      roadmapVerticalSearchPlaceholder: 'Search by name or status (e.g. completed)…',
+      roadmapVerticalSearchAria: 'Search vertical timeline milestones by name or status',
+      roadmapVerticalSearchClear: 'Clear search',
+      roadmapVerticalSearchEmpty: 'No milestones match your search. Try a milestone name or status keyword (completed, in progress, planned).',
+      roadmapVerticalSearchCount: '{visible} of {total}',
     },
     submit: {
       title: 'Submit a Project',
@@ -4514,6 +4655,14 @@ export const UI_STRINGS: Record<
       timelineSourceCommit: '提交记录',
       timelineSourceCreator: '作者日志',
       timelineSourceCatalog: '目录事件',
+      timelineDetailsToggleExpand: '展开详情',
+      timelineDetailsToggleCollapse: '收起详情',
+      timelineDetailsContextLabel: '里程碑详情',
+      timelineNotesLabel: '备注',
+      timelineSearchPlaceholder: '按名称或状态关键词搜索...',
+      timelineSearchAria: '搜索时间线事件',
+      timelineSearchEmptyTitle: '未找到匹配的时间线事件',
+      timelineSearchEmptyBody: '没有与“{query}”匹配的里程碑或状态关键词。',
       volatilityTitle: 'Vibe 指数波动率 vs. GitHub 星标增速',
       volatilitySubtitle: '通过 D3 双趋势线对比社区 Vibe 指数波动区间（±σ 包络带）与仓库每日星标增长率。',
       volatilityModePace: '双趋势对比',
@@ -4715,6 +4864,12 @@ export const UI_STRINGS: Record<
       roadmapPriorityLow: '低',
       roadmapCyclePriorityHint: '点击切换优先级',
       roadmapPriorityAria: '优先级：{priority}',
+      roadmapPriorityLegendLabel: '重要性颜色',
+      roadmapPriorityFilterAll: '全部',
+      roadmapPrioritySetAria: '将 {title} 优先级设为 {priority}',
+      roadmapPriorityColorGroupAria: '选择 {title} 的重要性颜色',
+      roadmapPriorityFilterEmpty: '没有符合所选优先级的里程碑。',
+      roadmapPriorityResetFilter: '显示全部优先级',
       roadmapStatusFilterLabel: '按状态显示筛选',
       roadmapShowingCount: '显示 {visible} / {total}',
       roadmapShowAllButton: '显示全部里程碑',
@@ -4737,17 +4892,24 @@ export const UI_STRINGS: Record<
       roadmapCompletionEstimateScheduled: '{target} · 剩余 {remaining} 项',
       roadmapCompletionEstimateDays: '{target}（约 {days} 天）· 剩余 {remaining} 项',
       roadmapTimelineTargetDate: '目标 {date}',
-      roadmapSubMilestonesTitle: '阶段子任务与细分里程碑',
+      roadmapSubMilestonesTitle: '子任务与可交付成果',
+      roadmapSubKindLabel: '选择条目类型',
+      roadmapSubKindSubtask: '子任务',
+      roadmapSubKindDeliverable: '交付物',
+      roadmapSubDeliverableSpecPlaceholder: '预期产出或验收说明（可选）…',
+      roadmapSubDeliverablesSummaryBadge: '交付物 {done}/{total}',
+      roadmapSubProgressBarAria: '阶段子任务完成率 {percent}%',
       roadmapPendingTasksBadge: '待办 {count}',
       roadmapAllSubTasksDone: '全部 {count} 项已完成',
-      roadmapAddSubMilestonePlaceholder: '为此阶段添加子里程碑或待办任务…',
-      roadmapAddSubMilestoneButton: '添加子任务',
-      roadmapSubMilestoneTitleRequired: '子任务标题至少需要 2 个字符。',
+      roadmapAddSubMilestonePlaceholder: '为此阶段添加子任务…',
+      roadmapAddDeliverablePlaceholder: '为此阶段添加具体交付物…',
+      roadmapAddSubMilestoneButton: '添加条目',
+      roadmapSubMilestoneTitleRequired: '名称至少需要 2 个字符。',
       roadmapSubMilestoneToggleAria: '切换任务状态：{title}',
       roadmapSubMilestoneDeleteAria: '删除子任务：{title}',
       roadmapSubMilestonePendingStatus: '待办',
       roadmapSubMilestoneDoneStatus: '已完成',
-      roadmapSubMilestonesEmpty: '该阶段暂未添加子任务。',
+      roadmapSubMilestonesEmpty: '暂无子任务或交付物，可在下方添加以追踪细粒度进度。',
       roadmapFilterDropdownAria: '里程碑状态筛选下拉菜单',
       roadmapFilterCustom: '自定义',
       roadmapNotePrefix: '进展备注',
@@ -4778,6 +4940,32 @@ export const UI_STRINGS: Record<
       roadmapExportScopeLabel: '导出范围',
       roadmapExportAtLabel: '导出时间',
       roadmapExportMilestonesHeading: '里程碑明细',
+      roadmapStatsSummaryAria: '路线图统计摘要',
+      roadmapStatsTotalLabel: '里程碑总数',
+      roadmapStatsBreakdown: '已完成 {completed} · 进行中 {inProgress} · 计划中 {planned}',
+      roadmapStatsCompletionLabel: '完成率',
+      roadmapStatsWeightedHint: '阶段平均进度 {percent}%',
+      roadmapStatsTimeToCompleteLabel: '预计完成时间',
+      roadmapStatsAllCompleteValue: '已全部完成',
+      roadmapStatsCompletedTargetMeta: '最终目标 {target}',
+      roadmapStatsPendingDateMeta: '目标 {target} · 剩余 {remaining} 项',
+      roadmapVerticalTimelineHeading: '纵向里程碑时间线',
+      roadmapVerticalTimelineAria: '包含完成状态标识与日期标记的纵向里程碑时间线',
+      roadmapVerticalDateMarkerDue: '目标 {date}',
+      roadmapVerticalDateMarkerUpdated: '更新 {date}',
+      roadmapMilestoneDetailsLabel: '详细实现背景',
+      roadmapMilestoneNotesLabel: '里程碑备注',
+      roadmapExpandDetailsAction: '展开详情',
+      roadmapCollapseDetailsAction: '收起',
+      roadmapComposerDetailsLabel: '详细背景说明（可选）',
+      roadmapComposerDetailsPlaceholder: '点击里程碑后展示的架构背景、验证范围等详细说明…',
+      roadmapComposerNotesLabel: '补充备注（可选）',
+      roadmapComposerNotesPlaceholder: '版本要求、基准测试指标或注意事项…',
+      roadmapVerticalSearchPlaceholder: '按名称或状态关键词搜索…',
+      roadmapVerticalSearchAria: '按名称或状态搜索纵向时间线里程碑',
+      roadmapVerticalSearchClear: '清除搜索',
+      roadmapVerticalSearchEmpty: '没有符合搜索条件的里程碑，请尝试其他名称或状态关键词。',
+      roadmapVerticalSearchCount: '{visible} / {total}',
     },
     submit: {
       title: '提交新项目',
@@ -5825,6 +6013,14 @@ export const UI_STRINGS: Record<
       timelineSourceCommit: 'コミット',
       timelineSourceCreator: '作成者ログ',
       timelineSourceCatalog: 'ディレクトリ履歴',
+      timelineDetailsToggleExpand: '詳細を表示',
+      timelineDetailsToggleCollapse: '詳細を閉じる',
+      timelineDetailsContextLabel: 'マイルストーン詳細',
+      timelineNotesLabel: 'メモ',
+      timelineSearchPlaceholder: 'イベント名やステータスで検索...',
+      timelineSearchAria: 'タイムラインイベントを検索',
+      timelineSearchEmptyTitle: '一致するイベントがありません',
+      timelineSearchEmptyBody: '「{query}」に一致するマイルストーンが見つかりません。',
       volatilityTitle: 'Vibe スコア変動率 vs. GitHub スター成長率',
       volatilitySubtitle: 'D3 デュアルトレンド線で Vibe スコアの揺らぎ幅（±σ バンド）と日次スター増加率を比較します。',
       volatilityModePace: '複合トレンド',
@@ -6026,6 +6222,12 @@ export const UI_STRINGS: Record<
       roadmapPriorityLow: '低',
       roadmapCyclePriorityHint: 'クリックで優先度を変更',
       roadmapPriorityAria: '優先度: {priority}',
+      roadmapPriorityLegendLabel: '重要度カラー',
+      roadmapPriorityFilterAll: 'すべて',
+      roadmapPrioritySetAria: '{title}の優先度を{priority}に設定',
+      roadmapPriorityColorGroupAria: '{title}の重要度を選択',
+      roadmapPriorityFilterEmpty: '選択した優先度に一致するマイルストーンはありません。',
+      roadmapPriorityResetFilter: 'すべての優先度を表示',
       roadmapStatusFilterLabel: 'ステータス表示フィルター',
       roadmapShowingCount: '{total}件中 {visible}件表示',
       roadmapShowAllButton: 'すべて表示',
@@ -6048,17 +6250,24 @@ export const UI_STRINGS: Record<
       roadmapCompletionEstimateScheduled: '{target} 目標 · 残り {remaining}件',
       roadmapCompletionEstimateDays: '{target}（約 {days}日）· 残り {remaining}件',
       roadmapTimelineTargetDate: '目標 {date}',
-      roadmapSubMilestonesTitle: 'ステージ別サブマイルストーン',
+      roadmapSubMilestonesTitle: 'サブタスク・成果物',
+      roadmapSubKindLabel: '種別を選択',
+      roadmapSubKindSubtask: 'サブタスク',
+      roadmapSubKindDeliverable: '成果物',
+      roadmapSubDeliverableSpecPlaceholder: '期待される出力・完了条件（任意）…',
+      roadmapSubDeliverablesSummaryBadge: '成果物 {done}/{total}',
+      roadmapSubProgressBarAria: 'ステージ進捗率 {percent}%',
       roadmapPendingTasksBadge: '未完了 {count}',
       roadmapAllSubTasksDone: '全{count}件完了',
       roadmapAddSubMilestonePlaceholder: 'このステージに追加するサブタスクを入力…',
-      roadmapAddSubMilestoneButton: '追加',
-      roadmapSubMilestoneTitleRequired: 'サブタスク名は2文字以上で入力してください。',
+      roadmapAddDeliverablePlaceholder: 'このステージの具体的な成果物を入力…',
+      roadmapAddSubMilestoneButton: '項目を追加',
+      roadmapSubMilestoneTitleRequired: 'タイトルは2文字以上で入力してください。',
       roadmapSubMilestoneToggleAria: 'タスク状態を切り替え: {title}',
       roadmapSubMilestoneDeleteAria: 'サブタスクを削除: {title}',
       roadmapSubMilestonePendingStatus: '未完了',
       roadmapSubMilestoneDoneStatus: '完了',
-      roadmapSubMilestonesEmpty: 'このステージのサブタスクはまだありません。',
+      roadmapSubMilestonesEmpty: 'サブタスクや成果物はまだありません。下から追加して進捗を管理できます。',
       roadmapFilterDropdownAria: 'マイルストーン状態フィルタードロップダウン',
       roadmapFilterCustom: 'カスタム',
       roadmapNotePrefix: '最新ノート',
@@ -6089,6 +6298,32 @@ export const UI_STRINGS: Record<
       roadmapExportScopeLabel: '出力範囲',
       roadmapExportAtLabel: '出力日時',
       roadmapExportMilestonesHeading: 'マイルストーン一覧',
+      roadmapStatsSummaryAria: 'ロードマップ統計サマリー',
+      roadmapStatsTotalLabel: '総マイルストーン',
+      roadmapStatsBreakdown: '完了 {completed} · 進行 {inProgress} · 予定 {planned}',
+      roadmapStatsCompletionLabel: '完了率',
+      roadmapStatsWeightedHint: 'ステージ平均 {percent}%',
+      roadmapStatsTimeToCompleteLabel: '完了見込み期間',
+      roadmapStatsAllCompleteValue: 'すべて完了',
+      roadmapStatsCompletedTargetMeta: '最終目標 {target}',
+      roadmapStatsPendingDateMeta: '目標 {target} · 残り {remaining}件',
+      roadmapVerticalTimelineHeading: '縦型マイルストーンタイムライン',
+      roadmapVerticalTimelineAria: '完了ステータスと日付マーカー付き縦型マイルストーンタイムライン',
+      roadmapVerticalDateMarkerDue: '目標 {date}',
+      roadmapVerticalDateMarkerUpdated: '更新 {date}',
+      roadmapMilestoneDetailsLabel: '詳細コンテキスト',
+      roadmapMilestoneNotesLabel: 'マイルストーンメモ',
+      roadmapExpandDetailsAction: '詳細を見る',
+      roadmapCollapseDetailsAction: '閉じる',
+      roadmapComposerDetailsLabel: '詳細コンテキスト（任意）',
+      roadmapComposerDetailsPlaceholder: 'クリック時に展開される設計背景や検証範囲などの詳細…',
+      roadmapComposerNotesLabel: '補足メモ（任意）',
+      roadmapComposerNotesPlaceholder: '推奨バージョン、ベンチマーク結果、補足メモ…',
+      roadmapVerticalSearchPlaceholder: '名前・ステータスで検索…',
+      roadmapVerticalSearchAria: '縦型タイムラインのマイルストーンを検索',
+      roadmapVerticalSearchClear: '検索をクリア',
+      roadmapVerticalSearchEmpty: '検索条件に一致するマイルストーンがありません。名前やステータスで再試行してください。',
+      roadmapVerticalSearchCount: '{visible} / {total}件',
     },
     submit: {
       title: '新しいプロジェクトを登録',

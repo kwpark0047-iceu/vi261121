@@ -5,6 +5,7 @@ import type {
   RoadmapMilestonePriority,
   RoadmapMilestoneStatus,
   RoadmapSubMilestone,
+  RoadmapSubMilestoneKind,
   RoadmapSubMilestoneStatus,
 } from '../types/vibeatlas';
 import type { MakerVerificationInfo } from './makerVerification';
@@ -13,6 +14,7 @@ import { sanitizeExternalUrl } from './validation';
 export const PROJECT_ROADMAP_STORAGE_KEY = 'vibeatlas_project_roadmaps_v1';
 export const PROJECT_SUB_MILESTONES_STORAGE_KEY = 'vibeatlas_project_roadmap_submilestones_v1';
 export const PROJECT_MILESTONE_NOTES_STORAGE_KEY = 'vibeatlas_project_roadmap_notes_v1';
+export const PROJECT_MILESTONE_PRIORITIES_STORAGE_KEY = 'vibeatlas_project_roadmap_priorities_v1';
 
 export type RoadmapFilterMode = 'all' | RoadmapMilestoneStatus;
 
@@ -60,6 +62,11 @@ export type StoredMilestoneNotesByProject = Record<
   Record<string, StoredMilestoneNoteEntry>
 >;
 
+export type StoredMilestonePrioritiesByProject = Record<
+  string,
+  Record<string, RoadmapMilestonePriority>
+>;
+
 export interface StageSubMilestoneSummary {
   total: number;
   completed: number;
@@ -68,9 +75,18 @@ export interface StageSubMilestoneSummary {
   hasPending: boolean;
 }
 
+export interface StageSubMilestoneBreakdown extends StageSubMilestoneSummary {
+  deliverablesTotal: number;
+  deliverablesCompleted: number;
+  subtasksTotal: number;
+  subtasksCompleted: number;
+}
+
 export interface ResolvedSubMilestoneItem {
   id: string;
   title: string;
+  kind: RoadmapSubMilestoneKind;
+  deliverableSpec?: string;
   status: RoadmapSubMilestoneStatus;
   dependsOn: string[];
   createdAt?: string;
@@ -81,6 +97,8 @@ export interface SubMilestoneDependencyNode {
   id: string;
   stepNumber: number;
   title: string;
+  kind: RoadmapSubMilestoneKind;
+  deliverableSpec?: string;
   status: RoadmapSubMilestoneStatus;
   source: 'curated' | 'maker';
   level: number;
@@ -475,6 +493,103 @@ export function applyRoadmapFilterDropdownSelection(
   return [selection];
 }
 
+const ROADMAP_STATUS_SEARCH_ALIASES: Record<
+  RoadmapMilestoneStatus,
+  ReadonlyArray<string>
+> = {
+  completed: [
+    'completed',
+    'complete',
+    'done',
+    'finished',
+    'shipped',
+    '완료',
+    '已完成',
+    '完了',
+  ],
+  in_progress: [
+    'in_progress',
+    'in progress',
+    'in-progress',
+    'progress',
+    'active',
+    'ongoing',
+    'wip',
+    '진행',
+    '진행중',
+    '진행 중',
+    '进行中',
+    '進行中',
+  ],
+  planned: [
+    'planned',
+    'plan',
+    'upcoming',
+    'pending',
+    'scheduled',
+    'todo',
+    '예정',
+    '예정됨',
+    '已计划',
+    '予定',
+  ],
+};
+
+const ROADMAP_PRIORITY_SEARCH_ALIASES: Record<RoadmapMilestonePriority, ReadonlyArray<string>> = {
+  high: ['high', 'critical', 'urgent', 'p1', '높음', '긴급', '高'],
+  medium: ['medium', 'normal', 'moderate', 'p2', '보통', '중간', '中'],
+  low: ['low', 'minor', 'optional', 'p3', '낮음', '低'],
+};
+
+export function filterRoadmapMilestonesByQuery(
+  milestones: ReadonlyArray<ProjectRoadmapMilestone>,
+  query: string,
+  options: {
+    statusLabels?: Partial<Record<RoadmapMilestoneStatus, string>>;
+    priorityLabels?: Partial<Record<RoadmapMilestonePriority, string>>;
+  } = {}
+): ProjectRoadmapMilestone[] {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) return [...milestones];
+  const tokens = normalized.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return [...milestones];
+
+  return milestones.filter((item) => {
+    const statusLabel = options.statusLabels?.[item.status] ?? '';
+    const statusAliases = ROADMAP_STATUS_SEARCH_ALIASES[item.status] ?? [];
+    const priority = resolveRoadmapMilestonePriority(item);
+    const priorityLabel = options.priorityLabels?.[priority] ?? '';
+    const priorityAliases = ROADMAP_PRIORITY_SEARCH_ALIASES[priority] ?? [];
+    const searchable = [
+      item.title,
+      item.titleKo ?? '',
+      item.category ?? '',
+      item.quarter,
+      item.status,
+      item.status.replace(/_/g, ' '),
+      statusLabel,
+      ...statusAliases,
+      priority,
+      priorityLabel,
+      ...priorityAliases,
+    ]
+      .join(' ')
+      .toLowerCase();
+
+    return tokens.every((token) => searchable.includes(token));
+  });
+}
+
+export function filterRoadmapMilestonesByPriority(
+  milestones: ReadonlyArray<ProjectRoadmapMilestone>,
+  priorityFilter: 'all' | RoadmapMilestonePriority
+): ProjectRoadmapMilestone[] {
+  if (priorityFilter === 'all') return [...milestones];
+  return milestones.filter(
+    (item) => resolveRoadmapMilestonePriority(item) === priorityFilter
+  );
+}
+
 export function getNextRoadmapStatus(
   current: RoadmapMilestoneStatus
 ): RoadmapMilestoneStatus {
@@ -515,6 +630,12 @@ export function toggleSubMilestoneStatus(
   return status === 'completed' ? 'pending' : 'completed';
 }
 
+export function isValidSubMilestoneKind(
+  val: unknown
+): val is RoadmapSubMilestoneKind {
+  return val === 'subtask' || val === 'deliverable';
+}
+
 export function resolveStageSubMilestoneSummary(
   subMilestones?: ReadonlyArray<Pick<RoadmapSubMilestone, 'status'>>
 ): StageSubMilestoneSummary {
@@ -533,6 +654,37 @@ export function resolveStageSubMilestoneSummary(
     pending,
     completionRatioPercent,
     hasPending: pending > 0,
+  };
+}
+
+export function summarizeSubMilestoneBreakdown(
+  subMilestones?: ReadonlyArray<Pick<RoadmapSubMilestone, 'status' | 'kind'>>
+): StageSubMilestoneBreakdown {
+  const list = Array.isArray(subMilestones) ? subMilestones : [];
+  const base = resolveStageSubMilestoneSummary(list);
+  let deliverablesTotal = 0;
+  let deliverablesCompleted = 0;
+  let subtasksTotal = 0;
+  let subtasksCompleted = 0;
+
+  for (const item of list) {
+    const isDeliverable = item.kind === 'deliverable';
+    const isDone = item.status === 'completed';
+    if (isDeliverable) {
+      deliverablesTotal += 1;
+      if (isDone) deliverablesCompleted += 1;
+    } else {
+      subtasksTotal += 1;
+      if (isDone) subtasksCompleted += 1;
+    }
+  }
+
+  return {
+    ...base,
+    deliverablesTotal,
+    deliverablesCompleted,
+    subtasksTotal,
+    subtasksCompleted,
   };
 }
 
@@ -590,17 +742,25 @@ export function resolveLocalizedSubMilestones(
 ): ResolvedSubMilestoneItem[] {
   if (!Array.isArray(subMilestones) || subMilestones.length === 0) return [];
   const cleanDepsMap = sanitizeSubMilestoneDependencies(subMilestones);
-  return subMilestones.map((sub) => ({
-    id: sub.id,
-    title:
-      language === 'ko'
-        ? (sub.titleKo || '').trim() || sub.title
-        : sub.title,
-    status: isValidSubMilestoneStatus(sub.status) ? sub.status : 'pending',
-    dependsOn: cleanDepsMap.get(sub.id) ?? [],
-    createdAt: sub.createdAt,
-    source: sub.source ?? 'maker',
-  }));
+  return subMilestones.map((sub) => {
+    const cleanSpec =
+      typeof sub.deliverableSpec === 'string' && sub.deliverableSpec.trim()
+        ? sub.deliverableSpec.trim().slice(0, 180)
+        : undefined;
+    return {
+      id: sub.id,
+      title:
+        language === 'ko'
+          ? (sub.titleKo || '').trim() || sub.title
+          : sub.title,
+      kind: isValidSubMilestoneKind(sub.kind) ? sub.kind : 'subtask',
+      ...(cleanSpec ? { deliverableSpec: cleanSpec } : {}),
+      status: isValidSubMilestoneStatus(sub.status) ? sub.status : 'pending',
+      dependsOn: cleanDepsMap.get(sub.id) ?? [],
+      createdAt: sub.createdAt,
+      source: sub.source ?? 'maker',
+    };
+  });
 }
 
 export function buildSubMilestoneDependencyGraph(
@@ -683,6 +843,8 @@ export function buildSubMilestoneDependencyGraph(
       id: item.id,
       stepNumber: index + 1,
       title: item.title,
+      kind: item.kind,
+      ...(item.deliverableSpec ? { deliverableSpec: item.deliverableSpec } : {}),
       status: item.status,
       source: item.source,
       level: levelCache.get(item.id) ?? 0,
@@ -930,6 +1092,158 @@ export function resolveRoadmapCompletionEstimate(
   };
 }
 
+export interface RoadmapStatisticsSummary {
+  totalMilestones: number;
+  completedMilestones: number;
+  inProgressMilestones: number;
+  plannedMilestones: number;
+  completionPercent: number;
+  weightedProgressPercent: number;
+  estimate: RoadmapCompletionEstimate;
+  earliestDateLabel: string | null;
+  furthestDateLabel: string | null;
+  dateSpanDays: number | null;
+}
+
+export function buildRoadmapStatisticsSummary(
+  milestones: ReadonlyArray<ProjectRoadmapMilestone>,
+  nowMs: number = Date.now()
+): RoadmapStatisticsSummary {
+  const stats = summarizeRoadmapMilestones(milestones);
+  const estimate = resolveRoadmapCompletionEstimate(milestones, nowMs);
+
+  if (milestones.length === 0) {
+    return {
+      totalMilestones: 0,
+      completedMilestones: 0,
+      inProgressMilestones: 0,
+      plannedMilestones: 0,
+      completionPercent: 0,
+      weightedProgressPercent: 0,
+      estimate,
+      earliestDateLabel: null,
+      furthestDateLabel: null,
+      dateSpanDays: null,
+    };
+  }
+
+  const sorted = sortRoadmapMilestones(milestones);
+  let minStartMs: number | null = null;
+  let maxEndMs: number | null = null;
+  let earliestDateLabel: string | null = null;
+  let furthestDateLabel: string | null = null;
+
+  for (const item of sorted) {
+    const win = resolveMilestoneCompletionWindow(item);
+    const label = win?.targetLabel ?? (item.quarter.trim() || null);
+    if (!earliestDateLabel && label) {
+      earliestDateLabel = label;
+    }
+    if (label) {
+      furthestDateLabel = label;
+    }
+    if (win) {
+      if (minStartMs === null || win.startMs < minStartMs) {
+        minStartMs = win.startMs;
+        if (label) earliestDateLabel = label;
+      }
+      if (maxEndMs === null || win.endMs > maxEndMs) {
+        maxEndMs = win.endMs;
+        if (label) furthestDateLabel = label;
+      }
+    }
+  }
+
+  const dateSpanDays =
+    minStartMs !== null && maxEndMs !== null && maxEndMs >= minStartMs
+      ? Math.max(1, Math.round((maxEndMs - minStartMs) / DAY_MS))
+      : null;
+
+  return {
+    totalMilestones: stats.total,
+    completedMilestones: stats.completed,
+    inProgressMilestones: stats.inProgress,
+    plannedMilestones: stats.planned,
+    completionPercent: stats.completionPercent,
+    weightedProgressPercent: estimate.weightedPercent,
+    estimate,
+    earliestDateLabel,
+    furthestDateLabel,
+    dateSpanDays,
+  };
+}
+
+export function formatRoadmapDurationEstimate(
+  daysRemaining: number | null,
+  language: AppLanguage
+): string {
+  if (daysRemaining === null) {
+    switch (language) {
+      case 'ko':
+        return '일정 미정';
+      case 'zh':
+        return '待定排期';
+      case 'ja':
+        return '時期未定';
+      default:
+        return 'Date TBD';
+    }
+  }
+
+  const days = Math.max(0, Math.round(daysRemaining));
+  if (days === 0) {
+    switch (language) {
+      case 'ko':
+        return '목표 기간 내';
+      case 'zh':
+        return '临近目标日';
+      case 'ja':
+        return '目標期間内';
+      default:
+        return 'Due now';
+    }
+  }
+
+  if (days >= 45) {
+    const months = Math.max(1, Math.round(days / 30));
+    switch (language) {
+      case 'ko':
+        return `약 ${months}개월 (${days}일)`;
+      case 'zh':
+        return `约 ${months} 个月 (${days}天)`;
+      case 'ja':
+        return `約 ${months}か月 (${days}日)`;
+      default:
+        return `~${months} mo (${days}d)`;
+    }
+  }
+
+  if (days >= 14) {
+    const weeks = Math.max(2, Math.round(days / 7));
+    switch (language) {
+      case 'ko':
+        return `약 ${weeks}주 (${days}일)`;
+      case 'zh':
+        return `约 ${weeks} 周 (${days}天)`;
+      case 'ja':
+        return `約 ${weeks}週間 (${days}日)`;
+      default:
+        return `~${weeks} wks (${days}d)`;
+    }
+  }
+
+  switch (language) {
+    case 'ko':
+      return `${days}일 남음`;
+    case 'zh':
+      return `剩余 ${days} 天`;
+    case 'ja':
+      return `残り ${days}日`;
+    default:
+      return `${days}d left`;
+  }
+}
+
 export type RoadmapTimelineConnectorState = 'completed' | 'active' | 'upcoming' | 'none';
 
 export interface RoadmapTimelineNode {
@@ -946,6 +1260,8 @@ export interface RoadmapTimelineNode {
   daysUntilTarget: number | null;
   connectorAfter: RoadmapTimelineConnectorState;
   description: string;
+  details?: string;
+  notes?: string;
   updateNote: string;
   updatedAt: string | null;
   isExplicitNote: boolean;
@@ -984,6 +1300,10 @@ export function resolveRoadmapMilestoneAchievements(
     | 'titleKo'
     | 'summary'
     | 'summaryKo'
+    | 'details'
+    | 'detailsKo'
+    | 'notes'
+    | 'notesKo'
     | 'updateNote'
     | 'updateNoteKo'
     | 'achievements'
@@ -1060,6 +1380,8 @@ export function buildRoadmapTimelineNodes(
         nextMilestone?.status
       ),
       description: context.description,
+      ...(context.details ? { details: context.details } : {}),
+      ...(context.notes ? { notes: context.notes } : {}),
       updateNote: context.updateNote,
       updatedAt: context.updatedAt,
       isExplicitNote: context.isExplicitNote,
@@ -1076,26 +1398,42 @@ export function buildRoadmapTimelineNodes(
 export function resolveRoadmapMilestoneText(
   milestone: Pick<
     ProjectRoadmapMilestone,
-    'title' | 'titleKo' | 'summary' | 'summaryKo' | 'updateNote' | 'updateNoteKo'
+    | 'title'
+    | 'titleKo'
+    | 'summary'
+    | 'summaryKo'
+    | 'details'
+    | 'detailsKo'
+    | 'notes'
+    | 'notesKo'
+    | 'updateNote'
+    | 'updateNoteKo'
   >,
   language: AppLanguage
-): { title: string; summary: string; updateNote: string } {
+): { title: string; summary: string; details: string; notes: string; updateNote: string } {
   if (language === 'ko') {
     return {
       title: (milestone.titleKo || '').trim() || milestone.title,
       summary: (milestone.summaryKo || '').trim() || milestone.summary,
+      details: (milestone.detailsKo || '').trim() || (milestone.details || '').trim(),
+      notes: (milestone.notesKo || '').trim() || (milestone.notes || '').trim(),
       updateNote: (milestone.updateNoteKo || '').trim() || (milestone.updateNote || '').trim(),
     };
   }
   return {
     title: milestone.title,
     summary: milestone.summary,
+    details: (milestone.details || '').trim(),
+    notes: (milestone.notes || '').trim(),
     updateNote: (milestone.updateNote || '').trim(),
   };
 }
 
 export interface ResolvedRoadmapMilestoneContext {
   description: string;
+  details: string;
+  notes: string;
+  hasCustomNotesOrDetails: boolean;
   updateNote: string;
   updatedAt: string | null;
   isExplicitNote: boolean;
@@ -1146,6 +1484,10 @@ export function resolveRoadmapMilestoneContext(
     | 'titleKo'
     | 'summary'
     | 'summaryKo'
+    | 'details'
+    | 'detailsKo'
+    | 'notes'
+    | 'notesKo'
     | 'updateNote'
     | 'updateNoteKo'
     | 'updatedAt'
@@ -1166,6 +1508,9 @@ export function resolveRoadmapMilestoneContext(
 
   return {
     description: text.summary,
+    details: text.details,
+    notes: text.notes,
+    hasCustomNotesOrDetails: Boolean(text.details || text.notes),
     updateNote: explicitNote || fallbackNote,
     updatedAt: milestone.updatedAt || milestone.targetDate || null,
     isExplicitNote: Boolean(explicitNote),
@@ -1192,6 +1537,7 @@ export function resolveProjectRoadmap(
     customMilestones?: ReadonlyArray<ProjectRoadmapMilestone>;
     customSubMilestones?: Record<string, ReadonlyArray<RoadmapSubMilestone>>;
     customMilestoneNotes?: Record<string, StoredMilestoneNoteEntry>;
+    customPriorities?: Record<string, RoadmapMilestonePriority>;
   } = {}
 ): ResolvedProjectRoadmap {
   const eligibility = isProjectRoadmapEligible(project, options.makerVerification);
@@ -1236,9 +1582,11 @@ export function resolveProjectRoadmap(
 
   const customSubMap = options.customSubMilestones ?? {};
   const customNoteMap = options.customMilestoneNotes ?? {};
+  const customPriorityMap = options.customPriorities ?? {};
   const baseList = rawBaseList.map((item) => {
     const mergedSubs = mergeStageSubMilestones(item.subMilestones, customSubMap[item.id]);
     const customNote = customNoteMap[item.id];
+    const customPriority = customPriorityMap[item.id];
     const nextItem: ProjectRoadmapMilestone =
       mergedSubs.length > 0 ? { ...item, subMilestones: mergedSubs } : { ...item };
 
@@ -1249,6 +1597,10 @@ export function resolveProjectRoadmap(
       if (customNote.updatedAt.trim()) {
         nextItem.updatedAt = customNote.updatedAt.trim().slice(0, 24);
       }
+    }
+
+    if (isValidMilestonePriority(customPriority)) {
+      nextItem.priority = customPriority;
     }
 
     return nextItem;
@@ -1308,6 +1660,22 @@ export function loadStoredProjectRoadmaps(
             typeof item.summaryKo === 'string' && item.summaryKo.trim()
               ? item.summaryKo.trim().slice(0, 400)
               : undefined,
+          details:
+            typeof item.details === 'string' && item.details.trim()
+              ? item.details.trim().slice(0, 1200)
+              : undefined,
+          detailsKo:
+            typeof item.detailsKo === 'string' && item.detailsKo.trim()
+              ? item.detailsKo.trim().slice(0, 1200)
+              : undefined,
+          notes:
+            typeof item.notes === 'string' && item.notes.trim()
+              ? item.notes.trim().slice(0, 800)
+              : undefined,
+          notesKo:
+            typeof item.notesKo === 'string' && item.notesKo.trim()
+              ? item.notesKo.trim().slice(0, 800)
+              : undefined,
           updateNote:
             typeof item.updateNote === 'string' && item.updateNote.trim()
               ? item.updateNote.trim().slice(0, 300)
@@ -1360,6 +1728,8 @@ export function saveStoredProjectRoadmaps(
 export interface AddRoadmapMilestoneInput {
   title: string;
   summary: string;
+  details?: string;
+  notes?: string;
   updateNote?: string;
   quarter: string;
   status: RoadmapMilestoneStatus;
@@ -1387,6 +1757,12 @@ export function validateRoadmapMilestoneInput(input: AddRoadmapMilestoneInput): 
     safeUrl = cleaned;
   }
 
+  const trimmedDetails = input.details?.trim()
+    ? input.details.trim().slice(0, 1200)
+    : undefined;
+  const trimmedNotes = input.notes?.trim()
+    ? input.notes.trim().slice(0, 800)
+    : undefined;
   const trimmedNote = input.updateNote?.trim()
     ? input.updateNote.trim().slice(0, 300)
     : undefined;
@@ -1396,6 +1772,8 @@ export function validateRoadmapMilestoneInput(input: AddRoadmapMilestoneInput): 
     sanitized: {
       title: title.slice(0, 120),
       summary: input.summary.trim().slice(0, 400),
+      ...(trimmedDetails ? { details: trimmedDetails } : {}),
+      ...(trimmedNotes ? { notes: trimmedNotes } : {}),
       updateNote: trimmedNote,
       updatedAt: trimmedNote ? new Date().toISOString().slice(0, 10) : undefined,
       quarter: (input.quarter.trim() || '2027 Q1').slice(0, 24),
@@ -1412,6 +1790,8 @@ export function validateRoadmapMilestoneInput(input: AddRoadmapMilestoneInput): 
 
 export function validateSubMilestoneInput(input: {
   title: string;
+  kind?: RoadmapSubMilestoneKind;
+  deliverableSpec?: string;
   dependsOn?: ReadonlyArray<string>;
 }): {
   valid: boolean;
@@ -1422,6 +1802,13 @@ export function validateSubMilestoneInput(input: {
   if (title.length < 2) {
     return { valid: false, errorKey: 'title_required' };
   }
+  const kind: RoadmapSubMilestoneKind = isValidSubMilestoneKind(input.kind)
+    ? input.kind
+    : 'subtask';
+  const cleanSpec =
+    typeof input.deliverableSpec === 'string' && input.deliverableSpec.trim()
+      ? input.deliverableSpec.trim().slice(0, 180)
+      : undefined;
   const cleanDependsOn = Array.isArray(input.dependsOn)
     ? Array.from(
         new Set(
@@ -1436,6 +1823,8 @@ export function validateSubMilestoneInput(input: {
     valid: true,
     sanitized: {
       title: title.slice(0, 120),
+      kind,
+      ...(cleanSpec ? { deliverableSpec: cleanSpec } : {}),
       status: 'pending',
       ...(cleanDependsOn.length > 0 ? { dependsOn: cleanDependsOn } : {}),
       createdAt: new Date().toISOString().slice(0, 10),
@@ -1484,6 +1873,10 @@ export function loadStoredSubMilestones(
                 )
               )
             : [];
+          const cleanSpec =
+            typeof item.deliverableSpec === 'string' && item.deliverableSpec.trim()
+              ? item.deliverableSpec.trim().slice(0, 180)
+              : undefined;
           validSubs.push({
             id: cleanId,
             title: title.slice(0, 120),
@@ -1491,6 +1884,8 @@ export function loadStoredSubMilestones(
               typeof item.titleKo === 'string' && item.titleKo.trim()
                 ? item.titleKo.trim().slice(0, 120)
                 : undefined,
+            kind: isValidSubMilestoneKind(item.kind) ? item.kind : 'subtask',
+            ...(cleanSpec ? { deliverableSpec: cleanSpec } : {}),
             status: item.status,
             ...(dependsOn.length > 0 ? { dependsOn } : {}),
             createdAt:
@@ -1606,3 +2001,51 @@ export function saveStoredMilestoneNotes(
     // Ignore storage quota errors
   }
 }
+
+export function loadStoredMilestonePriorities(
+  storage?: Pick<Storage, 'getItem'> | null
+): StoredMilestonePrioritiesByProject {
+  const target =
+    storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  if (!target) return {};
+  try {
+    const raw = target.getItem(PROJECT_MILESTONE_PRIORITIES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+
+    const clean: StoredMilestonePrioritiesByProject = {};
+    for (const [projectId, stageMap] of Object.entries(
+      parsed as Record<string, unknown>
+    )) {
+      if (!stageMap || typeof stageMap !== 'object' || Array.isArray(stageMap)) continue;
+      const cleanStages: Record<string, RoadmapMilestonePriority> = {};
+      for (const [milestoneId, val] of Object.entries(stageMap as Record<string, unknown>)) {
+        if (isValidMilestonePriority(val)) {
+          cleanStages[milestoneId] = val;
+        }
+      }
+      if (Object.keys(cleanStages).length > 0) {
+        clean[projectId] = cleanStages;
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+export function saveStoredMilestonePriorities(
+  map: StoredMilestonePrioritiesByProject,
+  storage?: Pick<Storage, 'setItem'> | null
+): void {
+  const target =
+    storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  if (!target) return;
+  try {
+    target.setItem(PROJECT_MILESTONE_PRIORITIES_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+

@@ -11,6 +11,8 @@ import {
   computeGapDaysBetweenEntries,
   computeTimelineCadence,
   filterTimelineEntries,
+  filterTimelineEntriesByQuery,
+  resolveTimelineEntryDetails,
   summarizeTimelineCounts,
 } from './projectTimeline';
 import { validateMilestoneLogInput } from './validation';
@@ -249,3 +251,97 @@ test('validateMilestoneLogInput enforces bounds and blocks javascript: URLs', ()
   );
   assert.equal(ok.success, true);
 });
+
+test('buildTimelineEntries and resolveTimelineEntryDetails preserve optional details and notes for expandable rows', () => {
+  const longReleaseBody = 'Line overview. '.repeat(25);
+  const entries = buildTimelineEntries({
+    project: SAMPLE_PROJECT,
+    makerVerification: { isClaimedByMaker: false, matchedClaim: null },
+    language: 'en',
+    githubMilestones: {
+      repo: 'acme/alpha-agent',
+      fetchedAt: '2026-11-20T09:00:00.000Z',
+      releases: [
+        {
+          id: '202',
+          tagName: 'v1.3.0',
+          name: 'v1.3.0',
+          bodySummary: longReleaseBody,
+          htmlUrl: 'https://github.com/acme/alpha-agent/releases/tag/v1.3.0',
+          publishedAtIso: '2026-11-20T09:00:00.000Z',
+          prerelease: false,
+          authorLogin: 'minjun',
+        },
+      ],
+      commits: SAMPLE_GH_MILESTONES.commits,
+    },
+    creatorMilestones: [
+      {
+        ...SAMPLE_CREATOR_LOGS[0]!,
+        details: 'Edge workers now fail over automatically between ICN and NRT.',
+        notes: 'Requires worker runtime >= 2.4.',
+      },
+    ],
+  });
+
+  const releaseEntry = entries.find((e) => e.id === 'gh_rel_202');
+  assert.ok(releaseEntry);
+  const relCtx = resolveTimelineEntryDetails(releaseEntry!);
+  assert.equal(relCtx.hasExpandableContext, true);
+  assert.ok(relCtx.notes.length > (releaseEntry?.summary.length ?? 0));
+
+  const creatorEntry = entries.find((e) => e.id === 'cr_ms-1');
+  assert.ok(creatorEntry);
+  const creatorCtx = resolveTimelineEntryDetails(creatorEntry!);
+  assert.equal(creatorCtx.hasExpandableContext, true);
+  assert.equal(
+    creatorCtx.details,
+    'Edge workers now fail over automatically between ICN and NRT.'
+  );
+  assert.equal(creatorCtx.notes, 'Requires worker runtime >= 2.4.');
+
+  const commitEntry = entries.find((e) => e.id === 'gh_cmt_abcdef1234567890');
+  assert.ok(commitEntry);
+  const commitCtx = resolveTimelineEntryDetails(commitEntry!);
+  assert.equal(commitCtx.hasExpandableContext, false);
+});
+
+test('filterTimelineEntriesByQuery matches titles, version tags, and source/status keywords', () => {
+  const entries = buildTimelineEntries({
+    project: SAMPLE_PROJECT,
+    makerVerification: {
+      isClaimedByMaker: true,
+      matchedClaim: {
+        id: 'claim-1',
+        projectId: SAMPLE_PROJECT.id,
+        projectSlug: SAMPLE_PROJECT.slug,
+        claimantUid: 'u1',
+        verificationMethod: 'github_repo',
+        proofNote: 'Verified owner',
+        status: 'approved',
+        createdAtIso: '2026-11-15T10:00:00.000Z',
+      },
+    },
+    language: 'en',
+    githubMilestones: SAMPLE_GH_MILESTONES,
+    creatorMilestones: SAMPLE_CREATOR_LOGS,
+  });
+
+  assert.equal(filterTimelineEntriesByQuery(entries, '').length, entries.length);
+
+  const byVersion = filterTimelineEntriesByQuery(entries, 'v1.2.0');
+  assert.deepEqual(
+    byVersion.map((e) => e.id),
+    ['gh_rel_101']
+  );
+
+  const byVerifiedKeyword = filterTimelineEntriesByQuery(entries, 'verified');
+  assert.equal(byVerifiedKeyword.some((e) => e.id === `cat_verified_${SAMPLE_PROJECT.id}`), true);
+
+  const byCommitKeyword = filterTimelineEntriesByQuery(entries, 'commit');
+  assert.equal(byCommitKeyword.every((e) => e.source === 'github_commit'), true);
+  assert.equal(byCommitKeyword.length, 2);
+
+  assert.deepEqual(filterTimelineEntriesByQuery(entries, 'no-such-match'), []);
+});
+
