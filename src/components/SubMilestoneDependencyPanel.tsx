@@ -9,7 +9,6 @@ import {
 } from 'react';
 import {
   ArrowRight,
-  Check,
   CheckCircle2,
   CircleDashed,
   GitBranch,
@@ -251,7 +250,7 @@ export function SubMilestoneDependencyPanel({
       className={
         variant === 'timeline'
           ? 'mt-3 rounded-md border border-slate-200/80 bg-white/80 p-2.5 dark:border-slate-800 dark:bg-slate-950/60'
-          : 'rounded-md border border-slate-200/80 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950/60'
+          : 'rounded-md border border-slate-200/80 bg-white px-2.5 py-2 sm:px-3 sm:py-2.5 dark:border-slate-800 dark:bg-slate-950/60'
       }
     >
       {/* Header */}
@@ -276,7 +275,7 @@ export function SubMilestoneDependencyPanel({
           {subSummary.deliverablesTotal > 0 && (
             <span
               data-testid={`${testIdPrefix}-deliverables-summary`}
-              className="inline-flex items-center gap-1 rounded-[4px] border border-indigo-200/80 bg-indigo-50/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-indigo-700 dark:border-indigo-800/80 dark:bg-indigo-950/60 dark:text-indigo-300"
+              className="inline-flex items-center gap-1 rounded-[4px] border border-indigo-200/80 bg-indigo-50/80 px-1.5 py-0.5 text-[10px] font-semibold tracking-[0.01em] text-indigo-700 dark:border-indigo-800/80 dark:bg-indigo-950/60 dark:text-indigo-300"
             >
               <Package className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
               <span>
@@ -586,27 +585,26 @@ export function SubMilestoneDependencyPanel({
               >
                 <div className="flex min-w-0 flex-1 items-start gap-2">
                   {canModifySubTasks && onToggleSubMilestone ? (
-                    <button
-                      type="button"
-                      data-testid={`${testIdPrefix}-toggle`}
-                      aria-label={copy.roadmapSubMilestoneToggleAria.replace('{title}', sub.title)}
-                      onClick={() => onToggleSubMilestone(milestoneId, sub.id)}
-                      className={`mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
-                        isDone
-                          ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-slate-950'
-                          : sub.isBlocked
-                            ? 'border-amber-400 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-500 dark:bg-amber-950/60 dark:text-amber-300'
-                            : 'border-blue-500 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:border-sky-400 dark:bg-sky-950/60 dark:text-sky-300'
-                      }`}
+                    <label
+                      title={copy.roadmapSubMilestoneToggleAria.replace('{title}', sub.title)}
+                      className="mt-0.5 inline-flex shrink-0 cursor-pointer items-center justify-center rounded p-1 -m-1 transition-colors hover:bg-slate-200/60 dark:hover:bg-slate-800/70"
                     >
-                      {isDone ? (
-                        <Check className="h-3 w-3 stroke-[2.75]" aria-hidden="true" />
-                      ) : sub.isBlocked ? (
-                        <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-                      ) : (
-                        <CircleDashed className="h-2.5 w-2.5" aria-hidden="true" />
-                      )}
-                    </button>
+                      <input
+                        type="checkbox"
+                        data-testid={`${testIdPrefix}-toggle`}
+                        data-sub-id={sub.id}
+                        checked={isDone}
+                        aria-label={copy.roadmapSubMilestoneToggleAria.replace('{title}', sub.title)}
+                        onChange={() => onToggleSubMilestone(milestoneId, sub.id)}
+                        className={`h-4 w-4 cursor-pointer rounded border-slate-300 focus-visible:outline-none focus-visible:ring-2 dark:border-slate-600 dark:bg-slate-900 ${
+                          isDone
+                            ? 'text-emerald-600 accent-emerald-600 focus-visible:ring-emerald-500 dark:accent-emerald-500'
+                            : sub.isBlocked
+                              ? 'text-amber-600 accent-amber-600 focus-visible:ring-amber-500 dark:accent-amber-500'
+                              : 'text-blue-600 accent-blue-600 focus-visible:ring-blue-500 dark:accent-sky-400'
+                        }`}
+                      />
+                    </label>
                   ) : isDone ? (
                     <CheckCircle2
                       className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
@@ -641,7 +639,7 @@ export function SubMilestoneDependencyPanel({
                       )}
 
                       <span
-                        className={`min-w-0 break-words ${
+                        className={`min-w-0 basis-full break-words sm:basis-auto ${
                           isDone
                             ? 'text-slate-400 line-through dark:text-slate-500'
                             : 'font-medium text-slate-800 dark:text-slate-100'
@@ -716,7 +714,7 @@ export function SubMilestoneDependencyPanel({
           onSubmit={handleSubmit}
           className="mt-2.5 space-y-2 border-t border-slate-100 pt-2.5 dark:border-slate-800"
         >
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
             <div
               role="group"
               aria-label={copy.roadmapSubKindLabel}
@@ -751,9 +749,34 @@ export function SubMilestoneDependencyPanel({
               </button>
             </div>
 
+            {graph.nodes.length > 0 && (
+              <select
+                aria-label={copy.roadmapSubDependencySelectLabel}
+                data-testid={`${testIdPrefix}-dependency-select`}
+                value={selectedPrereqId}
+                onChange={(e) => setSelectedPrereqId(e.target.value)}
+                className="max-w-full shrink-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] text-slate-700 focus:border-blue-500 focus:outline-none sm:max-w-[220px] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <option value="">{copy.roadmapSubDependencyNoneOption}</option>
+                {graph.nodes.map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>
+                    #{String(candidate.stepNumber).padStart(2, '0')} · {candidate.title}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
             <input
+              id={variant === 'list' ? `roadmap-submilestone-input-${milestoneId}` : undefined}
               type="text"
               data-testid={`${testIdPrefix}-input`}
+              aria-label={
+                selectedKind === 'deliverable'
+                  ? copy.roadmapAddDeliverablePlaceholder
+                  : copy.roadmapAddSubMilestonePlaceholder
+              }
               maxLength={120}
               value={newTitle}
               onChange={(e) => {
@@ -765,30 +788,13 @@ export function SubMilestoneDependencyPanel({
                   ? copy.roadmapAddDeliverablePlaceholder
                   : copy.roadmapAddSubMilestonePlaceholder
               }
-              className="min-w-[140px] flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none sm:min-w-[180px] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="w-full min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none sm:py-1 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
-
-            {graph.nodes.length > 0 && (
-              <select
-                aria-label={copy.roadmapSubDependencySelectLabel}
-                data-testid={`${testIdPrefix}-dependency-select`}
-                value={selectedPrereqId}
-                onChange={(e) => setSelectedPrereqId(e.target.value)}
-                className="max-w-[180px] shrink-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-              >
-                <option value="">{copy.roadmapSubDependencyNoneOption}</option>
-                {graph.nodes.map((candidate) => (
-                  <option key={candidate.id} value={candidate.id}>
-                    #{String(candidate.stepNumber).padStart(2, '0')} · {candidate.title}
-                  </option>
-                ))}
-              </select>
-            )}
 
             <button
               type="submit"
               data-testid={`${testIdPrefix}-submit`}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200"
+              className="inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 sm:py-1 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200"
             >
               <Plus className="h-3 w-3" aria-hidden="true" />
               <span>{copy.roadmapAddSubMilestoneButton}</span>
@@ -799,6 +805,7 @@ export function SubMilestoneDependencyPanel({
             <input
               type="text"
               data-testid={`${testIdPrefix}-spec-input`}
+              aria-label={copy.roadmapSubDeliverableSpecPlaceholder}
               maxLength={180}
               value={newDeliverableSpec}
               onChange={(e) => setNewDeliverableSpec(e.target.value)}

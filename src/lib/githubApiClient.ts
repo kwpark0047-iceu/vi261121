@@ -182,10 +182,19 @@ export async function readJsonResponseSafely<T>(resp: Response): Promise<SafeJso
   }
 }
 
-function readClientCache<T>(cacheKey: string): StoredCachePayload<T> | null {
-  if (typeof localStorage === 'undefined') return null;
+function getSafeLocalStorage(): Storage | null {
   try {
-    const raw = localStorage.getItem(`${STORAGE_PREFIX}${cacheKey}`);
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function readClientCache<T>(cacheKey: string): StoredCachePayload<T> | null {
+  const storage = getSafeLocalStorage();
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(`${STORAGE_PREFIX}${cacheKey}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredCachePayload<T>>;
     if (
@@ -207,14 +216,15 @@ function readClientCache<T>(cacheKey: string): StoredCachePayload<T> | null {
 }
 
 function writeClientCache<T>(cacheKey: string, fetchedAt: string, items: T[]): void {
-  if (typeof localStorage === 'undefined' || items.length === 0) return;
+  const storage = getSafeLocalStorage();
+  if (!storage || items.length === 0) return;
   try {
     const payload: StoredCachePayload<T> = {
       expiresAt: Date.now() + CACHE_TTL_MS,
       fetchedAt,
       items,
     };
-    localStorage.setItem(`${STORAGE_PREFIX}${cacheKey}`, JSON.stringify(payload));
+    storage.setItem(`${STORAGE_PREFIX}${cacheKey}`, JSON.stringify(payload));
   } catch {
     // Non-fatal if storage quota exceeded or disabled
   }
@@ -227,9 +237,10 @@ interface StoredObjectCachePayload<T> {
 }
 
 function readClientObjectCache<T>(cacheKey: string): StoredObjectCachePayload<T> | null {
-  if (typeof localStorage === 'undefined') return null;
+  const storage = getSafeLocalStorage();
+  if (!storage) return null;
   try {
-    const raw = localStorage.getItem(`${STORAGE_OBJECT_PREFIX}${cacheKey}`);
+    const raw = storage.getItem(`${STORAGE_OBJECT_PREFIX}${cacheKey}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredObjectCachePayload<T>>;
     if (
@@ -251,23 +262,25 @@ function readClientObjectCache<T>(cacheKey: string): StoredObjectCachePayload<T>
 }
 
 function writeClientObjectCache<T>(cacheKey: string, fetchedAt: string, value: T): void {
-  if (typeof localStorage === 'undefined') return;
+  const storage = getSafeLocalStorage();
+  if (!storage) return;
   try {
     const payload: StoredObjectCachePayload<T> = {
       expiresAt: Date.now() + CACHE_TTL_MS,
       fetchedAt,
       value,
     };
-    localStorage.setItem(`${STORAGE_OBJECT_PREFIX}${cacheKey}`, JSON.stringify(payload));
+    storage.setItem(`${STORAGE_OBJECT_PREFIX}${cacheKey}`, JSON.stringify(payload));
   } catch {
     // Non-fatal if storage quota exceeded or disabled
   }
 }
 
 function readClientAiHistory(): Record<string, Record<string, number>> {
-  if (typeof localStorage === 'undefined') return {};
+  const storage = getSafeLocalStorage();
+  if (!storage) return {};
   try {
-    const raw = localStorage.getItem(STORAGE_HISTORY_KEY);
+    const raw = storage.getItem(STORAGE_HISTORY_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
@@ -280,10 +293,11 @@ function readClientAiHistory(): Record<string, Record<string, number>> {
 }
 
 function writeClientAiHistory(history: Record<string, Record<string, number>>): void {
-  if (typeof localStorage === 'undefined') return;
+  const storage = getSafeLocalStorage();
+  if (!storage) return;
   try {
     const entries = Object.entries(history).slice(-120);
-    localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(Object.fromEntries(entries)));
+    storage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(Object.fromEntries(entries)));
   } catch {
     // Ignore storage errors
   }
@@ -291,9 +305,10 @@ function writeClientAiHistory(history: Record<string, Record<string, number>>): 
 
 export function resetGitHubClientRateLimitForTesting(): void {
   inMemoryRateLimitUntilMs = 0;
-  if (typeof localStorage !== 'undefined') {
+  const storage = getSafeLocalStorage();
+  if (storage) {
     try {
-      localStorage.removeItem(STORAGE_RATE_LIMIT_KEY);
+      storage.removeItem(STORAGE_RATE_LIMIT_KEY);
     } catch {
       // Ignore storage errors
     }
@@ -305,9 +320,10 @@ function getActiveRateLimitCooldown(nowMs: number = Date.now()): {
   resetAtIso: string | null;
 } {
   let untilMs = inMemoryRateLimitUntilMs;
-  if (typeof localStorage !== 'undefined') {
+  const storage = getSafeLocalStorage();
+  if (storage) {
     try {
-      const raw = localStorage.getItem(STORAGE_RATE_LIMIT_KEY);
+      const raw = storage.getItem(STORAGE_RATE_LIMIT_KEY);
       if (raw) {
         const parsed = Number(raw);
         if (Number.isFinite(parsed) && parsed > untilMs) {
@@ -339,9 +355,10 @@ function markRateLimitCooldown(resetAtIso: string | null, fallbackMinutes = 2): 
   if (targetMs > inMemoryRateLimitUntilMs) {
     inMemoryRateLimitUntilMs = targetMs;
   }
-  if (typeof localStorage !== 'undefined') {
+  const storage = getSafeLocalStorage();
+  if (storage) {
     try {
-      localStorage.setItem(STORAGE_RATE_LIMIT_KEY, String(inMemoryRateLimitUntilMs));
+      storage.setItem(STORAGE_RATE_LIMIT_KEY, String(inMemoryRateLimitUntilMs));
     } catch {
       // Ignore storage errors
     }

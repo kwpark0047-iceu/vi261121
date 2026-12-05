@@ -1,5 +1,5 @@
 import type { CatalogProject } from '../types/vibeatlas';
-import { loadStarSnapshots, STAR_SNAPSHOTS_STORAGE_KEY } from './starHistory';
+import { loadStarSnapshots, STAR_SNAPSHOTS_STORAGE_KEY } from './starHistory.ts';
 
 export interface TrendingProjectInfo {
   rank: number;
@@ -27,12 +27,21 @@ function parseIsoDayMs(dayStr: string): number | null {
   return Number.isNaN(parsed) ? null : parsed;
 }
 
-export function loadAllStarSnapshots(
-  storage: Storage | null | undefined = typeof window !== 'undefined' ? window.localStorage : null
-): Record<string, Record<string, number>> {
-  if (!storage) return {};
+function resolveSafeTrendingStorage(): Storage | null {
   try {
-    const raw = storage.getItem(STAR_SNAPSHOTS_STORAGE_KEY);
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadAllStarSnapshots(
+  storage?: Storage | null
+): Record<string, Record<string, number>> {
+  const target = storage === undefined ? resolveSafeTrendingStorage() : storage;
+  if (!target) return {};
+  try {
+    const raw = target.getItem(STAR_SNAPSHOTS_STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== 'object') return {};

@@ -13,14 +13,21 @@ export function parseTimestampMs(iso: string): number {
   return Number.isFinite(ms) ? ms : 0;
 }
 
-export function loadLocalProjectActivities(
-  storage: Pick<Storage, 'getItem'> | null | undefined = typeof localStorage !== 'undefined'
-    ? localStorage
-    : null
-): ProjectActivityRecord[] {
-  if (!storage) return [];
+function resolveSafeLocalStorage(): Storage | null {
   try {
-    const raw = storage.getItem(LOCAL_ACTIVITY_STORAGE_KEY);
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadLocalProjectActivities(
+  storage?: Pick<Storage, 'getItem'> | null
+): ProjectActivityRecord[] {
+  const target = storage === undefined ? resolveSafeLocalStorage() : storage;
+  if (!target) return [];
+  try {
+    const raw = target.getItem(LOCAL_ACTIVITY_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
@@ -57,17 +64,16 @@ export function loadLocalProjectActivities(
 
 function saveLocalProjectActivities(
   list: ProjectActivityRecord[],
-  storage: Pick<Storage, 'setItem'> | null | undefined = typeof localStorage !== 'undefined'
-    ? localStorage
-    : null
+  storage?: Pick<Storage, 'setItem'> | null
 ): void {
-  if (!storage) return;
+  const target = storage === undefined ? resolveSafeLocalStorage() : storage;
+  if (!target) return;
   try {
     const bounded = list
       .slice()
       .sort((a, b) => parseTimestampMs(b.createdAtIso) - parseTimestampMs(a.createdAtIso))
       .slice(0, MAX_LOCAL_ACTIVITY_ENTRIES);
-    storage.setItem(LOCAL_ACTIVITY_STORAGE_KEY, JSON.stringify(bounded));
+    target.setItem(LOCAL_ACTIVITY_STORAGE_KEY, JSON.stringify(bounded));
   } catch {
     // Ignore storage quota errors cleanly
   }
@@ -75,24 +81,22 @@ function saveLocalProjectActivities(
 
 export function recordLocalProjectActivity(
   entry: Omit<ProjectActivityRecord, 'source'>,
-  storage: Pick<Storage, 'getItem' | 'setItem'> | null | undefined = typeof localStorage !== 'undefined'
-    ? localStorage
-    : null
+  storage?: Pick<Storage, 'getItem' | 'setItem'> | null
 ): ProjectActivityRecord[] {
-  const current = loadLocalProjectActivities(storage).filter((item) => item.id !== entry.id);
+  const target = storage === undefined ? resolveSafeLocalStorage() : storage;
+  const current = loadLocalProjectActivities(target).filter((item) => item.id !== entry.id);
   const next: ProjectActivityRecord[] = [{ ...entry, source: 'local' }, ...current];
-  saveLocalProjectActivities(next, storage);
+  saveLocalProjectActivities(next, target);
   return next;
 }
 
 export function removeLocalProjectActivity(
   params: { projectId: string; type: 'like' | 'bookmark'; actorUid?: string },
-  storage: Pick<Storage, 'getItem' | 'setItem'> | null | undefined = typeof localStorage !== 'undefined'
-    ? localStorage
-    : null
+  storage?: Pick<Storage, 'getItem' | 'setItem'> | null
 ): ProjectActivityRecord[] {
+  const target = storage === undefined ? resolveSafeLocalStorage() : storage;
   const actorTarget = params.actorUid || 'guest';
-  const current = loadLocalProjectActivities(storage);
+  const current = loadLocalProjectActivities(target);
   const next = current.filter(
     (item) =>
       !(
@@ -101,7 +105,7 @@ export function removeLocalProjectActivity(
         item.actorUid === actorTarget
       )
   );
-  saveLocalProjectActivities(next, storage);
+  saveLocalProjectActivities(next, target);
   return next;
 }
 

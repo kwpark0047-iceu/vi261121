@@ -1,4 +1,4 @@
-import { isSafeThumbnailUrl, sanitizeExternalUrl } from './validation';
+import { isSafeThumbnailUrl, sanitizeExternalUrl } from './validation.ts';
 
 export { isSafeThumbnailUrl };
 

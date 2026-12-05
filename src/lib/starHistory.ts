@@ -35,13 +35,22 @@ function toIsoDateDay(isoTimestamp: string): string | null {
   return parsed.toISOString().slice(0, 10);
 }
 
+function resolveSafeStarStorage(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
 export function loadStarSnapshots(
   githubRepo: string,
-  storage: Storage | null | undefined = typeof window !== 'undefined' ? window.localStorage : null
+  storage?: Storage | null
 ): Record<string, number> {
-  if (!storage || !githubRepo) return {};
+  const target = storage === undefined ? resolveSafeStarStorage() : storage;
+  if (!target || !githubRepo) return {};
   try {
-    const raw = storage.getItem(STAR_SNAPSHOTS_STORAGE_KEY);
+    const raw = target.getItem(STAR_SNAPSHOTS_STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== 'object') return {};
@@ -70,13 +79,14 @@ export function recordStarSnapshot(
   githubRepo: string,
   isoTimestamp: string,
   stars: number,
-  storage: Storage | null | undefined = typeof window !== 'undefined' ? window.localStorage : null
+  storage?: Storage | null
 ): void {
-  if (!storage || !githubRepo || !Number.isFinite(stars) || stars < 0) return;
+  const target = storage === undefined ? resolveSafeStarStorage() : storage;
+  if (!target || !githubRepo || !Number.isFinite(stars) || stars < 0) return;
   const day = toIsoDateDay(isoTimestamp);
   if (!day) return;
   try {
-    const raw = storage.getItem(STAR_SNAPSHOTS_STORAGE_KEY);
+    const raw = target.getItem(STAR_SNAPSHOTS_STORAGE_KEY);
     const parsed: StoredRepoSnapshots =
       raw && typeof JSON.parse(raw) === 'object' && JSON.parse(raw) !== null
         ? (JSON.parse(raw) as StoredRepoSnapshots)
@@ -90,7 +100,7 @@ export function recordStarSnapshot(
       .sort(([a], [b]) => a.localeCompare(b))
       .slice(-35);
     parsed[repoKey] = Object.fromEntries(sortedEntries);
-    storage.setItem(STAR_SNAPSHOTS_STORAGE_KEY, JSON.stringify(parsed));
+    target.setItem(STAR_SNAPSHOTS_STORAGE_KEY, JSON.stringify(parsed));
   } catch {
     // Ignore storage quota or serialization failures silently
   }

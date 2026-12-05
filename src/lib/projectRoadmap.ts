@@ -15,6 +15,7 @@ export const PROJECT_ROADMAP_STORAGE_KEY = 'vibeatlas_project_roadmaps_v1';
 export const PROJECT_SUB_MILESTONES_STORAGE_KEY = 'vibeatlas_project_roadmap_submilestones_v1';
 export const PROJECT_MILESTONE_NOTES_STORAGE_KEY = 'vibeatlas_project_roadmap_notes_v1';
 export const PROJECT_MILESTONE_PRIORITIES_STORAGE_KEY = 'vibeatlas_project_roadmap_priorities_v1';
+export const PROJECT_MILESTONE_STATUSES_STORAGE_KEY = 'vibeatlas_project_roadmap_statuses_v1';
 
 export type RoadmapFilterMode = 'all' | RoadmapMilestoneStatus;
 
@@ -65,6 +66,11 @@ export type StoredMilestoneNotesByProject = Record<
 export type StoredMilestonePrioritiesByProject = Record<
   string,
   Record<string, RoadmapMilestonePriority>
+>;
+
+export type StoredMilestoneStatusesByProject = Record<
+  string,
+  Record<string, RoadmapMilestoneStatus>
 >;
 
 export interface StageSubMilestoneSummary {
@@ -595,6 +601,19 @@ export function getNextRoadmapStatus(
 ): RoadmapMilestoneStatus {
   if (current === 'planned') return 'in_progress';
   if (current === 'in_progress') return 'completed';
+  return 'planned';
+}
+
+export function toggleMilestoneCompletionStatus(
+  currentStatus: RoadmapMilestoneStatus,
+  baselineStatus?: RoadmapMilestoneStatus
+): RoadmapMilestoneStatus {
+  if (currentStatus !== 'completed') {
+    return 'completed';
+  }
+  if (baselineStatus && baselineStatus !== 'completed') {
+    return baselineStatus;
+  }
   return 'planned';
 }
 
@@ -1173,6 +1192,186 @@ export function buildRoadmapStatisticsSummary(
   };
 }
 
+export const ROADMAP_PRIORITY_CHART_COLORS: Record<RoadmapMilestonePriority, string> = {
+  high: '#f43f5e',
+  medium: '#f59e0b',
+  low: '#0ea5e9',
+};
+
+export interface RoadmapPriorityDistributionItem {
+  priority: RoadmapMilestonePriority;
+  count: number;
+  percent: number;
+  color: string;
+}
+
+export function buildRoadmapPriorityDistribution(
+  milestones: ReadonlyArray<Pick<ProjectRoadmapMilestone, 'priority'>>
+): RoadmapPriorityDistributionItem[] {
+  const counts: Record<RoadmapMilestonePriority, number> = {
+    high: 0,
+    medium: 0,
+    low: 0,
+  };
+  for (const item of milestones) {
+    counts[resolveRoadmapMilestonePriority(item)] += 1;
+  }
+  const total = milestones.length;
+  const order: ReadonlyArray<RoadmapMilestonePriority> = ['high', 'medium', 'low'];
+  return order.map((priority) => ({
+    priority,
+    count: counts[priority],
+    percent: total > 0 ? Math.round((counts[priority] / total) * 100) : 0,
+    color: ROADMAP_PRIORITY_CHART_COLORS[priority],
+  }));
+}
+
+export type MilestoneScheduleTrend = 'ahead' | 'on_track' | 'delayed';
+
+export interface MilestoneScheduleTrendInfo {
+  trend: MilestoneScheduleTrend;
+  dueDateLabel: string;
+  deltaDays: number | null;
+  expectedPercent: number | null;
+  actualPercent: number;
+}
+
+export function resolveMilestoneScheduleTrend(
+  milestone: Pick<
+    ProjectRoadmapMilestone,
+    'status' | 'quarter' | 'targetDate' | 'updatedAt' | 'subMilestones'
+  >,
+  nowMs: number = Date.now()
+): MilestoneScheduleTrendInfo {
+  const actualPercent = resolveDynamicMilestoneProgress(milestone, nowMs).percent;
+  const window = resolveMilestoneCompletionWindow(milestone);
+
+  if (!window) {
+    const fallbackLabel = (milestone.targetDate || milestone.quarter || '').trim() || '—';
+    return {
+      trend: milestone.status === 'completed' ? 'ahead' : 'on_track',
+      dueDateLabel: fallbackLabel,
+      deltaDays: null,
+      expectedPercent: null,
+      actualPercent,
+    };
+  }
+
+  const durationMs = Math.max(DAY_MS, window.endMs - window.startMs);
+  const expectedPercent =
+    nowMs <= window.startMs
+      ? 0
+      : nowMs >= window.endMs
+        ? 100
+        : Math.round(((nowMs - window.startMs) / durationMs) * 100);
+
+  if (milestone.status === 'completed') {
+    let deltaDays = 0;
+    const rawUpdated = (milestone.updatedAt || '').trim();
+    if (rawUpdated) {
+      const parsedUpdated = Date.parse(rawUpdated);
+      if (Number.isFinite(parsedUpdated)) {
+        const d = new Date(parsedUpdated);
+        const completedEndMs = Date.UTC(
+          d.getUTCFullYear(),
+          d.getUTCMonth(),
+          d.getUTCDate(),
+          23,
+          59,
+          59,
+          999
+        );
+        deltaDays = Math.round((window.endMs - completedEndMs) / DAY_MS);
+      }
+    } else if (nowMs <= window.endMs) {
+      deltaDays = Math.max(0, Math.floor((window.endMs - nowMs) / DAY_MS));
+    }
+
+    const trend: MilestoneScheduleTrend =
+      deltaDays >= 3 ? 'ahead' : deltaDays < 0 ? 'delayed' : 'on_track';
+
+    return {
+      trend,
+      dueDateLabel: window.targetLabel,
+      deltaDays,
+      expectedPercent,
+      actualPercent: 100,
+    };
+  }
+
+  const rawDaysUntilDue = Math.ceil((window.endMs - nowMs) / DAY_MS);
+
+  if (milestone.status === 'in_progress') {
+    if (nowMs > window.endMs) {
+      return {
+        trend: 'delayed',
+        dueDateLabel: window.targetLabel,
+        deltaDays: -Math.max(1, Math.ceil((nowMs - window.endMs) / DAY_MS)),
+        expectedPercent,
+        actualPercent,
+      };
+    }
+
+    if (nowMs < window.startMs) {
+      return {
+        trend: 'ahead',
+        dueDateLabel: window.targetLabel,
+        deltaDays: Math.max(1, rawDaysUntilDue),
+        expectedPercent,
+        actualPercent,
+      };
+    }
+
+    const paceGap = actualPercent - expectedPercent;
+    const trend: MilestoneScheduleTrend =
+      paceGap >= 15
+        ? 'ahead'
+        : paceGap <= -15 || (rawDaysUntilDue <= 7 && actualPercent < 70)
+          ? 'delayed'
+          : 'on_track';
+
+    return {
+      trend,
+      dueDateLabel: window.targetLabel,
+      deltaDays: Math.max(0, rawDaysUntilDue),
+      expectedPercent,
+      actualPercent,
+    };
+  }
+
+  // planned
+  if (nowMs > window.endMs) {
+    return {
+      trend: 'delayed',
+      dueDateLabel: window.targetLabel,
+      deltaDays: -Math.max(1, Math.ceil((nowMs - window.endMs) / DAY_MS)),
+      expectedPercent,
+      actualPercent,
+    };
+  }
+
+  if (nowMs >= window.startMs && expectedPercent >= 50 && actualPercent === 0) {
+    return {
+      trend: 'delayed',
+      dueDateLabel: window.targetLabel,
+      deltaDays: Math.max(0, rawDaysUntilDue),
+      expectedPercent,
+      actualPercent,
+    };
+  }
+
+  const plannedTrend: MilestoneScheduleTrend =
+    actualPercent - expectedPercent >= 15 ? 'ahead' : 'on_track';
+
+  return {
+    trend: plannedTrend,
+    dueDateLabel: window.targetLabel,
+    deltaDays: Math.max(0, rawDaysUntilDue),
+    expectedPercent,
+    actualPercent,
+  };
+}
+
 export function formatRoadmapDurationEstimate(
   daysRemaining: number | null,
   language: AppLanguage
@@ -1538,6 +1737,7 @@ export function resolveProjectRoadmap(
     customSubMilestones?: Record<string, ReadonlyArray<RoadmapSubMilestone>>;
     customMilestoneNotes?: Record<string, StoredMilestoneNoteEntry>;
     customPriorities?: Record<string, RoadmapMilestonePriority>;
+    customMilestoneStatuses?: Record<string, RoadmapMilestoneStatus>;
   } = {}
 ): ResolvedProjectRoadmap {
   const eligibility = isProjectRoadmapEligible(project, options.makerVerification);
@@ -1583,10 +1783,12 @@ export function resolveProjectRoadmap(
   const customSubMap = options.customSubMilestones ?? {};
   const customNoteMap = options.customMilestoneNotes ?? {};
   const customPriorityMap = options.customPriorities ?? {};
+  const customStatusMap = options.customMilestoneStatuses ?? {};
   const baseList = rawBaseList.map((item) => {
     const mergedSubs = mergeStageSubMilestones(item.subMilestones, customSubMap[item.id]);
     const customNote = customNoteMap[item.id];
     const customPriority = customPriorityMap[item.id];
+    const customStatus = customStatusMap[item.id];
     const nextItem: ProjectRoadmapMilestone =
       mergedSubs.length > 0 ? { ...item, subMilestones: mergedSubs } : { ...item };
 
@@ -1601,6 +1803,10 @@ export function resolveProjectRoadmap(
 
     if (isValidMilestonePriority(customPriority)) {
       nextItem.priority = customPriority;
+    }
+
+    if (isValidMilestoneStatus(customStatus)) {
+      nextItem.status = customStatus;
     }
 
     return nextItem;
@@ -1621,11 +1827,18 @@ function isValidMilestoneStatus(val: unknown): val is RoadmapMilestoneStatus {
   return val === 'completed' || val === 'in_progress' || val === 'planned';
 }
 
+function resolveSafeRoadmapStorage(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
 export function loadStoredProjectRoadmaps(
   storage?: Pick<Storage, 'getItem'> | null
 ): StoredRoadmapsByProject {
-  const target =
-    storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  const target = storage === undefined ? resolveSafeRoadmapStorage() : storage;
   if (!target) return {};
   try {
     const raw = target.getItem(PROJECT_ROADMAP_STORAGE_KEY);
@@ -1715,8 +1928,7 @@ export function saveStoredProjectRoadmaps(
   map: StoredRoadmapsByProject,
   storage?: Pick<Storage, 'setItem'> | null
 ): void {
-  const target =
-    storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  const target = storage === undefined ? resolveSafeRoadmapStorage() : storage;
   if (!target) return;
   try {
     target.setItem(PROJECT_ROADMAP_STORAGE_KEY, JSON.stringify(map));
@@ -1836,8 +2048,7 @@ export function validateSubMilestoneInput(input: {
 export function loadStoredSubMilestones(
   storage?: Pick<Storage, 'getItem'> | null
 ): StoredSubMilestonesByProject {
-  const target =
-    storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  const target = storage === undefined ? resolveSafeRoadmapStorage() : storage;
   if (!target) return {};
   try {
     const raw = target.getItem(PROJECT_SUB_MILESTONES_STORAGE_KEY);
@@ -1913,8 +2124,7 @@ export function saveStoredSubMilestones(
   map: StoredSubMilestonesByProject,
   storage?: Pick<Storage, 'setItem'> | null
 ): void {
-  const target =
-    storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  const target = storage === undefined ? resolveSafeRoadmapStorage() : storage;
   if (!target) return;
   try {
     target.setItem(PROJECT_SUB_MILESTONES_STORAGE_KEY, JSON.stringify(map));
@@ -1947,8 +2157,7 @@ export function validateMilestoneNoteInput(input: { note: string }): {
 export function loadStoredMilestoneNotes(
   storage?: Pick<Storage, 'getItem'> | null
 ): StoredMilestoneNotesByProject {
-  const target =
-    storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  const target = storage === undefined ? resolveSafeRoadmapStorage() : storage;
   if (!target) return {};
   try {
     const raw = target.getItem(PROJECT_MILESTONE_NOTES_STORAGE_KEY);
@@ -1992,8 +2201,7 @@ export function saveStoredMilestoneNotes(
   map: StoredMilestoneNotesByProject,
   storage?: Pick<Storage, 'setItem'> | null
 ): void {
-  const target =
-    storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  const target = storage === undefined ? resolveSafeRoadmapStorage() : storage;
   if (!target) return;
   try {
     target.setItem(PROJECT_MILESTONE_NOTES_STORAGE_KEY, JSON.stringify(map));
@@ -2005,8 +2213,7 @@ export function saveStoredMilestoneNotes(
 export function loadStoredMilestonePriorities(
   storage?: Pick<Storage, 'getItem'> | null
 ): StoredMilestonePrioritiesByProject {
-  const target =
-    storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  const target = storage === undefined ? resolveSafeRoadmapStorage() : storage;
   if (!target) return {};
   try {
     const raw = target.getItem(PROJECT_MILESTONE_PRIORITIES_STORAGE_KEY);
@@ -2039,8 +2246,7 @@ export function saveStoredMilestonePriorities(
   map: StoredMilestonePrioritiesByProject,
   storage?: Pick<Storage, 'setItem'> | null
 ): void {
-  const target =
-    storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  const target = storage === undefined ? resolveSafeRoadmapStorage() : storage;
   if (!target) return;
   try {
     target.setItem(PROJECT_MILESTONE_PRIORITIES_STORAGE_KEY, JSON.stringify(map));
@@ -2048,4 +2254,89 @@ export function saveStoredMilestonePriorities(
     // Ignore storage quota errors
   }
 }
+
+export function loadStoredMilestoneStatuses(
+  storage?: Pick<Storage, 'getItem'> | null
+): StoredMilestoneStatusesByProject {
+  const target = storage === undefined ? resolveSafeRoadmapStorage() : storage;
+  if (!target) return {};
+  try {
+    const raw = target.getItem(PROJECT_MILESTONE_STATUSES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+
+    const clean: StoredMilestoneStatusesByProject = {};
+    for (const [projectId, stageMap] of Object.entries(
+      parsed as Record<string, unknown>
+    )) {
+      if (!stageMap || typeof stageMap !== 'object' || Array.isArray(stageMap)) continue;
+      const cleanStages: Record<string, RoadmapMilestoneStatus> = {};
+      for (const [milestoneId, val] of Object.entries(stageMap as Record<string, unknown>)) {
+        if (isValidMilestoneStatus(val)) {
+          cleanStages[milestoneId] = val;
+        }
+      }
+      if (Object.keys(cleanStages).length > 0) {
+        clean[projectId] = cleanStages;
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+export function saveStoredMilestoneStatuses(
+  map: StoredMilestoneStatusesByProject,
+  storage?: Pick<Storage, 'setItem'> | null
+): void {
+  const target = storage === undefined ? resolveSafeRoadmapStorage() : storage;
+  if (!target) return;
+  try {
+    target.setItem(PROJECT_MILESTONE_STATUSES_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export interface CircularProgressGeometry {
+  percent: number;
+  size: number;
+  strokeWidth: number;
+  center: number;
+  radius: number;
+  circumference: number;
+  dashOffset: number;
+}
+
+export function computeCircularProgressGeometry(
+  percent: number,
+  options: { size?: number; strokeWidth?: number } = {}
+): CircularProgressGeometry {
+  const rawSize = Number.isFinite(options.size) ? Number(options.size) : 42;
+  const size = Math.max(16, Math.round(rawSize));
+  const rawStroke = Number.isFinite(options.strokeWidth) ? Number(options.strokeWidth) : 3.25;
+  const strokeWidth = Math.min(Math.max(1, rawStroke), Math.max(1, size / 2 - 2));
+
+  const finitePercent = Number.isFinite(percent) ? percent : 0;
+  const clampedPercent = Math.min(100, Math.max(0, Math.round(finitePercent)));
+
+  const center = Number((size / 2).toFixed(3));
+  const radius = Number(((size - strokeWidth) / 2).toFixed(3));
+  const circumference = Number((2 * Math.PI * radius).toFixed(3));
+  const dashOffset = Number((circumference * (1 - clampedPercent / 100)).toFixed(3));
+
+  return {
+    percent: clampedPercent,
+    size,
+    strokeWidth,
+    center,
+    radius,
+    circumference,
+    dashOffset,
+  };
+}
+
+
 

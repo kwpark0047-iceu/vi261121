@@ -36,6 +36,7 @@ import {
   getNextRoadmapStatus,
   loadStoredMilestoneNotes,
   loadStoredMilestonePriorities,
+  loadStoredMilestoneStatuses,
   loadStoredProjectRoadmaps,
   loadStoredSubMilestones,
   resolveProjectRoadmap,
@@ -44,8 +45,10 @@ import {
   resolveRoadmapMilestonePriority,
   saveStoredMilestoneNotes,
   saveStoredMilestonePriorities,
+  saveStoredMilestoneStatuses,
   saveStoredProjectRoadmaps,
   saveStoredSubMilestones,
+  toggleMilestoneCompletionStatus,
   toggleRoadmapStatusVisibility,
   toggleSubMilestoneStatus,
   validateMilestoneNoteInput,
@@ -60,6 +63,7 @@ import {
   triggerFileDownload,
 } from '../lib/projectRoadmapExport';
 import { RoadmapHorizontalTimeline } from './RoadmapHorizontalTimeline';
+import { RoadmapPriorityChart } from './RoadmapPriorityChart';
 import { RoadmapVerticalTimeline } from './RoadmapVerticalTimeline';
 
 interface ProjectRoadmapSectionProps {
@@ -100,6 +104,9 @@ export function ProjectRoadmapSection({
   );
   const [customPrioritiesByProject, setCustomPrioritiesByProject] = useState(() =>
     loadStoredMilestonePriorities()
+  );
+  const [customStatusesByProject, setCustomStatusesByProject] = useState(() =>
+    loadStoredMilestoneStatuses()
   );
   const [editingNoteStageId, setEditingNoteStageId] = useState<string | null>(null);
   const [noteInputValue, setNoteInputValue] = useState('');
@@ -188,6 +195,19 @@ export function ProjectRoadmapSection({
   const customSubMilestones = customSubMilestonesByProject[project.id];
   const customMilestoneNotes = customNotesByProject[project.id];
   const customMilestonePriorities = customPrioritiesByProject[project.id];
+  const customMilestoneStatuses = customStatusesByProject[project.id];
+
+  const baselineStatusesById = useMemo(() => {
+    const base = resolveProjectRoadmap(project, {
+      makerVerification,
+      customMilestones,
+    });
+    const map: Record<string, RoadmapMilestoneStatus> = {};
+    for (const item of base.milestones) {
+      map[item.id] = item.status;
+    }
+    return map;
+  }, [project, makerVerification, customMilestones]);
 
   const resolved = useMemo(
     () =>
@@ -197,6 +217,7 @@ export function ProjectRoadmapSection({
         customSubMilestones,
         customMilestoneNotes,
         customPriorities: customMilestonePriorities,
+        customMilestoneStatuses,
       }),
     [
       project,
@@ -205,6 +226,7 @@ export function ProjectRoadmapSection({
       customSubMilestones,
       customMilestoneNotes,
       customMilestonePriorities,
+      customMilestoneStatuses,
     ]
   );
 
@@ -349,12 +371,60 @@ export function ProjectRoadmapSection({
   const handleCycleStatus = (milestoneId: string) => {
     const existingList = customByProject[project.id] ?? [];
     if (!existingList.some((m) => m.id === milestoneId)) return;
+    const currentResolved = resolved.milestones.find((m) => m.id === milestoneId);
+    const nextStatus = getNextRoadmapStatus(
+      currentResolved?.status ??
+        existingList.find((m) => m.id === milestoneId)!.status
+    );
     const nextList = existingList.map((m) =>
-      m.id === milestoneId ? { ...m, status: getNextRoadmapStatus(m.status) } : m
+      m.id === milestoneId ? { ...m, status: nextStatus } : m
     );
     const nextMap = { ...customByProject, [project.id]: nextList };
     setCustomByProject(nextMap);
     saveStoredProjectRoadmaps(nextMap);
+
+    const existingStatuses = customStatusesByProject[project.id];
+    if (existingStatuses && milestoneId in existingStatuses) {
+      const nextProjectStatuses = { ...existingStatuses };
+      delete nextProjectStatuses[milestoneId];
+      const nextStatusMap = { ...customStatusesByProject };
+      if (Object.keys(nextProjectStatuses).length > 0) {
+        nextStatusMap[project.id] = nextProjectStatuses;
+      } else {
+        delete nextStatusMap[project.id];
+      }
+      setCustomStatusesByProject(nextStatusMap);
+      saveStoredMilestoneStatuses(nextStatusMap);
+    }
+  };
+
+  const handleToggleMilestoneCompletion = (milestoneId: string) => {
+    if (!resolved.eligible) return;
+    const currentItem = resolved.milestones.find((m) => m.id === milestoneId);
+    if (!currentItem) return;
+
+    const baselineStatus = baselineStatusesById[milestoneId];
+    const nextStatus = toggleMilestoneCompletionStatus(
+      currentItem.status,
+      baselineStatus
+    );
+
+    const existingProjectStatuses = customStatusesByProject[project.id] ?? {};
+    const nextProjectStatuses = { ...existingProjectStatuses };
+    if (baselineStatus && nextStatus === baselineStatus) {
+      delete nextProjectStatuses[milestoneId];
+    } else {
+      nextProjectStatuses[milestoneId] = nextStatus;
+    }
+
+    const nextStatusMap = { ...customStatusesByProject };
+    if (Object.keys(nextProjectStatuses).length > 0) {
+      nextStatusMap[project.id] = nextProjectStatuses;
+    } else {
+      delete nextStatusMap[project.id];
+    }
+    setCustomStatusesByProject(nextStatusMap);
+    saveStoredMilestoneStatuses(nextStatusMap);
   };
 
   const handleSetPriority = (
@@ -416,6 +486,48 @@ export function ProjectRoadmapSection({
       }
       setCustomPrioritiesByProject(nextPriorityMap);
       saveStoredMilestonePriorities(nextPriorityMap);
+    }
+
+    const existingStatuses = customStatusesByProject[project.id];
+    if (existingStatuses && milestoneId in existingStatuses) {
+      const nextProjectStatuses = { ...existingStatuses };
+      delete nextProjectStatuses[milestoneId];
+      const nextStatusMap = { ...customStatusesByProject };
+      if (Object.keys(nextProjectStatuses).length > 0) {
+        nextStatusMap[project.id] = nextProjectStatuses;
+      } else {
+        delete nextStatusMap[project.id];
+      }
+      setCustomStatusesByProject(nextStatusMap);
+      saveStoredMilestoneStatuses(nextStatusMap);
+    }
+
+    const existingSubStages = customSubMilestonesByProject[project.id];
+    if (existingSubStages && milestoneId in existingSubStages) {
+      const nextSubStages = { ...existingSubStages };
+      delete nextSubStages[milestoneId];
+      const nextSubMap = { ...customSubMilestonesByProject };
+      if (Object.keys(nextSubStages).length > 0) {
+        nextSubMap[project.id] = nextSubStages;
+      } else {
+        delete nextSubMap[project.id];
+      }
+      setCustomSubMilestonesByProject(nextSubMap);
+      saveStoredSubMilestones(nextSubMap);
+    }
+
+    const existingNotes = customNotesByProject[project.id];
+    if (existingNotes && milestoneId in existingNotes) {
+      const nextNotes = { ...existingNotes };
+      delete nextNotes[milestoneId];
+      const nextNoteMap = { ...customNotesByProject };
+      if (Object.keys(nextNotes).length > 0) {
+        nextNoteMap[project.id] = nextNotes;
+      } else {
+        delete nextNoteMap[project.id];
+      }
+      setCustomNotesByProject(nextNoteMap);
+      saveStoredMilestoneNotes(nextNoteMap);
     }
   };
 
@@ -516,7 +628,7 @@ export function ProjectRoadmapSection({
   };
 
   const handleOpenNoteEditor = (milestoneId: string, existingNote: string) => {
-    if (!canManage) return;
+    if (!resolved.eligible) return;
     if (editingNoteStageId === milestoneId) {
       setEditingNoteStageId(null);
       setNoteInputValue('');
@@ -530,7 +642,7 @@ export function ProjectRoadmapSection({
 
   const handleSaveMilestoneNote = (e: FormEvent, milestoneId: string) => {
     e.preventDefault();
-    if (!canManage) return;
+    if (!resolved.eligible) return;
     const validation = validateMilestoneNoteInput({ note: noteInputValue });
     if (!validation.valid || !validation.sanitized) {
       setNoteError(
@@ -557,7 +669,7 @@ export function ProjectRoadmapSection({
   };
 
   const handleClearMilestoneNote = (milestoneId: string) => {
-    if (!canManage) return;
+    if (!resolved.eligible) return;
     const existingProjectNotes = customNotesByProject[project.id] ?? {};
     const nextProjectNotes = { ...existingProjectNotes };
     delete nextProjectNotes[milestoneId];
@@ -938,7 +1050,9 @@ export function ProjectRoadmapSection({
         <div className="mt-3.5 space-y-3.5">
           {/* Linear Progress Track */}
           <div
-            className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+            data-testid="roadmap-overall-progressbar"
+            data-completion-percent={resolved.summary.completionPercent}
+            className="h-2 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800"
             role="progressbar"
             aria-label={copy.roadmapProgressLabel}
             aria-valuenow={resolved.summary.completionPercent}
@@ -946,6 +1060,7 @@ export function ProjectRoadmapSection({
             aria-valuemax={100}
           >
             <div
+              data-testid="roadmap-overall-progressbar-fill"
               className="h-full rounded-full bg-emerald-600 transition-all duration-300 dark:bg-emerald-500"
               style={{ width: `${resolved.summary.completionPercent}%` }}
             />
@@ -1000,6 +1115,12 @@ export function ProjectRoadmapSection({
                   {statsEstimateMetaText}
                 </p>
               </div>
+
+              <RoadmapPriorityChart
+                milestones={resolved.milestones}
+                language={language}
+                priorityLabelMap={priorityLabelMap}
+              />
             </div>
           )}
 
@@ -1385,11 +1506,14 @@ export function ProjectRoadmapSection({
                 priorityLabelMap={priorityLabelMap}
                 canManage={canManage}
                 canEditSubMilestones={resolved.eligible}
+                canEditNotes={resolved.eligible}
+                canToggleCompletion={resolved.eligible}
                 editingNoteStageId={editingNoteStageId}
                 noteInputValue={noteInputValue}
                 noteError={noteError}
                 customMilestoneNotes={customMilestoneNotes}
                 onToggleExpand={toggleMilestoneExpanded}
+                onToggleMilestoneCompletion={handleToggleMilestoneCompletion}
                 onCyclePriority={handleCyclePriority}
                 onSetPriority={handleSetPriority}
                 onCycleStatus={handleCycleStatus}

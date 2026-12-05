@@ -1,9 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { CatalogProject, ProjectRoadmapMilestone } from '../types/vibeatlas';
+import type {
+  CatalogProject,
+  ProjectRoadmapMilestone,
+  RoadmapSubMilestone,
+} from '../types/vibeatlas';
 import {
   ALL_ROADMAP_STATUSES,
   applyRoadmapFilterDropdownSelection,
+  buildRoadmapPriorityDistribution,
   buildRoadmapStatisticsSummary,
   buildRoadmapTimelineNodes,
   buildSubMilestoneDependencyGraph,
@@ -19,13 +24,16 @@ import {
   isProjectRoadmapEligible,
   loadStoredMilestoneNotes,
   loadStoredMilestonePriorities,
+  loadStoredMilestoneStatuses,
   loadStoredProjectRoadmaps,
   loadStoredSubMilestones,
   mergeStageSubMilestones,
   PROJECT_MILESTONE_PRIORITIES_STORAGE_KEY,
+  PROJECT_MILESTONE_STATUSES_STORAGE_KEY,
   resolveDynamicMilestoneProgress,
   resolveLocalizedSubMilestones,
   resolveMilestoneCompletionWindow,
+  resolveMilestoneScheduleTrend,
   resolveProjectRoadmap,
   resolveRoadmapCompletionEstimate,
   resolveRoadmapFilterDropdownValue,
@@ -38,10 +46,12 @@ import {
   sanitizeSubMilestoneDependencies,
   saveStoredMilestoneNotes,
   saveStoredMilestonePriorities,
+  saveStoredMilestoneStatuses,
   saveStoredProjectRoadmaps,
   saveStoredSubMilestones,
   sortRoadmapMilestones,
   summarizeSubMilestoneBreakdown,
+  toggleMilestoneCompletionStatus,
   toggleRoadmapStatusVisibility,
   toggleSubMilestoneStatus,
   validateMilestoneNoteInput,
@@ -1461,9 +1471,365 @@ test('loadStoredMilestonePriorities, saveStoredMilestonePriorities, resolveProje
   );
 });
 
+test('buildRoadmapPriorityDistribution aggregates ordered High/Medium/Low counts and percentages', () => {
+  const empty = buildRoadmapPriorityDistribution([]);
+  assert.deepEqual(
+    empty.map((item) => ({ priority: item.priority, count: item.count, percent: item.percent })),
+    [
+      { priority: 'high', count: 0, percent: 0 },
+      { priority: 'medium', count: 0, percent: 0 },
+      { priority: 'low', count: 0, percent: 0 },
+    ]
+  );
 
+  const dist = buildRoadmapPriorityDistribution([
+    { priority: 'high' },
+    { priority: 'high' },
+    {},
+    { priority: 'low' },
+  ]);
+  assert.deepEqual(
+    dist.map((item) => ({ priority: item.priority, count: item.count, percent: item.percent })),
+    [
+      { priority: 'high', count: 2, percent: 50 },
+      { priority: 'medium', count: 1, percent: 25 },
+      { priority: 'low', count: 1, percent: 25 },
+    ]
+  );
+  assert.ok(dist[0]!.color.startsWith('#'));
+  assert.ok(dist[1]!.color.startsWith('#'));
+  assert.ok(dist[2]!.color.startsWith('#'));
+});
 
+test('resolveMilestoneScheduleTrend detects ahead of schedule, on track, and delayed milestones from due dates', () => {
+  const nowDec4 = Date.UTC(2026, 11, 4, 12, 0, 0);
 
+  // Completed 5 days before Q3 end (2026-09-30) -> ahead
+  const completedEarly = resolveMilestoneScheduleTrend(
+    {
+      status: 'completed',
+      quarter: '2026 Q3',
+      updatedAt: '2026-09-25',
+    },
+    nowDec4
+  );
+  assert.equal(completedEarly.trend, 'ahead');
+  assert.equal(completedEarly.deltaDays, 5);
 
+  // Completed right on target date -> on_track
+  const completedExact = resolveMilestoneScheduleTrend(
+    {
+      status: 'completed',
+      quarter: '2026 Q4',
+      targetDate: '2026-12-01',
+      updatedAt: '2026-12-01',
+    },
+    nowDec4
+  );
+  assert.equal(completedExact.trend, 'on_track');
+
+  // Completed after target date -> delayed
+  const completedLate = resolveMilestoneScheduleTrend(
+    {
+      status: 'completed',
+      quarter: '2026 Q3',
+      targetDate: '2026-09-15',
+      updatedAt: '2026-09-22',
+    },
+    nowDec4
+  );
+  assert.equal(completedLate.trend, 'delayed');
+  assert.equal(completedLate.deltaDays, -7);
+
+  // In progress past due date -> delayed
+  const overdueInProgress = resolveMilestoneScheduleTrend(
+    {
+      status: 'in_progress',
+      quarter: '2026 Q4',
+      targetDate: '2026-11-20',
+    },
+    nowDec4
+  );
+  assert.equal(overdueInProgress.trend, 'delayed');
+  assert.ok((overdueInProgress.deltaDays ?? 0) < 0);
+
+  // In progress ahead of elapsed Q4 pace (3/3 subtasks done = 86% vs ~70% elapsed) -> ahead
+  const aheadInProgress = resolveMilestoneScheduleTrend(
+    {
+      status: 'in_progress',
+      quarter: '2026 Q4',
+      subMilestones: [
+        { id: '1', title: 'A', status: 'completed' },
+        { id: '2', title: 'B', status: 'completed' },
+        { id: '3', title: 'C', status: 'completed' },
+      ],
+    },
+    nowDec4
+  );
+  assert.equal(aheadInProgress.trend, 'ahead');
+
+  // In progress matching elapsed Q4 pace (2/3 subtasks done = 69% vs ~70% elapsed) -> on_track
+  const onTrackInProgress = resolveMilestoneScheduleTrend(
+    {
+      status: 'in_progress',
+      quarter: '2026 Q4',
+      subMilestones: [
+        { id: '1', title: 'A', status: 'completed' },
+        { id: '2', title: 'B', status: 'completed' },
+        { id: '3', title: 'C', status: 'pending' },
+      ],
+    },
+    nowDec4
+  );
+  assert.equal(onTrackInProgress.trend, 'on_track');
+
+  // In progress lagging behind elapsed Q4 pace (1/3 subtasks done = 52% vs ~70% elapsed) -> delayed
+  const laggingInProgress = resolveMilestoneScheduleTrend(
+    {
+      status: 'in_progress',
+      quarter: '2026 Q4',
+      subMilestones: [
+        { id: '1', title: 'A', status: 'completed' },
+        { id: '2', title: 'B', status: 'pending' },
+        { id: '3', title: 'C', status: 'pending' },
+      ],
+    },
+    nowDec4
+  );
+  assert.equal(laggingInProgress.trend, 'delayed');
+
+  // In progress started before future quarter window -> ahead
+  const earlyStartFuture = resolveMilestoneScheduleTrend(
+    {
+      status: 'in_progress',
+      quarter: '2027 Q1',
+    },
+    nowDec4
+  );
+  assert.equal(earlyStartFuture.trend, 'ahead');
+
+  // Planned future milestone -> on_track
+  const futurePlanned = resolveMilestoneScheduleTrend(
+    {
+      status: 'planned',
+      quarter: '2027 Q1',
+    },
+    nowDec4
+  );
+  assert.equal(futurePlanned.trend, 'on_track');
+
+  // Planned milestone past due date -> delayed
+  const overduePlanned = resolveMilestoneScheduleTrend(
+    {
+      status: 'planned',
+      quarter: '2026 Q3',
+    },
+    nowDec4
+  );
+  assert.equal(overduePlanned.trend, 'delayed');
+});
+
+test('toggleMilestoneCompletionStatus, stored status persistence, and resolveProjectRoadmap update completion summary and progress', () => {
+  // Incomplete -> completed, completed -> restores baseline non-completed or falls back to planned
+  assert.equal(toggleMilestoneCompletionStatus('planned', 'planned'), 'completed');
+  assert.equal(toggleMilestoneCompletionStatus('in_progress', 'in_progress'), 'completed');
+  assert.equal(toggleMilestoneCompletionStatus('completed', 'in_progress'), 'in_progress');
+  assert.equal(toggleMilestoneCompletionStatus('completed', 'planned'), 'planned');
+  assert.equal(toggleMilestoneCompletionStatus('completed', 'completed'), 'planned');
+  assert.equal(toggleMilestoneCompletionStatus('completed'), 'planned');
+
+  const memory = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => memory.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      memory.set(k, v);
+    },
+  };
+
+  assert.deepEqual(loadStoredMilestoneStatuses(mockStorage), {});
+
+  saveStoredMilestoneStatuses(
+    {
+      'proj-verified-1': {
+        m2: 'completed',
+        m3: 'completed',
+      },
+    },
+    mockStorage
+  );
+  assert.deepEqual(loadStoredMilestoneStatuses(mockStorage), {
+    'proj-verified-1': {
+      m2: 'completed',
+      m3: 'completed',
+    },
+  });
+
+  // Invalid values are sanitized cleanly
+  memory.set(
+    PROJECT_MILESTONE_STATUSES_STORAGE_KEY,
+    JSON.stringify({
+      'proj-verified-1': {
+        m1: 'invalid_status',
+        m2: 'completed',
+      },
+      badProj: ['completed'],
+    })
+  );
+  assert.deepEqual(loadStoredMilestoneStatuses(mockStorage), {
+    'proj-verified-1': {
+      m2: 'completed',
+    },
+  });
+
+  // Applying customMilestoneStatuses recalculates summary.completed and summary.completionPercent
+  const twoDone = resolveProjectRoadmap(
+    {
+      ...BASE_PROJECT,
+      roadmap: SAMPLE_MILESTONES,
+    },
+    {
+      customMilestoneStatuses: {
+        m2: 'completed',
+      },
+    }
+  );
+  assert.equal(twoDone.summary.completed, 2);
+  assert.equal(twoDone.summary.inProgress, 0);
+  assert.equal(twoDone.summary.planned, 1);
+  assert.equal(twoDone.summary.completionPercent, 67);
+
+  const allDone = resolveProjectRoadmap(
+    {
+      ...BASE_PROJECT,
+      roadmap: SAMPLE_MILESTONES,
+    },
+    {
+      customMilestoneStatuses: {
+        m2: 'completed',
+        m3: 'completed',
+      },
+    }
+  );
+  assert.equal(allDone.summary.completed, 3);
+  assert.equal(allDone.summary.completionPercent, 100);
+
+  const noneDone = resolveProjectRoadmap(
+    {
+      ...BASE_PROJECT,
+      roadmap: SAMPLE_MILESTONES,
+    },
+    {
+      customMilestoneStatuses: {
+        m1: 'planned',
+      },
+    }
+  );
+  assert.equal(noneDone.summary.completed, 0);
+  assert.equal(noneDone.summary.completionPercent, 0);
+});
+
+test('breaking a main milestone into checkable sub-milestones persists cleanly and updates granular progress', () => {
+  const memory = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => memory.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      memory.set(k, v);
+    },
+  };
+
+  // Validate new sub-milestone input cleanly rejects 1-char input and accepts breakdown tasks
+  assert.equal(validateSubMilestoneInput({ title: 'a' }).valid, false);
+  const sub1Validation = validateSubMilestoneInput({
+    title: 'Wire DOM snapshot extractor',
+    kind: 'subtask',
+  });
+  const sub2Validation = validateSubMilestoneInput({
+    title: 'Publish benchmark suite report',
+    kind: 'deliverable',
+    deliverableSpec: 'CI markdown artifact >= 90% pass rate',
+  });
+  assert.equal(sub1Validation.valid, true);
+  assert.equal(sub2Validation.valid, true);
+
+  const stageSubs: Record<string, RoadmapSubMilestone[]> = {
+    m2: [
+      { id: 'sub_a', ...sub1Validation.sanitized! },
+      {
+        id: 'sub_b',
+        ...sub2Validation.sanitized!,
+        dependsOn: ['sub_a'],
+      },
+    ],
+  };
+  saveStoredSubMilestones({ 'proj-verified-1': stageSubs }, mockStorage);
+  const loaded = loadStoredSubMilestones(mockStorage);
+  assert.equal(loaded['proj-verified-1']?.m2?.length, 2);
+
+  // Resolve roadmap onto a milestone that had zero initial sub-milestones
+  const initialResolved = resolveProjectRoadmap(
+    {
+      ...BASE_PROJECT,
+      roadmap: SAMPLE_MILESTONES.map((m) => ({ ...m, subMilestones: undefined })),
+    },
+    { customSubMilestones: loaded['proj-verified-1'] }
+  );
+  const targetStageBefore = initialResolved.milestones.find((m) => m.id === 'm2')!;
+  const beforeBreakdown = summarizeSubMilestoneBreakdown(targetStageBefore.subMilestones);
+  assert.equal(beforeBreakdown.total, 2);
+  assert.equal(beforeBreakdown.completed, 0);
+  assert.equal(beforeBreakdown.pending, 2);
+  assert.equal(beforeBreakdown.completionRatioPercent, 0);
+
+  // Check first sub-milestone and ensure blocked second sub-milestone unlocks + dynamic progress increases
+  const checkedStageSubs = stageSubs.m2.map((s) =>
+    s.id === 'sub_a' ? { ...s, status: toggleSubMilestoneStatus(s.status) } : s
+  );
+  saveStoredSubMilestones({ 'proj-verified-1': { m2: checkedStageSubs } }, mockStorage);
+  const reloaded = loadStoredSubMilestones(mockStorage);
+  const updatedResolved = resolveProjectRoadmap(
+    {
+      ...BASE_PROJECT,
+      roadmap: SAMPLE_MILESTONES.map((m) => ({ ...m, subMilestones: undefined })),
+    },
+    { customSubMilestones: reloaded['proj-verified-1'] }
+  );
+  const targetStageAfter = updatedResolved.milestones.find((m) => m.id === 'm2')!;
+  const afterBreakdown = summarizeSubMilestoneBreakdown(targetStageAfter.subMilestones);
+  assert.equal(afterBreakdown.completed, 1);
+  assert.equal(afterBreakdown.pending, 1);
+  assert.equal(afterBreakdown.completionRatioPercent, 50);
+
+  const progressHalf = resolveDynamicMilestoneProgress(targetStageAfter);
+  const checkedAllSubs = checkedStageSubs.map((s) => ({ ...s, status: 'completed' as const }));
+  const progressAll = resolveDynamicMilestoneProgress({
+    ...targetStageAfter,
+    subMilestones: checkedAllSubs,
+  });
+  assert.ok(progressAll.percent > progressHalf.percent);
+});
+
+test('computeCircularProgressGeometry clamps percentages and calculates exact SVG stroke dash offsets', async () => {
+  const { computeCircularProgressGeometry } = await import('./projectRoadmap');
+
+  const empty = computeCircularProgressGeometry(0, { size: 42, strokeWidth: 3.25 });
+  assert.equal(empty.percent, 0);
+  assert.equal(empty.size, 42);
+  assert.equal(empty.center, 21);
+  assert.equal(empty.radius, 19.375);
+  assert.equal(empty.dashOffset, empty.circumference);
+
+  const half = computeCircularProgressGeometry(50, { size: 40, strokeWidth: 4 });
+  assert.equal(half.percent, 50);
+  assert.equal(half.radius, 18);
+  assert.ok(Math.abs(half.dashOffset - half.circumference / 2) < 0.01);
+
+  const full = computeCircularProgressGeometry(142, { size: 42, strokeWidth: 3.25 });
+  assert.equal(full.percent, 100);
+  assert.equal(full.dashOffset, 0);
+
+  const negative = computeCircularProgressGeometry(-15);
+  assert.equal(negative.percent, 0);
+  assert.equal(negative.dashOffset, negative.circumference);
+});
 
 

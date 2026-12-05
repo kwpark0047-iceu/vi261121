@@ -110,6 +110,7 @@ import {
 } from '../lib/licenseBadge';
 import { ResilientProjectImage } from './ResilientProjectImage';
 import { StarGrowthModalChart } from './StarGrowthModalChart';
+import { StarHistoryBarChart } from './StarHistoryBarChart';
 import { StarHistoryLineChart } from './StarHistoryLineChart';
 import { VibeScoreHeaderControl } from './VibeScoreBadge';
 import { VibeScoreGauge } from './VibeScoreGauge';
@@ -1123,6 +1124,15 @@ export function ProjectDetailModal({
               onModeChange={setViewerMode}
             />
           )}
+
+          {/* Recharts GitHub Star History Bar Chart */}
+          <StarHistoryBarChart
+            project={project}
+            language={language}
+            isSyncing={isSyncing}
+            snapshotRevision={snapshotRevision}
+            onSyncSingleGithub={onSyncSingleGithub}
+          />
 
           {/* Recharts 30-Day Star History Line Chart (from stored snapshots) */}
           <StarHistoryLineChart

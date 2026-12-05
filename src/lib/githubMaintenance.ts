@@ -4,8 +4,8 @@ import type {
   GitHubCommitEvent,
   GitHubRepoMetadata,
 } from '../types/vibeatlas';
-import { loadStarSnapshots } from './starHistory';
-import { loadAllStarSnapshots } from './trendingStars';
+import { loadStarSnapshots } from './starHistory.ts';
+import { loadAllStarSnapshots } from './trendingStars.ts';
 
 export type MaintenanceStatus =
   | 'active'

@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   BookOpen,
   Calendar,
@@ -11,12 +12,15 @@ import {
   Clock,
   ExternalLink,
   FileText,
+  ListChecks,
   MessageSquarePlus,
   Minus,
   Pencil,
   Search,
   StickyNote,
   Trash2,
+  TrendingDown,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import type {
@@ -31,14 +35,17 @@ import {
   filterRoadmapMilestonesByPriority,
   filterRoadmapMilestonesByQuery,
   resolveDynamicMilestoneProgress,
+  resolveMilestoneScheduleTrend,
   resolveRoadmapMilestoneContext,
   resolveRoadmapMilestonePriority,
   resolveRoadmapMilestoneText,
   resolveRoadmapTimelineConnectorState,
   resolveStageSubMilestoneSummary,
+  type MilestoneScheduleTrend,
   type RoadmapTimelineConnectorState,
   type StoredMilestoneNoteEntry,
 } from '../lib/projectRoadmap';
+import { CircularProgressRing } from './CircularProgressRing';
 import { SubMilestoneDependencyPanel } from './SubMilestoneDependencyPanel';
 
 interface RoadmapVerticalTimelineProps {
@@ -49,11 +56,14 @@ interface RoadmapVerticalTimelineProps {
   priorityLabelMap: Record<RoadmapMilestonePriority, string>;
   canManage: boolean;
   canEditSubMilestones?: boolean;
+  canEditNotes?: boolean;
+  canToggleCompletion?: boolean;
   editingNoteStageId: string | null;
   noteInputValue: string;
   noteError: string | null;
   customMilestoneNotes?: Record<string, StoredMilestoneNoteEntry>;
   onToggleExpand: (milestoneId: string) => void;
+  onToggleMilestoneCompletion?: (milestoneId: string) => void;
   onCyclePriority: (milestoneId: string) => void;
   onSetPriority?: (milestoneId: string, priority: RoadmapMilestonePriority) => void;
   onCycleStatus: (milestoneId: string) => void;
@@ -155,6 +165,23 @@ const PRIORITY_BADGE_STYLES: Record<RoadmapMilestonePriority, string> = {
   low: 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800/80 dark:bg-sky-950/70 dark:text-sky-300',
 };
 
+const TREND_TEXT_STYLES: Record<MilestoneScheduleTrend, string> = {
+  ahead: 'text-emerald-700 dark:text-emerald-400',
+  on_track: 'text-sky-700 dark:text-sky-400',
+  delayed: 'text-rose-700 dark:text-rose-400',
+};
+
+function renderTrendArrowIcon(trend: MilestoneScheduleTrend) {
+  switch (trend) {
+    case 'ahead':
+      return <TrendingUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
+    case 'on_track':
+      return <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
+    case 'delayed':
+      return <TrendingDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
+  }
+}
+
 function renderVerticalNodeIcon(status: RoadmapMilestoneStatus) {
   switch (status) {
     case 'completed':
@@ -196,11 +223,14 @@ export function RoadmapVerticalTimeline({
   priorityLabelMap,
   canManage,
   canEditSubMilestones = false,
+  canEditNotes = false,
+  canToggleCompletion = false,
   editingNoteStageId,
   noteInputValue,
   noteError,
   customMilestoneNotes,
   onToggleExpand,
+  onToggleMilestoneCompletion,
   onCyclePriority,
   onSetPriority,
   onCycleStatus,
@@ -217,6 +247,34 @@ export function RoadmapVerticalTimeline({
   const copy = UI_STRINGS[language].detail;
   const [searchQuery, setSearchQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState<'all' | RoadmapMilestonePriority>('all');
+  const [openSubPanels, setOpenSubPanels] = useState<Record<string, boolean>>({});
+
+  const focusSubMilestoneInput = (milestoneId: string) => {
+    if (typeof window === 'undefined') return;
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(`roadmap-submilestone-input-${milestoneId}`);
+      if (el instanceof HTMLInputElement) {
+        el.focus();
+      }
+    });
+  };
+
+  const handleToggleSubPanel = (milestoneId: string, currentlyExpanded: boolean) => {
+    if (currentlyExpanded) {
+      focusSubMilestoneInput(milestoneId);
+      return;
+    }
+    setOpenSubPanels((prev) => {
+      const nextOpen = !prev[milestoneId];
+      if (nextOpen) {
+        focusSubMilestoneInput(milestoneId);
+      }
+      return {
+        ...prev,
+        [milestoneId]: nextOpen,
+      };
+    });
+  };
 
   const searchedMilestones = useMemo(
     () =>
@@ -431,9 +489,30 @@ export function RoadmapVerticalTimeline({
             priorityLabel
           );
           const isCustom = item.source === 'maker' && canManage;
+          const allowEditNotes = canManage || canEditNotes;
+          const allowEditSubMilestones = canManage || canEditSubMilestones;
+          const allowToggleCompletion = canManage || canToggleCompletion;
+          const isCompleted = item.status === 'completed';
+          const checkboxAriaLabel = (
+            isCompleted
+              ? copy.roadmapMilestoneCheckboxMarkIncompleteAria
+              : copy.roadmapMilestoneCheckboxMarkCompleteAria
+          ).replace('{title}', text.title);
           const isExpanded = Boolean(expandedIds[item.id]);
+          const isSubPanelInlineOpen = !isExpanded && Boolean(openSubPanels[item.id]);
+          const isSubMilestonesVisible = isExpanded || isSubPanelInlineOpen;
           const panelId = `roadmap-milestone-panel-${item.id}`;
           const milestonePercent = resolveDynamicMilestoneProgress(item).percent;
+          const scheduleTrend = resolveMilestoneScheduleTrend(item);
+          const trendLabel =
+            scheduleTrend.trend === 'ahead'
+              ? copy.roadmapTrendAhead
+              : scheduleTrend.trend === 'delayed'
+                ? copy.roadmapTrendDelayed
+                : copy.roadmapTrendOnTrack;
+          const trendAria = copy.roadmapTrendAria
+            .replace('{trend}', trendLabel)
+            .replace('{due}', scheduleTrend.dueDateLabel);
           const subSummary = resolveStageSubMilestoneSummary(item.subMilestones);
           const progressAriaLabel = copy.roadmapMilestoneProgressAria
             .replace('{title}', text.title)
@@ -456,7 +535,7 @@ export function RoadmapVerticalTimeline({
               data-milestone-priority={priority}
               data-milestone-has-context={context.hasCustomNotesOrDetails ? 'true' : 'false'}
               data-milestone-expanded={isExpanded ? 'true' : 'false'}
-              className="relative grid grid-cols-[28px_minmax(0,1fr)] gap-x-3 sm:grid-cols-[112px_28px_minmax(0,1fr)] sm:gap-x-3.5"
+              className="relative grid grid-cols-[24px_minmax(0,1fr)] gap-x-2 sm:grid-cols-[112px_28px_minmax(0,1fr)] sm:gap-x-3.5"
             >
               {/* Date Marker Column (Desktop Left / Mobile Top) */}
               <div
@@ -484,7 +563,7 @@ export function RoadmapVerticalTimeline({
                   data-testid="roadmap-vertical-status-node"
                   data-status={item.status}
                   aria-hidden="true"
-                  className={`relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 ${STATUS_NODE_STYLES[item.status]}`}
+                  className={`relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 sm:h-7 sm:w-7 ${STATUS_NODE_STYLES[item.status]}`}
                 >
                   {renderVerticalNodeIcon(item.status)}
                   <span
@@ -518,54 +597,93 @@ export function RoadmapVerticalTimeline({
                   }`}
                 >
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-                    <div className="min-w-0 flex-1">
-                      <button
-                        type="button"
-                        data-testid="roadmap-milestone-trigger"
-                        aria-expanded={isExpanded}
-                        aria-controls={panelId}
-                        onClick={() => onToggleExpand(item.id)}
-                        className="group flex w-full min-w-0 flex-col rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                      >
-                        {(item.category || subSummary.total > 0) && (
-                          <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                            {item.category && (
+                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                      {allowToggleCompletion && onToggleMilestoneCompletion && (
+                        <label
+                          title={checkboxAriaLabel}
+                          className="mt-3 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md p-1.5 -m-1.5 transition-colors hover:bg-slate-200/60 dark:hover:bg-slate-800/70"
+                        >
+                          <input
+                            type="checkbox"
+                            data-testid="roadmap-milestone-checkbox"
+                            data-milestone-id={item.id}
+                            checked={isCompleted}
+                            aria-label={checkboxAriaLabel}
+                            onChange={() => onToggleMilestoneCompletion(item.id)}
+                            className="h-4 w-4 cursor-pointer rounded border-slate-300 text-emerald-600 accent-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-600 dark:bg-slate-900 dark:accent-emerald-500"
+                          />
+                        </label>
+                      )}
+                      <div className="mt-0.5 shrink-0">
+                        <CircularProgressRing
+                          percent={milestonePercent}
+                          status={item.status}
+                          milestoneId={item.id}
+                          ariaLabel={progressAriaLabel}
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          data-testid="roadmap-milestone-trigger"
+                          aria-expanded={isExpanded}
+                          aria-controls={panelId}
+                          onClick={() => onToggleExpand(item.id)}
+                          className="group flex w-full min-w-0 flex-col rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                        >
+                        <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                          {item.category && (
+                            <>
                               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                                 {item.category}
                               </span>
-                            )}
-                            {subSummary.pending > 0 ? (
+                              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                                ·
+                              </span>
+                            </>
+                          )}
+                          <span
+                            data-testid="roadmap-milestone-trend"
+                            data-trend={scheduleTrend.trend}
+                            data-due-date={scheduleTrend.dueDateLabel}
+                            aria-label={trendAria}
+                            title={trendAria}
+                            className={`inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold ${TREND_TEXT_STYLES[scheduleTrend.trend]}`}
+                          >
+                            {renderTrendArrowIcon(scheduleTrend.trend)}
+                            <span>{trendLabel}</span>
+                          </span>
+                          {subSummary.pending > 0 ? (
+                            <span
+                              data-testid="roadmap-milestone-pending-indicator"
+                              data-pending-count={subSummary.pending}
+                              className="inline-flex items-center gap-1 rounded border border-amber-200/90 bg-amber-50/90 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-300"
+                            >
+                              <CircleDashed className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span>
+                                {copy.roadmapPendingTasksBadge.replace(
+                                  '{count}',
+                                  String(subSummary.pending)
+                                )}
+                              </span>
+                            </span>
+                          ) : (
+                            subSummary.total > 0 && (
                               <span
-                                data-testid="roadmap-milestone-pending-indicator"
-                                data-pending-count={subSummary.pending}
-                                className="inline-flex items-center gap-1 rounded border border-amber-200/90 bg-amber-50/90 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-300"
+                                data-testid="roadmap-milestone-done-indicator"
+                                className="inline-flex items-center gap-1 text-[10px] font-medium tabular-nums text-emerald-700 dark:text-emerald-400"
                               >
-                                <CircleDashed className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
                                 <span>
-                                  {copy.roadmapPendingTasksBadge.replace(
+                                  {copy.roadmapAllSubTasksDone.replace(
                                     '{count}',
-                                    String(subSummary.pending)
+                                    String(subSummary.total)
                                   )}
                                 </span>
                               </span>
-                            ) : (
-                              subSummary.total > 0 && (
-                                <span
-                                  data-testid="roadmap-milestone-done-indicator"
-                                  className="inline-flex items-center gap-1 text-[10px] font-medium tabular-nums text-emerald-700 dark:text-emerald-400"
-                                >
-                                  <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-                                  <span>
-                                    {copy.roadmapAllSubTasksDone.replace(
-                                      '{count}',
-                                      String(subSummary.total)
-                                    )}
-                                  </span>
-                                </span>
-                              )
-                            )}
-                          </div>
-                        )}
+                            )
+                          )}
+                        </div>
 
                         <div className="flex items-start justify-between gap-2">
                           <h4 className="text-xs font-semibold leading-snug text-slate-900 transition-colors group-hover:text-blue-700 sm:text-sm dark:text-slate-100 dark:group-hover:text-sky-300">
@@ -573,7 +691,7 @@ export function RoadmapVerticalTimeline({
                           </h4>
                           <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-medium text-slate-400 transition-colors group-hover:text-blue-700 dark:text-slate-500 dark:group-hover:text-sky-300">
                             {context.hasCustomNotesOrDetails && (
-                              <span>
+                              <span className="hidden sm:inline">
                                 {isExpanded
                                   ? copy.roadmapCollapseDetailsAction
                                   : copy.roadmapExpandDetailsAction}
@@ -606,37 +724,74 @@ export function RoadmapVerticalTimeline({
                         )}
                       </button>
 
-                      {canManage && (
+                      {(allowEditNotes || allowEditSubMilestones || subSummary.total > 0) && (
                         <div className="mt-1.5">
-                          <button
-                            type="button"
-                            data-testid="roadmap-milestone-note-toggle"
-                            aria-expanded={editingNoteStageId === item.id}
-                            onClick={() =>
-                              onOpenNoteEditor(
-                                item.id,
-                                customMilestoneNotes?.[item.id]?.note ??
-                                  (context.isExplicitNote ? context.updateNote : '')
-                              )
-                            }
-                            className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 transition-colors hover:text-blue-700 dark:text-slate-400 dark:hover:text-sky-300"
-                          >
-                            {context.isExplicitNote ? (
-                              <Pencil className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            ) : (
-                              <MessageSquarePlus
-                                className="h-3 w-3 shrink-0"
-                                aria-hidden="true"
-                              />
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            {(allowEditSubMilestones || subSummary.total > 0) && (
+                              <button
+                                type="button"
+                                data-testid="roadmap-milestone-submilestones-toggle"
+                                data-milestone-id={item.id}
+                                aria-expanded={isSubMilestonesVisible}
+                                aria-label={copy.roadmapSubMilestonesToggleAria.replace(
+                                  '{title}',
+                                  text.title
+                                )}
+                                onClick={() => handleToggleSubPanel(item.id, isExpanded)}
+                                className={`inline-flex items-center gap-1 text-[11px] font-medium transition-colors ${
+                                  isSubPanelInlineOpen
+                                    ? 'text-blue-700 dark:text-sky-300'
+                                    : 'text-slate-500 hover:text-blue-700 dark:text-slate-400 dark:hover:text-sky-300'
+                                }`}
+                              >
+                                <ListChecks className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                <span>
+                                  {subSummary.total > 0
+                                    ? copy.roadmapSubMilestonesCardButton
+                                    : allowEditSubMilestones
+                                      ? copy.roadmapAddSubMilestoneCardAction
+                                      : copy.roadmapSubMilestonesCardButton}
+                                </span>
+                                {subSummary.total > 0 && (
+                                  <span className="font-mono text-[10px] tabular-nums opacity-80">
+                                    {subSummary.completed}/{subSummary.total}
+                                  </span>
+                                )}
+                              </button>
                             )}
-                            <span>
-                              {context.isExplicitNote
-                                ? copy.roadmapEditNoteButton
-                                : copy.roadmapAddNoteButton}
-                            </span>
-                          </button>
 
-                          {editingNoteStageId === item.id && (
+                            {allowEditNotes && (
+                              <button
+                                type="button"
+                                data-testid="roadmap-milestone-note-toggle"
+                                aria-expanded={editingNoteStageId === item.id}
+                                onClick={() =>
+                                  onOpenNoteEditor(
+                                    item.id,
+                                    customMilestoneNotes?.[item.id]?.note ??
+                                      (context.isExplicitNote ? context.updateNote : '')
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 transition-colors hover:text-blue-700 dark:text-slate-400 dark:hover:text-sky-300"
+                              >
+                                {context.isExplicitNote ? (
+                                  <Pencil className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                ) : (
+                                  <MessageSquarePlus
+                                    className="h-3 w-3 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <span>
+                                  {context.isExplicitNote
+                                    ? copy.roadmapEditNoteButton
+                                    : copy.roadmapAddNoteButton}
+                                </span>
+                              </button>
+                            )}
+                          </div>
+
+                          {allowEditNotes && editingNoteStageId === item.id && (
                             <form
                               data-testid="roadmap-milestone-note-form"
                               onSubmit={(e) => onSaveMilestoneNote(e, item.id)}
@@ -645,13 +800,20 @@ export function RoadmapVerticalTimeline({
                               <input
                                 type="text"
                                 data-testid="roadmap-milestone-note-input"
+                                aria-label={copy.roadmapMilestoneNotePlaceholder}
                                 maxLength={180}
                                 value={noteInputValue}
                                 onChange={(e) => onChangeNoteInput(e.target.value)}
                                 placeholder={copy.roadmapMilestoneNotePlaceholder}
-                                className="min-w-[180px] flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                                className="w-full min-w-0 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none sm:w-auto sm:min-w-[180px] sm:flex-1 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                               />
-                              <div className="flex shrink-0 items-center gap-1.5">
+                              <div className="flex flex-wrap shrink-0 items-center gap-1.5">
+                                <span
+                                  data-testid="roadmap-milestone-note-charcount"
+                                  className="font-mono text-[10px] tabular-nums text-slate-400 dark:text-slate-500"
+                                >
+                                  {noteInputValue.trim().length}/180
+                                </span>
                                 <button
                                   type="submit"
                                   data-testid="roadmap-milestone-note-submit"
@@ -689,6 +851,7 @@ export function RoadmapVerticalTimeline({
                           )}
                         </div>
                       )}
+                      </div>
                     </div>
 
                     <div className="flex shrink-0 flex-wrap items-center gap-1.5 self-start">
@@ -809,6 +972,26 @@ export function RoadmapVerticalTimeline({
                       {milestonePercent}%
                     </span>
                   </div>
+
+                  {/* Quick Inline Sub-milestones Panel (when toggled directly without expanding full description/notes) */}
+                  {isSubPanelInlineOpen && (
+                    <div
+                      data-testid="roadmap-milestone-inline-submilestones"
+                      className="mt-2.5 border-t border-slate-200/80 pt-2.5 dark:border-slate-800"
+                    >
+                      <SubMilestoneDependencyPanel
+                        milestoneId={item.id}
+                        subMilestones={item.subMilestones}
+                        language={language}
+                        variant="list"
+                        canManage={canManage}
+                        canEditSubMilestones={canEditSubMilestones}
+                        onAddSubMilestone={onAddSubMilestone}
+                        onToggleSubMilestone={onToggleSubMilestone}
+                        onDeleteSubMilestone={onDeleteSubMilestone}
+                      />
+                    </div>
+                  )}
 
                   {/* Click-to-Disclose Description & Progress Update Note */}
                   {isExpanded && (

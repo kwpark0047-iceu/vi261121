@@ -202,8 +202,13 @@ export function SubmitProjectPage({
 
   // Check localStorage for existing 'vibeatlas_submit_draft' on initial mount and restore via setter
   useEffect(() => {
-    const rawDraft =
-      typeof window !== 'undefined' ? window.localStorage.getItem(SUBMIT_DRAFT_STORAGE_KEY) : null;
+    let rawDraft: string | null = null;
+    try {
+      rawDraft =
+        typeof window !== 'undefined' ? window.localStorage.getItem(SUBMIT_DRAFT_STORAGE_KEY) : null;
+    } catch {
+      rawDraft = null;
+    }
     if (!rawDraft) return;
 
     const restored = loadSubmitDraft();
