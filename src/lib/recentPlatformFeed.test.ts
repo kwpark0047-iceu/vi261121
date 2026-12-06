@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CURATED_SEED_PROJECTS } from '../data/seedCatalog';
 import type { CatalogProject, ProjectActivityRecord } from '../types/vibeatlas';
-import { buildPlatformActivityFeed } from './recentPlatformFeed';
+import {
+  buildPlatformActivityFeed,
+  detectNewlyArrivedFeedIds,
+} from './recentPlatformFeed';
 
 function makeLiveProject(overrides: Partial<CatalogProject> = {}): CatalogProject {
   return {
@@ -86,9 +89,9 @@ test('buildPlatformActivityFeed prioritizes live Firestore/local likes & bookmar
   assert.equal(result.items[2].isLiveEvent, true);
 });
 
-test('buildPlatformActivityFeed deduplicates identical local and firestore actor interactions and respects filterType', () => {
-  const firestoreLike: ProjectActivityRecord = {
-    id: 'act_like_mcp_u9',
+test('buildPlatformActivityFeed deduplicates identical local and firestore actor interactions and keeps canonical key stable', () => {
+  const localOnlyLike: ProjectActivityRecord = {
+    id: 'local_like_mcp_u9',
     projectId: CURATED_SEED_PROJECTS[0].id,
     projectSlug: CURATED_SEED_PROJECTS[0].slug,
     actorUid: 'u9',
@@ -97,23 +100,37 @@ test('buildPlatformActivityFeed deduplicates identical local and firestore actor
     type: 'like',
     reportReason: '',
     createdAtIso: '2026-11-25T05:00:00.000Z',
-    source: 'firestore',
-  };
-
-  const duplicateLocalLike: ProjectActivityRecord = {
-    ...firestoreLike,
-    id: 'local_like_mcp_u9',
     source: 'local',
   };
 
-  const allRes = buildPlatformActivityFeed({
+  const firestoreLike: ProjectActivityRecord = {
+    ...localOnlyLike,
+    id: 'act_like_mcp_u9',
+    source: 'firestore',
+  };
+
+  const optimisticRes = buildPlatformActivityFeed({
     projects: CURATED_SEED_PROJECTS,
-    firestoreActivities: [firestoreLike],
-    localActivities: [duplicateLocalLike],
+    firestoreActivities: [],
+    localActivities: [localOnlyLike],
     filterType: 'all',
     limit: 30,
   });
 
+  const allRes = buildPlatformActivityFeed({
+    projects: CURATED_SEED_PROJECTS,
+    firestoreActivities: [firestoreLike],
+    localActivities: [localOnlyLike],
+    filterType: 'all',
+    limit: 30,
+  });
+
+  const optimisticMatch = optimisticRes.items.find(
+    (item) =>
+      item.type === 'like' &&
+      item.projectId === CURATED_SEED_PROJECTS[0].id &&
+      item.actorName === 'Hana Lee'
+  );
   const matchingActorLikes = allRes.items.filter(
     (item) =>
       item.type === 'like' &&
@@ -121,6 +138,7 @@ test('buildPlatformActivityFeed deduplicates identical local and firestore actor
       item.actorName === 'Hana Lee'
   );
   assert.equal(matchingActorLikes.length, 1);
+  assert.equal(matchingActorLikes[0].id, optimisticMatch?.id);
   assert.ok(allRes.counts.submission > 0);
   assert.ok(allRes.counts.like > 0);
   assert.ok(allRes.counts.bookmark > 0);
@@ -134,3 +152,37 @@ test('buildPlatformActivityFeed deduplicates identical local and firestore actor
   assert.ok(onlySubs.items.every((item) => item.type === 'submission'));
   assert.equal(onlySubs.counts.all, allRes.counts.all);
 });
+
+test('detectNewlyArrivedFeedIds ignores initial baseline and catches newly arriving live events only', () => {
+  const baseline = buildPlatformActivityFeed({
+    projects: CURATED_SEED_PROJECTS,
+    nowMs: Date.parse('2026-11-25T06:00:00.000Z'),
+  });
+
+  assert.deepEqual(detectNewlyArrivedFeedIds(null, baseline.items), []);
+
+  const prevIds = new Set(baseline.items.map((item) => item.id));
+  const nextFeed = buildPlatformActivityFeed({
+    projects: [makeLiveProject(), ...CURATED_SEED_PROJECTS],
+    firestoreActivities: [
+      {
+        id: 'fs-live-99',
+        projectId: CURATED_SEED_PROJECTS[0].id,
+        projectSlug: CURATED_SEED_PROJECTS[0].slug,
+        actorUid: 'u99',
+        actorName: 'Seo-yeon',
+        actorHandle: '',
+        type: 'bookmark',
+        reportReason: '',
+        createdAtIso: '2026-11-25T06:01:00.000Z',
+        source: 'firestore',
+      },
+    ],
+    nowMs: Date.parse('2026-11-25T06:01:00.000Z'),
+  });
+
+  const newlyArrived = detectNewlyArrivedFeedIds(prevIds, nextFeed.items);
+  assert.ok(newlyArrived.includes(`act-bookmark-${CURATED_SEED_PROJECTS[0].id}-u99`));
+  assert.ok(newlyArrived.includes('sub-live-proj-1'));
+});
+

@@ -37,10 +37,13 @@ import type {
   GitHubRecentActivityPayload,
   GitHubReleaseEvent,
   GitHubRepoMetadata,
+  GitHubRepoPulsePayload,
   GitHubTopRepoPreset,
+  GitHubWeeklyCommitBucket,
   VisitorDeviceType,
   VisitorSessionRecord,
 } from './src/types/vibeatlas.ts';
+import { mapGitHubCommitActivityToBuckets } from './src/lib/githubApiClient.ts';
 import { FIXED_ADMIN_EMAIL } from './src/lib/adminAuth.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -71,9 +74,15 @@ interface RecentActivityCacheEntry {
   data: GitHubRecentActivityPayload;
 }
 
+interface RepoPulseCacheEntry {
+  expiresAt: number;
+  data: GitHubRepoPulsePayload;
+}
+
 const githubCache = new Map<string, CacheEntry>();
 const githubMilestonesCache = new Map<string, MilestonesCacheEntry>();
 const githubRecentActivityCache = new Map<string, RecentActivityCacheEntry>();
+const githubPulseCache = new Map<string, RepoPulseCacheEntry>();
 const topStarredCache = new Map<GitHubTopRepoPreset, TopStarredCacheEntry>();
 const TOP_STARRED_CACHE_DIR = path.resolve(__dirname, '.cache');
 const PROJECT_IMAGE_UPLOADS_DIR = path.resolve(TOP_STARRED_CACHE_DIR, 'uploads', 'projects');
@@ -658,10 +667,10 @@ async function fetchGitHubRepoFromApi(
   }
 }
 
-function mapRawCommits(rawCommits: unknown[], slug: string): GitHubCommitEvent[] {
+function mapRawCommits(rawCommits: unknown[], slug: string, limit = 10): GitHubCommitEvent[] {
   return rawCommits
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
-    .slice(0, 10)
+    .slice(0, Math.max(1, limit))
     .map((item) => {
       const sha = String(item.sha || '');
       const commitObj = item.commit as Record<string, unknown> | null | undefined;
@@ -1138,6 +1147,158 @@ async function createApp() {
       }
       res.status(502).json({
         error: err instanceof Error ? err.message : 'Failed to fetch recent GitHub activity.',
+      });
+    }
+  });
+
+  app.get('/api/github/pulse', async (req: Request, res: Response) => {
+    const rawRepo = typeof req.query.repo === 'string' ? req.query.repo : '';
+    const slug = parseGitHubRepoSlug(rawRepo);
+    if (!slug) {
+      res.status(400).json({
+        error: 'Provide a valid GitHub repository (owner/repo or https://github.com/owner/repo).',
+      });
+      return;
+    }
+
+    const forceRefresh = req.query.refresh === '1';
+    const cacheKey = slug.toLowerCase();
+    const cached = githubPulseCache.get(cacheKey);
+    if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
+      res.json(cached.data);
+      return;
+    }
+
+    const cooldown = getServerGitHubRateLimitState();
+    if (cooldown.active) {
+      if (cached) {
+        res.json({
+          ...cached.data,
+          staleCache: true,
+          rateLimited: true,
+          resetAtIso: cooldown.resetAtIso,
+        });
+        return;
+      }
+      res.status(429).json({
+        error: 'GitHub API rate limit reached while loading repository pulse.',
+        resetAtIso: cooldown.resetAtIso,
+      });
+      return;
+    }
+
+    const [owner, repo] = slug.split('/');
+    const activityEndpoint = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/stats/commit_activity`;
+    const commitsEndpoint = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits?per_page=30`;
+
+    const headers: Record<string, string> = {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'VibeAtlas-Directory-Sync',
+      'X-GitHub-Api-Version': '2022-11-28',
+    };
+    const ghToken = process.env.GITHUB_TOKEN?.trim();
+    if (ghToken) {
+      headers.Authorization = `Bearer ${ghToken}`;
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8500);
+
+    try {
+      const activityResp = await fetch(activityEndpoint, { headers, signal: controller.signal });
+
+      if (activityResp.status === 404) {
+        clearTimeout(timeout);
+        res.status(404).json({ error: `GitHub repository "${slug}" was not found.` });
+        return;
+      }
+
+      if (activityResp.status === 403 || activityResp.status === 429) {
+        clearTimeout(timeout);
+        const resetAtIso = recordServerGitHubRateLimit(activityResp);
+        if (cached) {
+          res.json({ ...cached.data, staleCache: true, rateLimited: true, resetAtIso });
+          return;
+        }
+        res.status(429).json({
+          error: 'GitHub API rate limit reached while loading repository pulse.',
+          resetAtIso,
+        });
+        return;
+      }
+
+      let weeklyCommitActivity: GitHubWeeklyCommitBucket[] = [];
+      const statsPending = activityResp.status === 202;
+
+      if (activityResp.status === 200) {
+        const rawActivity = await activityResp.json().catch(() => null);
+        weeklyCommitActivity = mapGitHubCommitActivityToBuckets(rawActivity);
+      }
+
+      const cachedRecent = githubRecentActivityCache.get(cacheKey);
+      let recentCommits: GitHubCommitEvent[] =
+        cachedRecent && cachedRecent.expiresAt > Date.now()
+          ? cachedRecent.data.commits
+          : [];
+
+      if ((statsPending || weeklyCommitActivity.length === 0) && recentCommits.length === 0) {
+        const commitsResp = await fetch(commitsEndpoint, {
+          headers,
+          signal: controller.signal,
+        }).catch(() => null);
+
+        if (commitsResp && (commitsResp.status === 403 || commitsResp.status === 429)) {
+          clearTimeout(timeout);
+          const resetAtIso = recordServerGitHubRateLimit(commitsResp);
+          if (cached) {
+            res.json({ ...cached.data, staleCache: true, rateLimited: true, resetAtIso });
+            return;
+          }
+          res.status(429).json({
+            error: 'GitHub API rate limit reached while loading repository pulse.',
+            resetAtIso,
+          });
+          return;
+        }
+
+        if (commitsResp && commitsResp.ok) {
+          const rawCommits = (await commitsResp.json().catch(() => null)) as unknown;
+          if (Array.isArray(rawCommits)) {
+            recentCommits = mapRawCommits(rawCommits, slug, 30);
+          }
+        }
+      }
+
+      clearTimeout(timeout);
+
+      const cachedRepo = githubCache.get(cacheKey);
+      const pushedAt =
+        cachedRepo?.data.pushedAt || recentCommits[0]?.committedAtIso || '';
+
+      const payload: GitHubRepoPulsePayload = {
+        repo: slug,
+        fetchedAt: new Date().toISOString(),
+        pushedAt,
+        weeklyCommitActivity,
+        recentCommits,
+        statsPending,
+        staleCache: false,
+      };
+
+      githubPulseCache.set(cacheKey, {
+        expiresAt: Date.now() + (statsPending ? 45_000 : CACHE_TTL_MS),
+        data: payload,
+      });
+
+      res.json(payload);
+    } catch (err) {
+      clearTimeout(timeout);
+      if (cached) {
+        res.json({ ...cached.data, staleCache: true });
+        return;
+      }
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Failed to fetch GitHub repository pulse.',
       });
     }
   });

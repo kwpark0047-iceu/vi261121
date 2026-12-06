@@ -6,6 +6,9 @@ import {
   extractLeaderboardLanguages,
   filterGitHubRankedRepos,
   findCatalogProjectByRepo,
+  formatCompactLanguageLabel,
+  formatCompactLanguageLicenseSummary,
+  formatCompactLicenseLabel,
 } from './githubLeaderboard.ts';
 
 function makeRankedRepo(overrides: Partial<GitHubRankedRepo> = {}): GitHubRankedRepo {
@@ -90,4 +93,27 @@ test('findCatalogProjectByRepo matches VibeAtlas listings case-insensitively', (
   ];
   assert.equal(findCatalogProjectByRepo(projects, 'ModelContextProtocol/Servers')?.slug, 'mcp');
   assert.equal(findCatalogProjectByRepo(projects, 'other/repo'), null);
+});
+
+test('compact language and license formatters condense verbose labels cleanly', () => {
+  assert.equal(formatCompactLanguageLabel('TypeScript'), 'TS');
+  assert.equal(formatCompactLanguageLabel('JavaScript'), 'JS');
+  assert.equal(formatCompactLanguageLabel('Jupyter Notebook'), 'Jupyter');
+  assert.equal(formatCompactLanguageLabel('Markdown'), 'MD');
+  assert.equal(formatCompactLanguageLabel('Python'), 'Python');
+  assert.equal(formatCompactLanguageLabel(''), '—');
+
+  assert.equal(formatCompactLicenseLabel('Unknown'), '—');
+  assert.equal(formatCompactLicenseLabel('NOASSERTION'), '—');
+  assert.equal(formatCompactLicenseLabel('MIT'), 'MIT');
+  assert.equal(formatCompactLicenseLabel('BSD-3-Clause'), 'BSD-3');
+  assert.equal(formatCompactLicenseLabel('Apache-2.0'), 'Apache-2');
+  assert.equal(formatCompactLicenseLabel('CC-BY-SA-4.0'), 'CC-BY-SA');
+
+  assert.deepEqual(formatCompactLanguageLicenseSummary('TypeScript', 'BSD-3-Clause'), {
+    languageShort: 'TS',
+    languageFull: 'TypeScript',
+    licenseShort: 'BSD-3',
+    licenseFull: 'BSD 3-Clause',
+  });
 });

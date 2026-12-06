@@ -1,4 +1,5 @@
 import type { CatalogProject, GitHubRankedRepo } from '../types/vibeatlas';
+import { formatLicenseBadgeLabel } from './licenseBadge';
 
 export interface LeaderboardSummary {
   totalRepos: number;
@@ -6,6 +7,72 @@ export interface LeaderboardSummary {
   topRepoName: string;
   medianStars: number;
   totalCombinedStars: number;
+}
+
+export interface CompactLanguageLicenseSummary {
+  languageShort: string;
+  languageFull: string;
+  licenseShort: string;
+  licenseFull: string;
+}
+
+const COMPACT_LANGUAGE_ALIASES: Record<string, string> = {
+  typescript: 'TS',
+  javascript: 'JS',
+  'jupyter notebook': 'Jupyter',
+  markdown: 'MD',
+  'objective-c': 'Obj-C',
+  'objective-c++': 'Obj-C++',
+  'emacs lisp': 'Elisp',
+  'visual basic .net': 'VB.NET',
+  coffeescript: 'Coffee',
+  dockerfile: 'Docker',
+};
+
+const COMPACT_LICENSE_ALIASES: Record<string, string> = {
+  'bsd 3-clause': 'BSD-3',
+  'bsd-3-clause': 'BSD-3',
+  'bsd 2-clause': 'BSD-2',
+  'bsd-2-clause': 'BSD-2',
+  'apache 2.0': 'Apache-2',
+  'apache-2.0': 'Apache-2',
+  'gpl 3.0': 'GPL-3',
+  'gpl 3.0+': 'GPL-3+',
+  'gpl 2.0': 'GPL-2',
+  'lgpl 3.0': 'LGPL-3',
+  'lgpl 2.1': 'LGPL-2.1',
+  'agpl 3.0': 'AGPL-3',
+  'mpl 2.0': 'MPL-2',
+  'cc0 1.0': 'CC0',
+  'cc-by-4.0': 'CC-BY-4',
+  'cc-by-sa-4.0': 'CC-BY-SA',
+  'epl-2.0': 'EPL-2',
+};
+
+export function formatCompactLanguageLabel(language?: string | null): string {
+  const trimmed = (language || '').trim();
+  if (!trimmed) return '—';
+  return COMPACT_LANGUAGE_ALIASES[trimmed.toLowerCase()] ?? trimmed;
+}
+
+export function formatCompactLicenseLabel(license?: string | null): string {
+  const normalized = formatLicenseBadgeLabel(license);
+  if (!normalized) return '—';
+  return COMPACT_LICENSE_ALIASES[normalized.toLowerCase()] ?? normalized;
+}
+
+export function formatCompactLanguageLicenseSummary(
+  language?: string | null,
+  license?: string | null
+): CompactLanguageLicenseSummary {
+  const languageFull = (language || '').trim() || '—';
+  const licenseFull = formatLicenseBadgeLabel(license) ?? '—';
+  return {
+    languageShort: formatCompactLanguageLabel(language),
+    languageFull,
+    licenseShort: formatCompactLicenseLabel(license),
+    licenseFull,
+  };
 }
 
 export function filterGitHubRankedRepos(

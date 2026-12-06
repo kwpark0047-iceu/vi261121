@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
   Check,
@@ -29,6 +30,8 @@ import {
   hasMobileDemoSupport,
   resolvePrimaryMobilePreviewUrl,
 } from '../lib/mobileAppDemo';
+import { buildCardHoverMotionConfig } from '../lib/cardHoverMotion';
+import { useDarkModeClass } from '../hooks/useDarkModeClass';
 import { MakerVerificationBadge } from './MakerVerificationBadge';
 import { PastelCategoryIcon } from './PastelCategoryIcon';
 
@@ -87,6 +90,17 @@ export function SubmissionPromoShowcase({
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [tone, setTone] = useState<PromoCopyTone>('community');
   const [copiedState, setCopiedState] = useState<'none' | 'link' | 'pitch'>('none');
+  const isDark = useDarkModeClass();
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const entryHoverMotion = useMemo(
+    () =>
+      buildCardHoverMotionConfig({
+        variant: 'compact',
+        isDark,
+        reducedMotion: prefersReducedMotion,
+      }),
+    [isDark, prefersReducedMotion]
+  );
 
   const summary = useMemo(
     () => selectPromotedSubmissions(projects, { filter, limit: 4 }),
@@ -238,13 +252,18 @@ export function SubmissionPromoShowcase({
                 );
 
                 return (
-                  <div
+                  <motion.div
                     key={project.id}
                     data-testid={`promo-entry-${project.slug}`}
-                    className={`rounded-xl p-3.5 transition-colors first:pt-3.5 ${
+                    data-hover-card="promo-card"
+                    initial={false}
+                    animate={entryHoverMotion.initial}
+                    whileHover={entryHoverMotion.whileHover}
+                    transition={entryHoverMotion.transition}
+                    className={`relative rounded-xl border p-3.5 transition-colors first:pt-3.5 hover:z-10 ${
                       isActive
-                        ? 'bg-violet-50/70 dark:bg-violet-950/25'
-                        : 'hover:bg-slate-50 dark:hover:bg-slate-950/50'
+                        ? 'border-violet-200/80 bg-violet-50/70 dark:border-violet-900/60 dark:bg-violet-950/25'
+                        : 'border-transparent hover:border-slate-200/90 hover:bg-slate-50 dark:hover:border-slate-800 dark:hover:bg-slate-950/60'
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -357,7 +376,7 @@ export function SubmissionPromoShowcase({
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </motion.div>
                 );
               })}
             </div>

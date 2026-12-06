@@ -127,6 +127,10 @@ import {
   AuthRequiredModal,
   type AuthRequiredPromptState,
 } from './components/AuthRequiredModal';
+import {
+  CelebrationFireworksOverlay,
+  type SubmissionCelebrationEvent,
+} from './components/CelebrationFireworksOverlay';
 
 const STORAGE_LANG_KEY = 'vibeatlas_lang_v1';
 const STORAGE_THEME_KEY = 'vibeatlas_theme_v1';
@@ -185,6 +189,7 @@ export default function App() {
   const [editSuccessMessage, setEditSuccessMessage] = useState<string | null>(null);
   const [snapshotRevision, setSnapshotRevision] = useState<number>(0);
   const [isLoadingCatalog] = useState<boolean>(false);
+  const [celebrationEvent, setCelebrationEvent] = useState<SubmissionCelebrationEvent | null>(null);
 
   const [authGatePrompt, setAuthGatePrompt] = useState<AuthRequiredPromptState | null>(null);
   const [firestoreLikes, setFirestoreLikes] = useState<Set<string>>(new Set());
@@ -1006,11 +1011,29 @@ export default function App() {
       }
       await createFirestoreProject(user, payload);
       playUiSound('sparkle');
+      setCelebrationEvent({
+        id: Date.now(),
+        projectName: payload.name,
+      });
       setActivePage('projects');
       setSelectedSlug(payload.slug);
     },
     [user, currentMemberRecord, language]
   );
+
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const handleDevCelebrate = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ projectName?: string }>).detail;
+      const projectName =
+        typeof detail?.projectName === 'string' && detail.projectName.trim()
+          ? detail.projectName.trim()
+          : 'W-Vibe Launch Showcase';
+      setCelebrationEvent({ id: Date.now(), projectName });
+    };
+    window.addEventListener('vibeatlas:celebrate-preview', handleDevCelebrate);
+    return () => window.removeEventListener('vibeatlas:celebrate-preview', handleDevCelebrate);
+  }, []);
 
   const editingProject = useMemo(
     () => (editingProjectId ? allProjects.find((p) => p.id === editingProjectId) ?? null : null),
@@ -1390,6 +1413,12 @@ export default function App() {
             language={language}
             onSignIn={() => void handleSignIn()}
             onClose={() => setAuthGatePrompt(null)}
+          />
+
+          <CelebrationFireworksOverlay
+            event={celebrationEvent}
+            language={language}
+            onDismiss={() => setCelebrationEvent(null)}
           />
         </div>
       </MotionConfig>

@@ -70,6 +70,7 @@ import {
   computeCatalogHighlightContext,
   resolveProjectHighlightBadges,
 } from '../lib/projectHighlightBadges';
+import { resolveProjectCategoryBadges } from '../lib/projectCategoryBadges';
 import { resolveProjectVerifiedProvenanceBadges } from '../lib/projectVerifiedBadges';
 import { playUiSound } from '../lib/soundEffects';
 import {
@@ -85,10 +86,13 @@ import {
   hasMobileDemoSupport,
   resolveProjectDemoIframeUrl,
 } from '../lib/mobileAppDemo';
+import { DetailStarSparkline30d } from './DetailStarSparkline30d';
 import { GitHubMaintenanceSection } from './GitHubMaintenanceSection';
+import { GitHubPulseSection } from './GitHubPulseSection';
 import { MakerTrustPanel, MakerVerificationBadge } from './MakerVerificationBadge';
 import { MobileDeviceDemoViewer } from './MobileDeviceDemoViewer';
 import { PastelCategoryIcon } from './PastelCategoryIcon';
+import { ProjectCategoryBadges } from './ProjectCategoryBadges';
 import { ProjectCommunityActivity } from './ProjectCommunityActivity';
 import { ProjectCommentsSection } from './ProjectCommentsSection';
 import { ProjectGrowthChart } from './ProjectGrowthChart';
@@ -109,12 +113,12 @@ import {
   type LicenseBadgeTone,
 } from '../lib/licenseBadge';
 import { ResilientProjectImage } from './ResilientProjectImage';
-import { StarGrowthModalChart } from './StarGrowthModalChart';
 import { StarHistoryBarChart } from './StarHistoryBarChart';
 import { StarHistoryLineChart } from './StarHistoryLineChart';
 import { VibeScoreHeaderControl } from './VibeScoreBadge';
 import { VibeScoreGauge } from './VibeScoreGauge';
 import { VibeVolatilityTrendChart } from './VibeVolatilityTrendChart';
+import { VibeCheckIndicator } from './VibeCheckIndicator';
 
 const LICENSE_BADGE_STYLES: Record<LicenseBadgeTone, string> = {
   permissive:
@@ -394,6 +398,7 @@ export function ProjectDetailModal({
   const verifiedProvenanceBadges = resolveProjectVerifiedProvenanceBadges(project, {
     makerVerification,
   });
+  const categoryBadges = resolveProjectCategoryBadges(project, 5);
   const formattedLicenseLabel = formatLicenseBadgeLabel(project.license);
   const licenseBadgeText =
     formattedLicenseLabel ??
@@ -645,6 +650,12 @@ export function ProjectDetailModal({
               />
             </div>
             <div className="md:col-span-7">
+              <ProjectCategoryBadges
+                badges={categoryBadges}
+                language={language}
+                onSelectTag={onSelectTag}
+                className="mb-3"
+              />
               <p className="text-base font-semibold leading-snug text-slate-900 dark:text-slate-100">
                 {tagline}
               </p>
@@ -833,48 +844,55 @@ export function ProjectDetailModal({
 
           {/* Separated Metric Summary (Never Blended!) */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-900">
-              <p className="text-xs text-slate-500 dark:text-slate-400">{cardCopy.githubStars}</p>
-              <div className="mt-1 flex flex-wrap items-center gap-2">
-                <p
-                  data-testid="detail-star-count"
-                  className={`inline-flex items-center gap-1.5 text-slate-900 dark:text-white ${
-                    project.githubRepo && project.lastSyncedAt
-                      ? 'font-mono text-lg font-bold tabular-nums'
-                      : 'font-sans text-sm font-semibold'
-                  }`}
-                >
-                  <Star className="h-4 w-4 text-amber-500" />
-                  {project.githubRepo
-                    ? project.lastSyncedAt
-                      ? formatCompactCount(project.githubStars)
-                      : cardCopy.notSynced
-                    : 'N/A'}
-                </p>
-                {starVelocityTrending.isTrending && starTrendingTooltip && (
-                  <span
-                    data-testid="detail-star-velocity-trending-badge"
-                    data-velocity-reason={starVelocityTrending.reason}
-                    title={starTrendingTooltip}
-                    aria-label={`${copy.starVelocityTrendingBadge}: ${starTrendingTooltip}`}
-                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-orange-300 bg-orange-50/95 px-2 py-0.5 text-[11px] font-bold tracking-tight text-orange-900 dark:border-orange-800/80 dark:bg-orange-950/60 dark:text-orange-200"
+            <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-900">
+              <div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{cardCopy.githubStars}</p>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <p
+                    data-testid="detail-star-count"
+                    className={`inline-flex items-center gap-1.5 text-slate-900 dark:text-white ${
+                      project.githubRepo && project.lastSyncedAt
+                        ? 'font-mono text-lg font-bold tabular-nums'
+                        : 'font-sans text-sm font-semibold'
+                    }`}
                   >
-                    <TrendingUp className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>{copy.starVelocityTrendingBadge}</span>
-                  </span>
-                )}
-                {licenseBadgeText && (
-                  <span
-                    data-testid="detail-license-badge"
-                    title={`${copy.licenseLabel}: ${licenseBadgeText}`}
-                    aria-label={`${copy.licenseLabel}: ${licenseBadgeText}`}
-                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-0.5 font-mono text-[11px] font-bold tracking-tight ${LICENSE_BADGE_STYLES[licenseBadgeTone]}`}
-                  >
-                    <Scale className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>{licenseBadgeText}</span>
-                  </span>
-                )}
+                    <Star className="h-4 w-4 text-amber-500" />
+                    {project.githubRepo
+                      ? project.lastSyncedAt
+                        ? formatCompactCount(project.githubStars)
+                        : cardCopy.notSynced
+                      : 'N/A'}
+                  </p>
+                  {starVelocityTrending.isTrending && starTrendingTooltip && (
+                    <span
+                      data-testid="detail-star-velocity-trending-badge"
+                      data-velocity-reason={starVelocityTrending.reason}
+                      title={starTrendingTooltip}
+                      aria-label={`${copy.starVelocityTrendingBadge}: ${starTrendingTooltip}`}
+                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-orange-300 bg-orange-50/95 px-2 py-0.5 text-[11px] font-bold tracking-tight text-orange-900 dark:border-orange-800/80 dark:bg-orange-950/60 dark:text-orange-200"
+                    >
+                      <TrendingUp className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{copy.starVelocityTrendingBadge}</span>
+                    </span>
+                  )}
+                  {licenseBadgeText && (
+                    <span
+                      data-testid="detail-license-badge"
+                      title={`${copy.licenseLabel}: ${licenseBadgeText}`}
+                      aria-label={`${copy.licenseLabel}: ${licenseBadgeText}`}
+                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2 py-0.5 font-mono text-[11px] font-bold tracking-tight ${LICENSE_BADGE_STYLES[licenseBadgeTone]}`}
+                    >
+                      <Scale className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{licenseBadgeText}</span>
+                    </span>
+                  )}
+                </div>
               </div>
+              <DetailStarSparkline30d
+                project={project}
+                language={language}
+                snapshotRevision={snapshotRevision}
+              />
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-900">
               <p className="text-xs text-slate-500 dark:text-slate-400">GitHub Forks</p>
@@ -910,6 +928,18 @@ export function ProjectDetailModal({
               </p>
             </div>
           </div>
+
+          {/* Weighted Vibe Check Sentiment Indicator */}
+          <VibeCheckIndicator
+            project={project}
+            allProjects={allProjects}
+            repoMetadata={repoMetadata}
+            recentActivity={recentActivityState.payload}
+            activities={communityActivities}
+            isLiked={isLiked}
+            snapshotRevision={snapshotRevision}
+            language={language}
+          />
 
           {sharePanelOpen && (
             <section
@@ -1134,17 +1164,8 @@ export function ProjectDetailModal({
             onSyncSingleGithub={onSyncSingleGithub}
           />
 
-          {/* Recharts 30-Day Star History Line Chart (from stored snapshots) */}
+          {/* Recharts Star History Growth Line Chart (from stored snapshots) */}
           <StarHistoryLineChart
-            project={project}
-            language={language}
-            isSyncing={isSyncing}
-            snapshotRevision={snapshotRevision}
-            onSyncSingleGithub={onSyncSingleGithub}
-          />
-
-          {/* Recharts Star Growth Historical Snapshot Chart */}
-          <StarGrowthModalChart
             project={project}
             language={language}
             isSyncing={isSyncing}
@@ -1602,6 +1623,20 @@ export function ProjectDetailModal({
             isLoadingMetadata={isSyncing || isLoadingRepoMetadata}
             isLoadingActivity={recentActivityState.loading}
             snapshotRevision={snapshotRevision}
+            onRefresh={() => {
+              onSyncSingleGithub(project);
+              setActivityRefreshTick((t) => t + 1);
+            }}
+          />
+
+          {/* Repository Development Velocity Pulse (D3 Line Chart) */}
+          <GitHubPulseSection
+            project={project}
+            language={language}
+            repoMetadata={repoMetadata}
+            recentActivity={recentActivityState.payload}
+            isLoadingMetadata={isSyncing || isLoadingRepoMetadata}
+            refreshTrigger={activityRefreshTick}
             onRefresh={() => {
               onSyncSingleGithub(project);
               setActivityRefreshTick((t) => t + 1);

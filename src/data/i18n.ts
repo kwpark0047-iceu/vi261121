@@ -64,6 +64,11 @@ export const UI_STRINGS: Record<
       searchPlaceholder: string;
       searchButton: string;
       quickBrowseLabel: string;
+      rollingBadgeNew: string;
+      rollingBadgeShowcase: string;
+      rollingPrev: string;
+      rollingNext: string;
+      rollingOpenDetail: string;
     };
     home: {
       trendingTab: string;
@@ -158,6 +163,12 @@ export const UI_STRINGS: Record<
       recentActivityEmptyBody: string;
       recentActivityLiveCountSuffix: string;
       recentActivityShowAllButton: string;
+      categorySidebarTitle: string;
+      categorySidebarReset: string;
+      categoryGridEmptyTitle: string;
+      categoryGridEmptyBody: string;
+      categoryGridCountSuffix: string;
+      categoryDiscoverFiltered: string;
     };
     discover: {
       title: string;
@@ -524,6 +535,30 @@ export const UI_STRINGS: Record<
       vibeBadgeGradeVibrant: string;
       vibeBadgeGradeSteady: string;
       vibeBadgeGradeEmerging: string;
+      vibeCheckTitle: string;
+      vibeCheckSubtitle: string;
+      vibeCheckTierTrending: string;
+      vibeCheckTierRising: string;
+      vibeCheckTierSteady: string;
+      vibeCheckTierEmerging: string;
+      vibeCheckFactorRepoActivity: string;
+      vibeCheckFactorStarVelocity: string;
+      vibeCheckFactorCommunityLikes: string;
+      vibeCheckStatusActive: string;
+      vibeCheckStatusSteady: string;
+      vibeCheckStatusQuiet: string;
+      vibeCheckStatusArchived: string;
+      vibeCheckStatusUnsynced: string;
+      vibeCheckStatusNoRepo: string;
+      vibeCheckVelocitySurging: string;
+      vibeCheckVelocityTrending: string;
+      vibeCheckVelocityGrowing: string;
+      vibeCheckVelocityFlat: string;
+      vibeCheckVelocityCooling: string;
+      vibeCheckVelocityBaseline: string;
+      vibeCheckUpdatesSuffix: string;
+      vibeCheckPerDaySuffix: string;
+      vibeCheckLikesUnit: string;
       sharePromoteTitle: string;
       shareButton: string;
       shareLinkCopied: string;
@@ -687,6 +722,10 @@ export const UI_STRINGS: Record<
       starVelocityTrendingBadge: string;
       starVelocityTrendingTooltip: string;
       starVelocityTrendingBenchmarkTooltip: string;
+      starSparkline30d: string;
+      starSparklineBaseline: string;
+      starSparklineNoSnapshots: string;
+      starSparklineGrowthPctLabel: string;
       starHistoryTitle: string;
       starHistorySubtitle: string;
       starHistoryModeGrowth: string;
@@ -758,6 +797,50 @@ export const UI_STRINGS: Record<
       languageChartPrimaryLabel: string;
       languageChartTotalCodeLabel: string;
       languageChartRefresh: string;
+      pulseTitle: string;
+      pulseSubtitle: string;
+      pulseRefresh: string;
+      pulseRange14d: string;
+      pulseRange30d: string;
+      pulseRange12w: string;
+      pulseTierHigh: string;
+      pulseTierSteady: string;
+      pulseTierLow: string;
+      pulseTierDormant: string;
+      pulseTierUnavailable: string;
+      pulseMomentumAccelerating: string;
+      pulseMomentumSteady: string;
+      pulseMomentumCooling: string;
+      pulseMomentumFlat: string;
+      pulseKpiTotal: string;
+      pulseKpiAvgUnitDay: string;
+      pulseKpiAvgUnitWeek: string;
+      pulseKpiCadence: string;
+      pulseKpiActiveFraction: string;
+      pulseKpiPeak: string;
+      pulseKpiPeakWeek: string;
+      pulseKpiLastPush: string;
+      pulseLastPushToday: string;
+      pulseLastPushDaysAgo: string;
+      pulseContributorsMeta: string;
+      pulseOpenIssuesMeta: string;
+      pulseBranchMeta: string;
+      pulseArchivedLabel: string;
+      pulseLegendVelocity: string;
+      pulseLegendRolling7d: string;
+      pulseLegendRolling4w: string;
+      pulseInspectorUpdates: string;
+      pulseInspectorPrUpdates: string;
+      pulseInspectorRolling: string;
+      pulseInspectorPeakTag: string;
+      pulseInspectorPushTag: string;
+      pulseNoRepo: string;
+      pulseLoading: string;
+      pulsePendingNotice: string;
+      pulsePushedOnlyNotice: string;
+      pulseRateLimitNotice: string;
+      pulseErrorUnavailable: string;
+      pulseScrubHint: string;
       roadmapTitle: string;
       roadmapSubtitle: string;
       roadmapVerifiedBadge: string;
@@ -966,6 +1049,9 @@ export const UI_STRINGS: Record<
       draftAutosaveHint: string;
       clearDraftButton: string;
       validationSummaryPrefix: string;
+      celebrationTitle: string;
+      celebrationBody: string;
+      celebrationDismiss: string;
     };
     maker: {
       title: string;
@@ -1125,6 +1211,7 @@ export const UI_STRINGS: Record<
       colRank: string;
       colRepository: string;
       colLanguageLicense: string;
+      colDescription: string;
       colForks: string;
       colStars: string;
       colActions: string;
@@ -1435,12 +1522,17 @@ export const UI_STRINGS: Record<
       authGenericErrorTitle: 'Google 로그인 중 문제가 발생했습니다',
     },
     hero: {
-      kicker: '검증된 메타데이터 · 투명한 지표',
-      headline: 'AI 앱과 MCP, 한눈에 탐색',
+      kicker: '모두의 W-VIBE',
+      headline: '개인 프로젝트 공유. 홍보 플랫폼',
       subheadline: 'GitHub 스타와 커뮤니티 시그널을 분리해 투명하게 보여주는 W-바이브',
       searchPlaceholder: 'MCP, Lovable, 에이전트, Supabase...',
       searchButton: '검색',
       quickBrowseLabel: '빠른 탐색',
+      rollingBadgeNew: '신규 등록',
+      rollingBadgeShowcase: '메이커 등록',
+      rollingPrev: '이전 프로젝트',
+      rollingNext: '다음 프로젝트',
+      rollingOpenDetail: '상세 보기',
     },
     home: {
       trendingTab: '이번 주 트렌딩',
@@ -1535,6 +1627,12 @@ export const UI_STRINGS: Record<
       recentActivityEmptyBody: '프로젝트를 등록하거나 좋아요·북마크를 누르면 실시간 활동이 이곳에 표시됩니다.',
       recentActivityLiveCountSuffix: '건의 활동',
       recentActivityShowAllButton: '전체 활동 보기',
+      categorySidebarTitle: '카테고리 필터',
+      categorySidebarReset: '전체 보기',
+      categoryGridEmptyTitle: '선택한 카테고리에 해당하는 프로젝트가 없습니다',
+      categoryGridEmptyBody: '다른 카테고리를 선택하거나 필터를 초기화해 보세요.',
+      categoryGridCountSuffix: '건',
+      categoryDiscoverFiltered: '필터 전체 보기',
     },
     discover: {
       title: '프로젝트 탐색',
@@ -1904,6 +2002,30 @@ export const UI_STRINGS: Record<
       vibeBadgeGradeVibrant: '높음',
       vibeBadgeGradeSteady: '보통',
       vibeBadgeGradeEmerging: '초기',
+      vibeCheckTitle: 'Vibe Check · 트렌드 감성 지수',
+      vibeCheckSubtitle: '저장소 활동(35%) · 스타 증가 속도(35%) · 커뮤니티 좋아요(30%)를 가중 합산해 급상승 프로젝트를 판별합니다.',
+      vibeCheckTierTrending: '트렌딩 급상승',
+      vibeCheckTierRising: '상승 모멘텀',
+      vibeCheckTierSteady: '안정 흐름',
+      vibeCheckTierEmerging: '초기 시그널',
+      vibeCheckFactorRepoActivity: '저장소 활동',
+      vibeCheckFactorStarVelocity: '스타 증가 속도',
+      vibeCheckFactorCommunityLikes: '커뮤니티 좋아요',
+      vibeCheckStatusActive: '활발',
+      vibeCheckStatusSteady: '보통',
+      vibeCheckStatusQuiet: '한산',
+      vibeCheckStatusArchived: '보관됨',
+      vibeCheckStatusUnsynced: '미동기화',
+      vibeCheckStatusNoRepo: '저장소 없음',
+      vibeCheckVelocitySurging: '급증',
+      vibeCheckVelocityTrending: '상승세',
+      vibeCheckVelocityGrowing: '완만 성장',
+      vibeCheckVelocityFlat: '보합',
+      vibeCheckVelocityCooling: '둔화',
+      vibeCheckVelocityBaseline: '기준 스냅샷',
+      vibeCheckUpdatesSuffix: '{count}건 업데이트 / 30일',
+      vibeCheckPerDaySuffix: '/일',
+      vibeCheckLikesUnit: '좋아요 {count}개',
       sharePromoteTitle: '프로젝트 홍보 · 공유',
       shareButton: '공유',
       shareLinkCopied: '링크가 클립보드에 복사되었습니다',
@@ -2067,6 +2189,10 @@ export const UI_STRINGS: Record<
       starVelocityTrendingBadge: '트렌딩',
       starVelocityTrendingTooltip: '스타 유입 속도 {velocity}★/일 (전체 평균 {avg}★/일 대비 {ratio}배)',
       starVelocityTrendingBenchmarkTooltip: '스타 유입 속도 {velocity}★/일 — 빠른 상승세 기록 중',
+      starSparkline30d: '30일 스타 추이',
+      starSparklineBaseline: '기준 스냅샷',
+      starSparklineNoSnapshots: '스냅샷 없음',
+      starSparklineGrowthPctLabel: '30일 성장률',
       starHistoryTitle: '스타 히스토리 (Star History)',
       starHistorySubtitle: '저장된 일별 스타 스냅샷을 기반으로 최근 30일간의 저장소 스타 성장 추이를 시각화합니다.',
       starHistoryModeGrowth: '30일 스타 성장 (+Δ)',
@@ -2138,6 +2264,50 @@ export const UI_STRINGS: Record<
       languageChartPrimaryLabel: '주력 언어',
       languageChartTotalCodeLabel: '전체 코드량',
       languageChartRefresh: '언어 새로고침',
+      pulseTitle: '개발 펄스 (Pulse)',
+      pulseSubtitle: 'GitHub 커밋 주기와 최근 푸시 지표를 D3 라인 차트로 시각화해 개발 활성도를 보여줍니다.',
+      pulseRefresh: '펄스 새로고침',
+      pulseRange14d: '14일',
+      pulseRange30d: '30일',
+      pulseRange12w: '12주',
+      pulseTierHigh: '매우 활발',
+      pulseTierSteady: '꾸준함',
+      pulseTierLow: '간헐적',
+      pulseTierDormant: '휴면',
+      pulseTierUnavailable: '데이터 없음',
+      pulseMomentumAccelerating: '가속 추세',
+      pulseMomentumSteady: '유지 추세',
+      pulseMomentumCooling: '둔화 추세',
+      pulseMomentumFlat: '활동 없음',
+      pulseKpiTotal: '기간 내 업데이트',
+      pulseKpiAvgUnitDay: '일평균 {avg}건',
+      pulseKpiAvgUnitWeek: '주평균 {avg}건',
+      pulseKpiCadence: '활동 밀도',
+      pulseKpiActiveFraction: '{active}/{total} 활성',
+      pulseKpiPeak: '최고 집중일',
+      pulseKpiPeakWeek: '최고 집중 주',
+      pulseKpiLastPush: '최근 푸시',
+      pulseLastPushToday: '오늘',
+      pulseLastPushDaysAgo: '{days}일 전',
+      pulseContributorsMeta: '기여자 {count}명',
+      pulseOpenIssuesMeta: '열린 이슈 {count}',
+      pulseBranchMeta: '기본 브랜치 {branch}',
+      pulseArchivedLabel: '아카이브됨',
+      pulseLegendVelocity: '업데이트 빈도',
+      pulseLegendRolling7d: '7일 이동평균',
+      pulseLegendRolling4w: '4주 이동평균',
+      pulseInspectorUpdates: '업데이트 {count}건',
+      pulseInspectorPrUpdates: 'PR {count}건',
+      pulseInspectorRolling: '평균 {avg}',
+      pulseInspectorPeakTag: '최고점',
+      pulseInspectorPushTag: '최근 푸시일',
+      pulseNoRepo: '연결된 GitHub 저장소가 없어 개발 업데이트 펄스를 표시할 수 없습니다.',
+      pulseLoading: 'GitHub 저장소의 최근 커밋 주기와 업데이트 속도를 분석하는 중...',
+      pulsePendingNotice: 'GitHub 주간 커밋 통계를 집계 중입니다. 현재는 최근 커밋 및 PR 이벤트 기준으로 표시됩니다.',
+      pulsePushedOnlyNotice: '커밋 히스토리 조회가 제한되어 저장소 마지막 푸시 메타데이터만 반영되었습니다.',
+      pulseRateLimitNotice: 'GitHub API 요청 한도로 인해 저장소 메타데이터 및 최근 이벤트를 기준으로 표시합니다.',
+      pulseErrorUnavailable: '현재 GitHub 업데이트 속도를 불러오지 못했습니다. 잠시 후 다시 시도하세요.',
+      pulseScrubHint: '포인트 위를 마우스로 움직이거나 방향키로 일자별 업데이트를 확인하세요.',
       roadmapTitle: '개발 로드맵 (Roadmap)',
       roadmapSubtitle: '검증된 프로젝트의 핵심 개발 마일스톤과 진행 상태 라벨을 투명하게 공개합니다.',
       roadmapVerifiedBadge: '검증된 공개 로드맵',
@@ -2346,6 +2516,9 @@ export const UI_STRINGS: Record<
       draftAutosaveHint: '입력 중인 내용과 설정은 30초마다 브라우저 로컬 스토리지에 자동 저장됩니다.',
       clearDraftButton: '임시 저장 초기화',
       validationSummaryPrefix: '입력 항목을 확인해 주세요',
+      celebrationTitle: '프로젝트 등록을 축하합니다!',
+      celebrationBody: '커뮤니티 쇼케이스에 새 프로젝트가 성공적으로 게시되었습니다.',
+      celebrationDismiss: '닫기',
     },
     maker: {
       title: '메이커 스튜디오',
@@ -2504,7 +2677,8 @@ export const UI_STRINGS: Record<
       showingCountLabel: '개 저장소 표시',
       colRank: '순위',
       colRepository: '저장소',
-      colLanguageLicense: '언어 · 라이선스',
+      colLanguageLicense: '언어·라이선스',
+      colDescription: '설명 (한국어)',
       colForks: 'Forks',
       colStars: 'GitHub 스타',
       colActions: '링크',
@@ -2814,12 +2988,17 @@ export const UI_STRINGS: Record<
       authGenericErrorTitle: 'Google Sign-In encountered an error',
     },
     hero: {
-      kicker: 'Verifiable AI Atlas',
-      headline: 'Discover AI apps, MCP & Skills',
+      kicker: "Everyone's W-VIBE",
+      headline: 'Personal Project Sharing & Promo Platform',
       subheadline: 'Transparent metadata with GitHub stars kept separate from community signals.',
       searchPlaceholder: 'Search MCP, Lovable, Agents, Supabase...',
       searchButton: 'Search',
       quickBrowseLabel: 'Browse',
+      rollingBadgeNew: 'New Launch',
+      rollingBadgeShowcase: 'Maker Launch',
+      rollingPrev: 'Previous project',
+      rollingNext: 'Next project',
+      rollingOpenDetail: 'View details',
     },
     home: {
       trendingTab: 'Trending',
@@ -2914,6 +3093,12 @@ export const UI_STRINGS: Record<
       recentActivityEmptyBody: 'Submit a project, or click like or bookmark on any listing to see updates stream here.',
       recentActivityLiveCountSuffix: 'events',
       recentActivityShowAllButton: 'Show All Activity',
+      categorySidebarTitle: 'Categories',
+      categorySidebarReset: 'Reset',
+      categoryGridEmptyTitle: 'No projects match this category',
+      categoryGridEmptyBody: 'Pick another category or reset to view all projects.',
+      categoryGridCountSuffix: 'projects',
+      categoryDiscoverFiltered: 'Explore filtered',
     },
     discover: {
       title: 'Discover',
@@ -3283,6 +3468,30 @@ export const UI_STRINGS: Record<
       vibeBadgeGradeVibrant: 'Vibrant',
       vibeBadgeGradeSteady: 'Steady',
       vibeBadgeGradeEmerging: 'Emerging',
+      vibeCheckTitle: 'Vibe Check · Trending Sentiment',
+      vibeCheckSubtitle: 'Weighted sentiment across repo activity (35%), star growth velocity (35%), and community likes (30%) to spot trending projects.',
+      vibeCheckTierTrending: 'Trending Now',
+      vibeCheckTierRising: 'Rising',
+      vibeCheckTierSteady: 'Steady',
+      vibeCheckTierEmerging: 'Early Signal',
+      vibeCheckFactorRepoActivity: 'Repo Activity',
+      vibeCheckFactorStarVelocity: 'Star Growth Velocity',
+      vibeCheckFactorCommunityLikes: 'Community Likes',
+      vibeCheckStatusActive: 'Active',
+      vibeCheckStatusSteady: 'Steady',
+      vibeCheckStatusQuiet: 'Quiet',
+      vibeCheckStatusArchived: 'Archived',
+      vibeCheckStatusUnsynced: 'Unsynced',
+      vibeCheckStatusNoRepo: 'No Repo',
+      vibeCheckVelocitySurging: 'Surging',
+      vibeCheckVelocityTrending: 'Trending',
+      vibeCheckVelocityGrowing: 'Growing',
+      vibeCheckVelocityFlat: 'Flat',
+      vibeCheckVelocityCooling: 'Cooling',
+      vibeCheckVelocityBaseline: 'Baseline',
+      vibeCheckUpdatesSuffix: '{count} updates / 30d',
+      vibeCheckPerDaySuffix: '/day',
+      vibeCheckLikesUnit: '{count} likes',
       sharePromoteTitle: 'Promote & Share',
       shareButton: 'Share',
       shareLinkCopied: 'Project link copied to clipboard',
@@ -3446,6 +3655,10 @@ export const UI_STRINGS: Record<
       starVelocityTrendingBadge: 'Trending',
       starVelocityTrendingTooltip: 'Star velocity {velocity}★/day ({ratio}× catalog avg of {avg}★/day)',
       starVelocityTrendingBenchmarkTooltip: 'Star velocity {velocity}★/day — gaining rapid momentum',
+      starSparkline30d: '30d star history',
+      starSparklineBaseline: 'Baseline',
+      starSparklineNoSnapshots: 'No snapshots',
+      starSparklineGrowthPctLabel: '30-day growth',
       starHistoryTitle: 'Star History',
       starHistorySubtitle: 'Last 30 days of repository star growth derived from stored daily star snapshots.',
       starHistoryModeGrowth: '30d Growth (+Δ)',
@@ -3517,6 +3730,50 @@ export const UI_STRINGS: Record<
       languageChartPrimaryLabel: 'Primary Language',
       languageChartTotalCodeLabel: 'Indexed Code',
       languageChartRefresh: 'Refresh',
+      pulseTitle: 'Development Pulse',
+      pulseSubtitle: 'GitHub commit cadence, rolling velocity average, and repository push signals rendered with a D3 line chart.',
+      pulseRefresh: 'Refresh Pulse',
+      pulseRange14d: '14d',
+      pulseRange30d: '30d',
+      pulseRange12w: '12w',
+      pulseTierHigh: 'High Activity',
+      pulseTierSteady: 'Steady',
+      pulseTierLow: 'Low Cadence',
+      pulseTierDormant: 'Dormant',
+      pulseTierUnavailable: 'Unavailable',
+      pulseMomentumAccelerating: 'Accelerating',
+      pulseMomentumSteady: 'Steady Pace',
+      pulseMomentumCooling: 'Cooling',
+      pulseMomentumFlat: 'Quiet',
+      pulseKpiTotal: 'Window Updates',
+      pulseKpiAvgUnitDay: '{avg} / day avg',
+      pulseKpiAvgUnitWeek: '{avg} / wk avg',
+      pulseKpiCadence: 'Active Cadence',
+      pulseKpiActiveFraction: '{active}/{total} active',
+      pulseKpiPeak: 'Peak Day',
+      pulseKpiPeakWeek: 'Peak Week',
+      pulseKpiLastPush: 'Last Push',
+      pulseLastPushToday: 'Today',
+      pulseLastPushDaysAgo: '{days}d ago',
+      pulseContributorsMeta: '{count} contributors',
+      pulseOpenIssuesMeta: '{count} open issues',
+      pulseBranchMeta: 'Branch {branch}',
+      pulseArchivedLabel: 'Archived',
+      pulseLegendVelocity: 'Updates',
+      pulseLegendRolling7d: '7d rolling avg',
+      pulseLegendRolling4w: '4w rolling avg',
+      pulseInspectorUpdates: '{count} updates',
+      pulseInspectorPrUpdates: '{count} PRs',
+      pulseInspectorRolling: 'Avg {avg}',
+      pulseInspectorPeakTag: 'Peak',
+      pulseInspectorPushTag: 'Push day',
+      pulseNoRepo: 'No linked GitHub repository to measure update velocity.',
+      pulseLoading: 'Computing repository update velocity from GitHub metadata...',
+      pulsePendingNotice: 'GitHub is computing weekly commit stats. Displaying verified recent commits and PR events for now.',
+      pulsePushedOnlyNotice: 'Commit history is restricted right now; showing the repository last-push timestamp.',
+      pulseRateLimitNotice: 'GitHub rate limit active; falling back to synced repository metadata and recent events.',
+      pulseErrorUnavailable: 'Unable to load GitHub pulse data right now. Try refreshing shortly.',
+      pulseScrubHint: 'Hover or use left/right arrow keys on the chart to inspect individual periods.',
       roadmapTitle: 'Development Roadmap',
       roadmapSubtitle: 'Key milestones and transparent delivery status labels published for verified projects.',
       roadmapVerifiedBadge: 'Verified Roadmap',
@@ -3725,6 +3982,9 @@ export const UI_STRINGS: Record<
       draftAutosaveHint: 'Your notes and settings are automatically saved to local storage every 30 seconds.',
       clearDraftButton: 'Discard Draft',
       validationSummaryPrefix: 'Please fix the highlighted fields',
+      celebrationTitle: 'Project published!',
+      celebrationBody: 'Thank you for sharing — your project is now live in the showcase.',
+      celebrationDismiss: 'Dismiss',
     },
     maker: {
       title: 'Maker Studio',
@@ -3883,7 +4143,8 @@ export const UI_STRINGS: Record<
       showingCountLabel: 'repositories shown',
       colRank: 'Rank',
       colRepository: 'Repository',
-      colLanguageLicense: 'Language & License',
+      colLanguageLicense: 'Lang · Lic',
+      colDescription: 'Description (English)',
       colForks: 'Forks',
       colStars: 'GitHub Stars',
       colActions: 'Links',
@@ -4193,12 +4454,17 @@ export const UI_STRINGS: Record<
       authGenericErrorTitle: 'Google 登录失败',
     },
     hero: {
-      kicker: '可验证 AI 图谱',
-      headline: '一站发现 AI 应用、MCP 与 Skills',
+      kicker: '大家的 W-VIBE',
+      headline: '个人项目分享与推广平台',
       subheadline: 'GitHub 星标与站内社区互动严格分离，透明呈现来源。',
       searchPlaceholder: '搜索 MCP、Lovable、Agent、Supabase...',
       searchButton: '搜索',
       quickBrowseLabel: '快速浏览',
+      rollingBadgeNew: '新提交',
+      rollingBadgeShowcase: '创作者发布',
+      rollingPrev: '上一个项目',
+      rollingNext: '下一个项目',
+      rollingOpenDetail: '查看详情',
     },
     home: {
       trendingTab: '本周热门',
@@ -4293,6 +4559,12 @@ export const UI_STRINGS: Record<
       recentActivityEmptyBody: '提交新项目或为项目点赞、收藏后，动态将实时显示在这里。',
       recentActivityLiveCountSuffix: '条动态',
       recentActivityShowAllButton: '查看全部动态',
+      categorySidebarTitle: '分类筛选',
+      categorySidebarReset: '重置',
+      categoryGridEmptyTitle: '暂无符合该分类的项目',
+      categoryGridEmptyBody: '请选择其他分类或重置筛选查看全部项目。',
+      categoryGridCountSuffix: '个',
+      categoryDiscoverFiltered: '查看筛选结果',
     },
     discover: {
       title: '探索项目',
@@ -4662,6 +4934,30 @@ export const UI_STRINGS: Record<
       vibeBadgeGradeVibrant: '活跃',
       vibeBadgeGradeSteady: '平稳',
       vibeBadgeGradeEmerging: '起步',
+      vibeCheckTitle: 'Vibe Check · 趋势情绪指数',
+      vibeCheckSubtitle: '综合仓库活跃度 (35%)、星标增长速度 (35%) 与社区点赞 (30%) 加权计算，快速识别热门趋势项目。',
+      vibeCheckTierTrending: '热门飙升',
+      vibeCheckTierRising: '上升势头',
+      vibeCheckTierSteady: '平稳表现',
+      vibeCheckTierEmerging: '早期信号',
+      vibeCheckFactorRepoActivity: '仓库活跃度',
+      vibeCheckFactorStarVelocity: '星标增速',
+      vibeCheckFactorCommunityLikes: '社区点赞',
+      vibeCheckStatusActive: '活跃',
+      vibeCheckStatusSteady: '平稳',
+      vibeCheckStatusQuiet: '低频',
+      vibeCheckStatusArchived: '已归档',
+      vibeCheckStatusUnsynced: '未同步',
+      vibeCheckStatusNoRepo: '无仓库',
+      vibeCheckVelocitySurging: '激增',
+      vibeCheckVelocityTrending: '飙升',
+      vibeCheckVelocityGrowing: '稳步增长',
+      vibeCheckVelocityFlat: '持平',
+      vibeCheckVelocityCooling: '放缓',
+      vibeCheckVelocityBaseline: '基准快照',
+      vibeCheckUpdatesSuffix: '{count} 次更新 / 30天',
+      vibeCheckPerDaySuffix: '/天',
+      vibeCheckLikesUnit: '{count} 次点赞',
       sharePromoteTitle: '推广与分享',
       shareButton: '分享',
       shareLinkCopied: '项目链接已复制到剪贴板',
@@ -4825,6 +5121,10 @@ export const UI_STRINGS: Record<
       starVelocityTrendingBadge: '热门趋势',
       starVelocityTrendingTooltip: 'Star 增速 {velocity}★/天（为目录均值 {avg}★/天的 {ratio} 倍）',
       starVelocityTrendingBenchmarkTooltip: 'Star 增速 {velocity}★/天 — 正快速升温',
+      starSparkline30d: '30天星标走势',
+      starSparklineBaseline: '基准快照',
+      starSparklineNoSnapshots: '暂无快照',
+      starSparklineGrowthPctLabel: '30天增长率',
       starHistoryTitle: '星标历史 (Star History)',
       starHistorySubtitle: '基于已保存的每日星标快照，可视化该仓库最近 30 天的星标增长曲线。',
       starHistoryModeGrowth: '30天增长 (+Δ)',
@@ -4896,6 +5196,50 @@ export const UI_STRINGS: Record<
       languageChartPrimaryLabel: '主要语言',
       languageChartTotalCodeLabel: '代码总计',
       languageChartRefresh: '刷新语言',
+      pulseTitle: '开发脉搏 (Pulse)',
+      pulseSubtitle: '基于 GitHub 提交频率与推送元数据，使用 D3 折线图可视化展示项目的近期开发活跃度。',
+      pulseRefresh: '刷新脉搏',
+      pulseRange14d: '14天',
+      pulseRange30d: '30天',
+      pulseRange12w: '12周',
+      pulseTierHigh: '高频活跃',
+      pulseTierSteady: '稳定迭代',
+      pulseTierLow: '低频更新',
+      pulseTierDormant: '停滞',
+      pulseTierUnavailable: '暂无数据',
+      pulseMomentumAccelerating: '提速趋势',
+      pulseMomentumSteady: '节奏平稳',
+      pulseMomentumCooling: '放缓趋势',
+      pulseMomentumFlat: '暂无波动',
+      pulseKpiTotal: '周期更新数',
+      pulseKpiAvgUnitDay: '日均 {avg} 次',
+      pulseKpiAvgUnitWeek: '周均 {avg} 次',
+      pulseKpiCadence: '活跃天数比',
+      pulseKpiActiveFraction: '{active}/{total} 活跃',
+      pulseKpiPeak: '峰值日',
+      pulseKpiPeakWeek: '峰值周',
+      pulseKpiLastPush: '最近推送',
+      pulseLastPushToday: '今天',
+      pulseLastPushDaysAgo: '{days}天前',
+      pulseContributorsMeta: '{count} 位贡献者',
+      pulseOpenIssuesMeta: '{count} 个开放 Issue',
+      pulseBranchMeta: '默认分支 {branch}',
+      pulseArchivedLabel: '已归档',
+      pulseLegendVelocity: '更新次数',
+      pulseLegendRolling7d: '7日均线',
+      pulseLegendRolling4w: '4周均线',
+      pulseInspectorUpdates: '{count} 次更新',
+      pulseInspectorPrUpdates: '{count} 个 PR',
+      pulseInspectorRolling: '均值 {avg}',
+      pulseInspectorPeakTag: '峰值',
+      pulseInspectorPushTag: '推送日',
+      pulseNoRepo: '暂未关联 GitHub 仓库，无法衡量项目更新活跃度。',
+      pulseLoading: '正在从 GitHub 元数据计算近期更新速度...',
+      pulsePendingNotice: 'GitHub 正在生成周度提交统计，当前基于近期提交与 PR 事件展示。',
+      pulsePushedOnlyNotice: '提交历史拉取受限，当前仅依据仓库最近推送时间展示。',
+      pulseRateLimitNotice: 'GitHub API 请求受限，当前回退使用仓库元数据与近期事件。',
+      pulseErrorUnavailable: '暂时无法加载 GitHub 更新脉搏数据，请稍后重试。',
+      pulseScrubHint: '移动鼠标或使用左右方向键浏览各时间窗口的更新情况。',
       roadmapTitle: '开发路线图 (Roadmap)',
       roadmapSubtitle: '为已验证项目公开关键开发里程碑及进度状态标签，提升开发透明度。',
       roadmapVerifiedBadge: '已验证路线图',
@@ -5104,6 +5448,9 @@ export const UI_STRINGS: Record<
       draftAutosaveHint: '您的输入内容每 30 秒自动保存至浏览器本地存储。',
       clearDraftButton: '清除草稿',
       validationSummaryPrefix: '请修正高亮的输入字段',
+      celebrationTitle: '感谢您的分享，项目已成功发布！',
+      celebrationBody: '您的项目现已上线社区展示中心。',
+      celebrationDismiss: '关闭',
     },
     maker: {
       title: '创作者控制台与收藏库',
@@ -5262,7 +5609,8 @@ export const UI_STRINGS: Record<
       showingCountLabel: '个仓库显示中',
       colRank: '排名',
       colRepository: '仓库',
-      colLanguageLicense: '语言 · 协议',
+      colLanguageLicense: '语言·协议',
+      colDescription: '描述 (中文)',
       colForks: 'Forks',
       colStars: 'GitHub 星标',
       colActions: '链接',
@@ -5572,12 +5920,17 @@ export const UI_STRINGS: Record<
       authGenericErrorTitle: 'Google ログイン中にエラーが発生しました',
     },
     hero: {
-      kicker: '検証済み AI アトラス',
-      headline: 'AI アプリ・MCP・Skills を瞬時に発見',
+      kicker: 'みんなの W-VIBE',
+      headline: '個人プロジェクト共有・プロモーション基盤',
       subheadline: 'GitHub スターとコミュニティ指標を透明に分離表示。',
       searchPlaceholder: 'MCP、Lovable、Agent、Supabase...',
       searchButton: '検索',
       quickBrowseLabel: 'クイック探索',
+      rollingBadgeNew: '新規登録',
+      rollingBadgeShowcase: 'メイカー公開',
+      rollingPrev: '前のプロジェクト',
+      rollingNext: '次のプロジェクト',
+      rollingOpenDetail: '詳細を見る',
     },
     home: {
       trendingTab: '今週のトレンド',
@@ -5672,6 +6025,12 @@ export const UI_STRINGS: Record<
       recentActivityEmptyBody: 'プロジェクトを投稿したり、いいね・ブックマークを行うとここに即時反映されます。',
       recentActivityLiveCountSuffix: '件',
       recentActivityShowAllButton: 'すべて表示',
+      categorySidebarTitle: 'カテゴリー別',
+      categorySidebarReset: 'リセット',
+      categoryGridEmptyTitle: '該当カテゴリーのプロジェクトがありません',
+      categoryGridEmptyBody: '他のカテゴリーを選択するか、すべて表示にリセットしてください。',
+      categoryGridCountSuffix: '件',
+      categoryDiscoverFiltered: '絞り込み一覧を見る',
     },
     discover: {
       title: 'プロジェクト探索',
@@ -6041,6 +6400,30 @@ export const UI_STRINGS: Record<
       vibeBadgeGradeVibrant: '活発',
       vibeBadgeGradeSteady: '安定',
       vibeBadgeGradeEmerging: '初期',
+      vibeCheckTitle: 'Vibe Check · トレンド感性スコア',
+      vibeCheckSubtitle: 'リポジトリ活動 (35%)・スター増加速度 (35%)・コミュニティいいね (30%) を加重評価し、トレンドプロジェクトを判別します。',
+      vibeCheckTierTrending: '急上昇トレンド',
+      vibeCheckTierRising: '上昇モメンタム',
+      vibeCheckTierSteady: '安定推移',
+      vibeCheckTierEmerging: '初期シグナル',
+      vibeCheckFactorRepoActivity: 'リポジトリ活動',
+      vibeCheckFactorStarVelocity: 'スター増加速度',
+      vibeCheckFactorCommunityLikes: 'コミュニティいいね',
+      vibeCheckStatusActive: '活発',
+      vibeCheckStatusSteady: '安定',
+      vibeCheckStatusQuiet: '静穏',
+      vibeCheckStatusArchived: 'アーカイブ',
+      vibeCheckStatusUnsynced: '未同期',
+      vibeCheckStatusNoRepo: 'リポジトリなし',
+      vibeCheckVelocitySurging: '急増',
+      vibeCheckVelocityTrending: 'トレンド',
+      vibeCheckVelocityGrowing: '成長中',
+      vibeCheckVelocityFlat: '横ばい',
+      vibeCheckVelocityCooling: '減速',
+      vibeCheckVelocityBaseline: '基準値',
+      vibeCheckUpdatesSuffix: '{count}件更新 / 30日',
+      vibeCheckPerDaySuffix: '/日',
+      vibeCheckLikesUnit: 'いいね {count}件',
       sharePromoteTitle: 'プロモーション · 共有',
       shareButton: '共有',
       shareLinkCopied: 'プロジェクトリンクをクリップボードにコピーしました',
@@ -6204,6 +6587,10 @@ export const UI_STRINGS: Record<
       starVelocityTrendingBadge: 'トレンド',
       starVelocityTrendingTooltip: 'スター獲得速度 {velocity}★/日（全体平均 {avg}★/日の {ratio} 倍）',
       starVelocityTrendingBenchmarkTooltip: 'スター獲得速度 {velocity}★/日 — 急速に注目を集めています',
+      starSparkline30d: '30日間スター推移',
+      starSparklineBaseline: '基準スナップショット',
+      starSparklineNoSnapshots: 'スナップショットなし',
+      starSparklineGrowthPctLabel: '30日成長率',
       starHistoryTitle: 'スター履歴 (Star History)',
       starHistorySubtitle: '保存されたスタースナップショットに基づき、過去30日間のスター成長推移を表示します。',
       starHistoryModeGrowth: '30日間の増加 (+Δ)',
@@ -6275,6 +6662,50 @@ export const UI_STRINGS: Record<
       languageChartPrimaryLabel: '主要言語',
       languageChartTotalCodeLabel: '総コード量',
       languageChartRefresh: '言語を更新',
+      pulseTitle: '開発パルス (Pulse)',
+      pulseSubtitle: 'GitHub リポジトリのコミット頻度とプッシュメタデータを D3 折れ線グラフで可視化し、開発の活発度を示します。',
+      pulseRefresh: 'パルスを更新',
+      pulseRange14d: '14日',
+      pulseRange30d: '30日',
+      pulseRange12w: '12週',
+      pulseTierHigh: '非常に活発',
+      pulseTierSteady: '安定的',
+      pulseTierLow: '低頻度',
+      pulseTierDormant: '休止中',
+      pulseTierUnavailable: 'データなし',
+      pulseMomentumAccelerating: '加速傾向',
+      pulseMomentumSteady: '安定ペース',
+      pulseMomentumCooling: '減速傾向',
+      pulseMomentumFlat: '更新なし',
+      pulseKpiTotal: '期間内アップデート',
+      pulseKpiAvgUnitDay: '1日平均 {avg}件',
+      pulseKpiAvgUnitWeek: '週平均 {avg}件',
+      pulseKpiCadence: '稼働密度',
+      pulseKpiActiveFraction: '{active}/{total} 稼働',
+      pulseKpiPeak: 'ピーク日',
+      pulseKpiPeakWeek: 'ピーク週',
+      pulseKpiLastPush: '最終プッシュ',
+      pulseLastPushToday: '今日',
+      pulseLastPushDaysAgo: '{days}日前',
+      pulseContributorsMeta: 'コントリビューター {count}人',
+      pulseOpenIssuesMeta: '未解決Issue {count}',
+      pulseBranchMeta: '標準ブランチ {branch}',
+      pulseArchivedLabel: 'アーカイブ済み',
+      pulseLegendVelocity: '更新数',
+      pulseLegendRolling7d: '7日移動平均',
+      pulseLegendRolling4w: '4週移動平均',
+      pulseInspectorUpdates: '{count}件の更新',
+      pulseInspectorPrUpdates: 'PR {count}件',
+      pulseInspectorRolling: '平均 {avg}',
+      pulseInspectorPeakTag: 'ピーク',
+      pulseInspectorPushTag: 'プッシュ日',
+      pulseNoRepo: 'GitHub リポジトリが未連携のため開発パルスを表示できません。',
+      pulseLoading: 'GitHub メタデータから最近の更新速度を解析中...',
+      pulsePendingNotice: 'GitHub が週次統計を集計中のため、直近のコミットと PR イベントで表示しています。',
+      pulsePushedOnlyNotice: 'コミット履歴を取得できないため、最終プッシュ日時のみで表示しています。',
+      pulseRateLimitNotice: 'GitHub API レート制限のため、取得済みメタデータと直近イベントで表示しています。',
+      pulseErrorUnavailable: '現在 GitHub 開発パルスを取得できません。しばらくしてからお試しください。',
+      pulseScrubHint: 'グラフにカーソルを合わせるか左右キーで各期間の詳細を確認できます。',
       roadmapTitle: '開発ロードマップ (Roadmap)',
       roadmapSubtitle: '認証済みプロジェクトの主要マイルストーンと進捗ステータスを公開し、開発の透明性を高めます。',
       roadmapVerifiedBadge: '認証済みロードマップ',
@@ -6483,6 +6914,9 @@ export const UI_STRINGS: Record<
       draftAutosaveHint: '入力内容は 30 秒ごとにブラウザのローカルストレージへ自動保存されます。',
       clearDraftButton: '下書きを削除',
       validationSummaryPrefix: '入力内容を確認してください',
+      celebrationTitle: 'プロジェクトの公開おめでとうございます！',
+      celebrationBody: '新しいプロジェクトがコミュニティショーケースに掲載されました。',
+      celebrationDismiss: '閉じる',
     },
     maker: {
       title: 'メイカーダッシュボード & 保存一覧',
@@ -6641,7 +7075,8 @@ export const UI_STRINGS: Record<
       showingCountLabel: '件のリポジトリを表示',
       colRank: '順位',
       colRepository: 'リポジトリ',
-      colLanguageLicense: '言語 · ライセンス',
+      colLanguageLicense: '言語·ライセンス',
+      colDescription: '説明 (日本語)',
       colForks: 'Forks',
       colStars: 'GitHub スター',
       colActions: 'リンク',

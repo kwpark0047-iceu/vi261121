@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import type { CatalogProject } from '../types/vibeatlas.ts';
 import { recordStarSnapshot } from './starHistory.ts';
 import { loadAllStarSnapshots } from './trendingStars.ts';
-import { buildSevenDayStarSparkline, computeSparklineYDomain } from './starSparkline.ts';
+import {
+  buildSevenDayStarSparkline,
+  buildThirtyDayStarSparkline,
+  computeSparklineYDomain,
+  formatStarGrowthPct,
+} from './starSparkline.ts';
 
 function makeMemoryStorage(): Storage {
   const map = new Map<string, string>();
@@ -187,3 +192,99 @@ test('computeSparklineYDomain frames tight range for trends and centered band fo
   assert.equal(baselineDomain[0], 950);
   assert.equal(baselineDomain[1], 1050);
 });
+
+test('buildThirtyDayStarSparkline builds a 30-day trend from recordStarSnapshot snapshots', () => {
+  const storage = makeMemoryStorage();
+  recordStarSnapshot('modelcontextprotocol/servers', '2026-10-30T09:00:00.000Z', 12000, storage);
+  recordStarSnapshot('modelcontextprotocol/servers', '2026-11-10T09:00:00.000Z', 12850, storage);
+  recordStarSnapshot('modelcontextprotocol/servers', '2026-11-18T09:00:00.000Z', 13500, storage);
+  recordStarSnapshot('modelcontextprotocol/servers', '2026-11-26T09:00:00.000Z', 14250, storage);
+
+  const allSnapshots = loadAllStarSnapshots(storage);
+  const sparkline = buildThirtyDayStarSparkline(
+    makeProject({ githubStars: 14250, lastSyncedAt: '2026-11-26T09:00:00.000Z' }),
+    allSnapshots['modelcontextprotocol/servers'],
+    NOW_MS
+  );
+
+  assert.equal(sparkline.status, 'trend');
+  assert.equal(sparkline.points.length, 30);
+  assert.equal(sparkline.points[0]?.date, '2026-10-28');
+  assert.equal(sparkline.points[29]?.date, '2026-11-26');
+  assert.equal(sparkline.latestStars, 14250);
+  assert.equal(sparkline.netDelta30d, 2250);
+  assert.equal(sparkline.snapshotCount, 4);
+  assert.equal(sparkline.points[0]?.stars, 12000);
+  assert.equal(sparkline.points[13]?.stars, 12850);
+  assert.equal(sparkline.points[21]?.stars, 13500);
+  assert.equal(sparkline.points[29]?.stars, 14250);
+});
+
+test('buildThirtyDayStarSparkline anchors day 1 to a pre-30d snapshot and falls back cleanly on single snapshot', () => {
+  const trendSparkline = buildThirtyDayStarSparkline(
+    makeProject({ githubStars: 1120, lastSyncedAt: '2026-11-26T08:00:00.000Z' }),
+    {
+      '2026-10-20': 900,
+      '2026-11-15': 1050,
+      '2026-11-26': 1120,
+    },
+    NOW_MS
+  );
+
+  assert.equal(trendSparkline.status, 'trend');
+  assert.equal(trendSparkline.points.length, 30);
+  assert.equal(trendSparkline.netDelta30d, 220);
+  assert.equal(trendSparkline.points[0]?.stars, 900);
+  assert.equal(trendSparkline.points[29]?.stars, 1120);
+
+  const baselineSparkline = buildThirtyDayStarSparkline(
+    makeProject({ githubStars: 3400, lastSyncedAt: '2026-11-26T08:00:00.000Z' }),
+    { '2026-11-26': 3400 },
+    NOW_MS
+  );
+  assert.equal(baselineSparkline.status, 'baseline');
+  assert.equal(baselineSparkline.points.length, 30);
+  assert.equal(baselineSparkline.netDelta30d, 0);
+  assert.ok(baselineSparkline.points.every((pt) => pt.stars === 3400));
+
+  const unsyncedSparkline = buildThirtyDayStarSparkline(makeProject(), {}, NOW_MS);
+  assert.equal(unsyncedSparkline.status, 'unsynced');
+  assert.equal(unsyncedSparkline.points.length, 0);
+  assert.equal(unsyncedSparkline.growthPct30d, null);
+});
+
+test('buildThirtyDayStarSparkline computes 30-day growth percentage and formatStarGrowthPct formats cleanly', () => {
+  const positive = buildThirtyDayStarSparkline(
+    makeProject({ githubStars: 1250, lastSyncedAt: '2026-11-26T08:00:00.000Z' }),
+    {
+      '2026-10-28': 1000,
+      '2026-11-26': 1250,
+    },
+    NOW_MS
+  );
+  assert.equal(positive.baselineStars, 1000);
+  assert.equal(positive.netDelta30d, 250);
+  assert.equal(positive.growthPct30d, 25);
+  assert.equal(formatStarGrowthPct(positive.growthPct30d), '+25.0%');
+
+  const negative = buildThirtyDayStarSparkline(
+    makeProject({ githubStars: 950, lastSyncedAt: '2026-11-26T08:00:00.000Z' }),
+    {
+      '2026-10-28': 1000,
+      '2026-11-26': 950,
+    },
+    NOW_MS
+  );
+  assert.equal(negative.growthPct30d, -5);
+  assert.equal(formatStarGrowthPct(negative.growthPct30d), '-5.0%');
+
+  const baseline = buildThirtyDayStarSparkline(
+    makeProject({ githubStars: 3400, lastSyncedAt: '2026-11-26T08:00:00.000Z' }),
+    { '2026-11-26': 3400 },
+    NOW_MS
+  );
+  assert.equal(baseline.growthPct30d, 0);
+  assert.equal(formatStarGrowthPct(baseline.growthPct30d), '0.0%');
+  assert.equal(formatStarGrowthPct(null), null);
+});
+

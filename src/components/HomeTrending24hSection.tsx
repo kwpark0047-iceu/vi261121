@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   AlertCircle,
   ArrowRight,
@@ -26,6 +27,8 @@ import {
 } from '../lib/githubApiClient';
 import { playUiSound } from '../lib/soundEffects';
 import { selectTrending24hProjects } from '../lib/trending24h';
+import { buildCardHoverMotionConfig } from '../lib/cardHoverMotion';
+import { useDarkModeClass } from '../hooks/useDarkModeClass';
 import { sanitizeExternalUrl } from '../lib/validation';
 import { PastelCategoryIcon } from './PastelCategoryIcon';
 
@@ -53,6 +56,17 @@ export function HomeTrending24hSection({
   const [translationsByLang, setTranslationsByLang] = useState<
     Partial<Record<AppLanguage, Record<number, string>>>
   >({});
+  const isDark = useDarkModeClass();
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const cardHoverMotion = useMemo(
+    () =>
+      buildCardHoverMotionConfig({
+        variant: 'catalog',
+        isDark,
+        reducedMotion: prefersReducedMotion,
+      }),
+    [isDark, prefersReducedMotion]
+  );
 
   const loadLiveTrending = useCallback(async (forceRefresh = false) => {
     setIsLoading(true);
@@ -352,10 +366,15 @@ export function HomeTrending24hSection({
                   : homeCopy.trending24hSourceRate;
 
               return (
-                <article
+                <motion.article
                   key={entry.id}
                   data-testid={`trending24h-item-${entry.rank}`}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-100 bg-slate-50/75 p-4 transition-colors hover:border-emerald-200 hover:bg-emerald-50/25 dark:border-slate-800/80 dark:bg-slate-950/70 dark:hover:border-emerald-900/70"
+                  data-hover-card="trending24h-card"
+                  initial={false}
+                  animate={cardHoverMotion.initial}
+                  whileHover={cardHoverMotion.whileHover}
+                  transition={cardHoverMotion.transition}
+                  className="relative flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-slate-50/75 p-4 transition-colors hover:z-10 hover:border-emerald-300/90 hover:bg-emerald-50/30 dark:border-slate-800/80 dark:bg-slate-950/70 dark:hover:border-emerald-800/80"
                 >
                   <div>
                     {/* Zero-Pill Metadata Line */}
@@ -469,7 +488,7 @@ export function HomeTrending24hSection({
                       </div>
                     </div>
                   </div>
-                </article>
+                </motion.article>
               );
             })}
           </div>

@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   Bookmark,
   Check,
@@ -51,6 +51,8 @@ import { loadStarSnapshots } from '../lib/starHistory';
 import { buildSevenDayStarSparkline } from '../lib/starSparkline';
 import type { TrendingProjectInfo } from '../lib/trendingStars';
 import { resolveVerificationTrendingBadgeState } from '../lib/verificationTrendingBadge';
+import { buildCardHoverMotionConfig } from '../lib/cardHoverMotion';
+import { useDarkModeClass } from '../hooks/useDarkModeClass';
 import { MakerVerificationBadge } from './MakerVerificationBadge';
 import { PastelCategoryIcon } from './PastelCategoryIcon';
 import { ProjectHighlightBadges } from './ProjectHighlightBadges';
@@ -186,11 +188,26 @@ export function ProjectCard({
     language
   );
 
+  const isDark = useDarkModeClass();
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const hoverMotion = useMemo(
+    () =>
+      buildCardHoverMotionConfig({
+        variant: 'catalog',
+        isDark,
+        reducedMotion: prefersReducedMotion,
+      }),
+    [isDark, prefersReducedMotion]
+  );
+
   return (
     <motion.article
-      whileHover={{ y: -2 }}
-      transition={{ duration: 0.16, ease: 'easeOut' }}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs transition-all hover:border-sky-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-sky-800/80"
+      data-hover-card="project-card"
+      initial={false}
+      animate={hoverMotion.initial}
+      whileHover={hoverMotion.whileHover}
+      transition={hoverMotion.transition}
+      className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white transition-colors hover:z-10 hover:border-sky-300/90 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-sky-700/90"
     >
       {viewMode === 'grid' && (
         <button

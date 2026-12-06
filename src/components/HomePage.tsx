@@ -21,12 +21,11 @@ import {
   UI_STRINGS,
 } from '../data/i18n';
 import {
-  HERO_IMAGE_PATH,
   KOREAN_MAKERS_IMAGE,
   MCP_SHOWCASE_IMAGE,
   WORKSPACE_SHOWCASE_IMAGE,
 } from '../data/seedCatalog';
-import { getSearchSuggestions, sortProjects } from '../lib/catalogEngine';
+import { getSearchSuggestions } from '../lib/catalogEngine';
 import { computeCatalogHighlightContext } from '../lib/projectHighlightBadges';
 import { playUiSound } from '../lib/soundEffects';
 import {
@@ -35,11 +34,13 @@ import {
 } from '../lib/trendingEngagement';
 import { loadAllStarSnapshots, selectTrendingProjects7d } from '../lib/trendingStars';
 import { useVoiceSearch } from '../hooks/useVoiceSearch';
+import { HeroRollingShowcase } from './HeroRollingShowcase';
+import { HomeCategoryFilterSection } from './HomeCategoryFilterSection';
 import { HomeGithubTrendingSection } from './HomeGithubTrendingSection';
 import { HomeTrending24hSection } from './HomeTrending24hSection';
+import { LiveActivityFeed } from './LiveActivityFeed';
 import { PastelCategoryIcon } from './PastelCategoryIcon';
 import { ProjectCard } from './ProjectCard';
-import { RecentActivityWidget } from './RecentActivityWidget';
 import { ResilientProjectImage } from './ResilientProjectImage';
 import { SubmissionPromoShowcase } from './SubmissionPromoShowcase';
 import { VoiceSearchButton, VoiceSearchFeedback } from './VoiceSearchButton';
@@ -63,8 +64,6 @@ interface HomePageProps {
   onSubscribeNewsletter: (email: string) => Promise<void>;
 }
 
-type SpotlightTab = 'trending' | 'new' | 'oss';
-
 export function HomePage({
   language,
   projects,
@@ -84,7 +83,6 @@ export function HomePage({
   onSubscribeNewsletter,
 }: HomePageProps) {
   const [heroQuery, setHeroQuery] = useState('');
-  const [spotlightTab, setSpotlightTab] = useState<SpotlightTab>('trending');
   const [newsletterEmail, setNewsletterEmail] = useState(user?.email ?? '');
   const [newsletterMsg, setNewsletterMsg] = useState<string | null>(null);
   const [newsletterSubmitting, setNewsletterSubmitting] = useState(false);
@@ -135,19 +133,6 @@ export function HomePage({
     () => selectTrendingProjects7d(projects, { maxBadges: 3, snapshotsByRepo }),
     [projects, snapshotsByRepo]
   );
-
-  const spotlightProjects = useMemo(() => {
-    if (spotlightTab === 'new') {
-      return sortProjects(projects, 'recently_added', '').slice(0, 3);
-    }
-    if (spotlightTab === 'oss') {
-      const ossOnly = projects.filter(
-        (p) => p.pricingModel === 'open_source' || Boolean(p.githubRepo)
-      );
-      return sortProjects(ossOnly, 'most_starred', '').slice(0, 3);
-    }
-    return sortProjects(projects, 'trending_7d', '', undefined, engagementTrendingScores).slice(0, 3);
-  }, [projects, spotlightTab, engagementTrendingScores]);
 
   const mcpAndSkillProjects = useMemo(
     () =>
@@ -345,13 +330,10 @@ export function HomePage({
             transition={{ duration: 0.32, ease: 'easeOut' }}
             className="lg:col-span-5"
           >
-            <ResilientProjectImage
-              src={HERO_IMAGE_PATH}
-              alt="W-Vibe pastel maker studio showcase"
-              contentType="web_app"
-              subtitle="Web Apps · MCP · AI Skills"
-              aspectClassName="aspect-[16/10] lg:aspect-[16/11]"
-              className="shadow-sm"
+            <HeroRollingShowcase
+              projects={projects}
+              language={language}
+              onOpenDetail={onOpenDetail}
             />
           </motion.div>
         </div>
@@ -369,8 +351,8 @@ export function HomePage({
         onNavigate={onNavigate}
       />
 
-      {/* Live Community Recent Activity Feed */}
-      <RecentActivityWidget
+      {/* Live Activity Feed */}
+      <LiveActivityFeed
         language={language}
         projects={projects}
         firestoreActivities={firestoreActivities}
@@ -395,105 +377,24 @@ export function HomePage({
         onNavigate={onNavigate}
       />
 
-      {/* Section 1: Trending / Newly Launched / Rising OSS */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <PastelCategoryIcon role="trending" size="sm" />
-            <div
-              role="tablist"
-              aria-label="Discovery spotlight tabs"
-              className="inline-flex rounded-2xl border border-slate-200/90 bg-white p-1 shadow-2xs dark:border-slate-800 dark:bg-slate-900"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={spotlightTab === 'trending'}
-                onClick={() => {
-                  playUiSound('tap');
-                  setSpotlightTab('trending');
-                }}
-                className={`shrink-0 whitespace-nowrap rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  spotlightTab === 'trending'
-                    ? 'bg-slate-900 text-white shadow-xs dark:bg-slate-100 dark:text-slate-900'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
-                }`}
-              >
-                {homeCopy.trendingTab}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={spotlightTab === 'new'}
-                onClick={() => {
-                  playUiSound('tap');
-                  setSpotlightTab('new');
-                }}
-                className={`shrink-0 whitespace-nowrap rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  spotlightTab === 'new'
-                    ? 'bg-slate-900 text-white shadow-xs dark:bg-slate-100 dark:text-slate-900'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
-                }`}
-              >
-                {homeCopy.newlyLaunchedTab}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={spotlightTab === 'oss'}
-                onClick={() => {
-                  playUiSound('tap');
-                  setSpotlightTab('oss');
-                }}
-                className={`shrink-0 whitespace-nowrap rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  spotlightTab === 'oss'
-                    ? 'bg-slate-900 text-white shadow-xs dark:bg-slate-100 dark:text-slate-900'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300'
-                }`}
-              >
-                {homeCopy.risingOssTab}
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              playUiSound('tap');
-              onSearchAndDiscover({ page: 1 });
-            }}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-blue-700 hover:underline dark:text-sky-300"
-          >
-            <span>{homeCopy.viewAllDiscover}</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {spotlightProjects.map((proj) => (
-            <ProjectCard
-              key={proj.id}
-              project={proj}
-              language={language}
-              isLiked={likedIds.has(proj.id)}
-              isBookmarked={bookmarkedIds.has(proj.id)}
-              authRequired={!user}
-              trendingInfo={starTrendingMap.get(proj.id)}
-              engagementTrending={engagementTrendingMap.get(proj.id)}
-              highlightContext={highlightContext}
-              makerClaims={userClaims}
-              starSnapshots={
-                proj.githubRepo
-                  ? snapshotsByRepo[proj.githubRepo.toLowerCase()]
-                  : undefined
-              }
-              onOpenDetail={onOpenDetail}
-              onToggleLike={onToggleLike}
-              onToggleBookmark={onToggleBookmark}
-            />
-          ))}
-        </div>
-      </section>
+      {/* Section 1: Category Sidebar & Chip Filtered Project Grid */}
+      <HomeCategoryFilterSection
+        language={language}
+        projects={projects}
+        likedIds={likedIds}
+        bookmarkedIds={bookmarkedIds}
+        user={user}
+        userClaims={userClaims}
+        engagementTrendingScores={engagementTrendingScores}
+        engagementTrendingMap={engagementTrendingMap}
+        starTrendingMap={starTrendingMap}
+        highlightContext={highlightContext}
+        snapshotsByRepo={snapshotsByRepo}
+        onOpenDetail={onOpenDetail}
+        onToggleLike={onToggleLike}
+        onToggleBookmark={onToggleBookmark}
+        onSearchAndDiscover={onSearchAndDiscover}
+      />
 
       {/* Section 2: MCP Servers & AI Skills + Stack Curation */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6">

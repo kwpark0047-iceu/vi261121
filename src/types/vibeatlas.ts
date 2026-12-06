@@ -414,6 +414,24 @@ export interface GitHubRecentActivityPayload {
   resetAtIso?: string | null;
 }
 
+export interface GitHubWeeklyCommitBucket {
+  weekStartSec: number;
+  total: number;
+  days: [number, number, number, number, number, number, number];
+}
+
+export interface GitHubRepoPulsePayload {
+  repo: string;
+  fetchedAt: string;
+  pushedAt: string;
+  weeklyCommitActivity: GitHubWeeklyCommitBucket[];
+  recentCommits: GitHubCommitEvent[];
+  statsPending?: boolean;
+  staleCache?: boolean;
+  rateLimited?: boolean;
+  resetAtIso?: string | null;
+}
+
 export interface ProjectMilestoneRecord {
   id: string;
   projectId: string;

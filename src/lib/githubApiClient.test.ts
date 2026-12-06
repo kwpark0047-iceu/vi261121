@@ -7,8 +7,10 @@ import {
   fetchGitHubMilestones,
   fetchGitHubRecentActivity,
   fetchGitHubRepoMetadata,
+  fetchGitHubRepoPulse,
   fetchTopStarredRepos,
   GitHubApiClientError,
+  mapGitHubCommitActivityToBuckets,
   readJsonResponseSafely,
   resetGitHubClientRateLimitForTesting,
   translateRepoDescriptionsSafely,
@@ -664,5 +666,122 @@ test('fetchGitHubRepoMetadata parses repository languages byte map and survives 
   });
   assert.equal(failedLangs.language, 'Rust');
   assert.equal(failedLangs.languages, null);
+});
+
+test('mapGitHubCommitActivityToBuckets normalizes and sorts weekly commit activity buckets', () => {
+  const buckets = mapGitHubCommitActivityToBuckets([
+    { week: 1795910400, total: 9, days: [1, 2, 0, 3, 1, 2, 0] },
+    { week: 1795305600, days: [2, 1, 0, 0, 1, 0, 0] },
+    { week: -5, total: 10, days: [] },
+    null,
+  ]);
+
+  assert.equal(buckets.length, 2);
+  assert.equal(buckets[0]?.weekStartSec, 1795305600);
+  assert.equal(buckets[0]?.total, 4);
+  assert.deepEqual(buckets[0]?.days, [2, 1, 0, 0, 1, 0, 0]);
+  assert.equal(buckets[1]?.weekStartSec, 1795910400);
+  assert.equal(buckets[1]?.total, 9);
+});
+
+test('fetchGitHubRepoPulse falls back to direct GitHub /stats/commit_activity and handles 202 pending stats', async () => {
+  resetGitHubClientRateLimitForTesting();
+
+  // 1. Direct fallback with 200 /stats/commit_activity
+  const calledStatsUrls: string[] = [];
+  const stats200Fetch: typeof fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    calledStatsUrls.push(url);
+    if (url.includes('/api/github/pulse')) {
+      return new Response('<!doctype html><html></html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      });
+    }
+    if (url.endsWith('/stats/commit_activity')) {
+      return new Response(
+        JSON.stringify([
+          { week: 1795305600, total: 7, days: [1, 1, 1, 1, 1, 1, 1] },
+          { week: 1795910400, total: 12, days: [2, 2, 2, 2, 2, 1, 1] },
+        ]),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const okPulse = await fetchGitHubRepoPulse('acme/pulse-ok', { fetchImpl: stats200Fetch });
+  assert.equal(calledStatsUrls.length, 2);
+  assert.equal(okPulse.repo, 'acme/pulse-ok');
+  assert.equal(okPulse.statsPending, false);
+  assert.equal(okPulse.weeklyCommitActivity.length, 2);
+  assert.equal(okPulse.weeklyCommitActivity[1]?.total, 12);
+
+  // 2. Direct 202 Accepted on /stats/commit_activity triggers /commits?per_page=30 fallback
+  const pendingFetch: typeof fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.includes('/api/github/pulse')) {
+      return new Response('<!doctype html><html></html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      });
+    }
+    if (url.endsWith('/stats/commit_activity')) {
+      return new Response(JSON.stringify({}), {
+        status: 202,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (url.endsWith('/commits?per_page=30')) {
+      return new Response(
+        JSON.stringify([
+          {
+            sha: 'deadbeef12345678',
+            html_url: 'https://github.com/acme/pulse-pending/commit/deadbeef12345678',
+            author: { login: 'alice' },
+            commit: {
+              message: 'feat: initial pulse commit',
+              author: { name: 'Alice', date: '2026-12-04T11:00:00Z' },
+            },
+          },
+        ]),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const pendingPulse = await fetchGitHubRepoPulse('acme/pulse-pending', { fetchImpl: pendingFetch });
+  assert.equal(pendingPulse.statsPending, true);
+  assert.equal(pendingPulse.weeklyCommitActivity.length, 0);
+  assert.equal(pendingPulse.recentCommits.length, 1);
+  assert.equal(pendingPulse.pushedAt, '2026-12-04T11:00:00Z');
+
+  // 3. Structured backend 429 rate-limit short-circuits cleanly
+  let directHitAfter429 = 0;
+  const rateLimitedPulseFetch: typeof fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.includes('/api/github/pulse')) {
+      return new Response(
+        JSON.stringify({
+          error: 'GitHub API rate limit reached while loading repository pulse.',
+          resetAtIso: new Date(Date.now() + 60_000).toISOString(),
+        }),
+        { status: 429, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    directHitAfter429 += 1;
+    return new Response('{}', { status: 403 });
+  };
+
+  await assert.rejects(
+    () => fetchGitHubRepoPulse('acme/pulse-rate-limit', { fetchImpl: rateLimitedPulseFetch }),
+    (err: unknown) =>
+      err instanceof GitHubApiClientError &&
+      err.errorCode === 'RATE_LIMITED' &&
+      err.status === 429
+  );
+  assert.equal(directHitAfter429, 0);
+  resetGitHubClientRateLimitForTesting();
 });
 

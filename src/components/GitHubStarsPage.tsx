@@ -24,6 +24,7 @@ import {
   extractLeaderboardLanguages,
   filterGitHubRankedRepos,
   findCatalogProjectByRepo,
+  formatCompactLanguageLicenseSummary,
 } from '../lib/githubLeaderboard';
 import {
   chunkTranslationItems,
@@ -31,11 +32,14 @@ import {
   hydrateRepoTranslationsFromCache,
   needsDescriptionTranslation,
   prioritizeTranslationItems,
-  resolveDisplayedRepoDescription,
   saveRepoTranslationsToCache,
   summarizeDetectedDescriptionLanguages,
   type DetectedDescriptionLanguage,
 } from '../lib/repoDescriptionTranslator';
+import {
+  hasStaticLocalizedRepoDescription,
+  resolveEffectiveRepoDescription,
+} from '../lib/topRepoDescriptions';
 import {
   fetchTopStarredRepos,
   GitHubApiClientError,
@@ -190,13 +194,31 @@ export function GitHubStarsPage({
     [translationsByLang, language]
   );
 
+  const effectiveTranslations = useMemo(() => {
+    const merged: Record<number, string> = { ...activeTranslations };
+    for (const repo of items) {
+      if (merged[repo.id] || !repo.description) continue;
+      const matched = findCatalogProjectByRepo(catalogProjects, repo.fullName);
+      const resolved = resolveEffectiveRepoDescription({
+        repo,
+        targetLanguage: language,
+        translationsMap: activeTranslations,
+        matchedProject: matched,
+      });
+      if (resolved.hasTranslation && resolved.text) {
+        merged[repo.id] = resolved.text;
+      }
+    }
+    return merged;
+  }, [items, language, activeTranslations, catalogProjects]);
+
   const detectedLanguageCounts = useMemo(
     () => summarizeDetectedDescriptionLanguages(items),
     [items]
   );
 
   const visiblePriorityIds = useMemo(() => {
-    const preFiltered = filterGitHubRankedRepos(items, query, languageFilter, activeTranslations);
+    const preFiltered = filterGitHubRankedRepos(items, query, languageFilter, effectiveTranslations);
     const filteredByDetected =
       detectedLangFilter === 'all'
         ? preFiltered
@@ -204,7 +226,7 @@ export function GitHubStarsPage({
             (repo) => detectDescriptionLanguage(repo.description || '') === detectedLangFilter
           );
     return new Set(filteredByDetected.slice(0, 25).map((r) => r.id));
-  }, [items, query, languageFilter, activeTranslations, detectedLangFilter]);
+  }, [items, query, languageFilter, effectiveTranslations, detectedLangFilter]);
 
   const visiblePriorityIdsRef = useRef(visiblePriorityIds);
   visiblePriorityIdsRef.current = visiblePriorityIds;
@@ -219,12 +241,17 @@ export function GitHubStarsPage({
     const cachedFromStorage = hydrateRepoTranslationsFromCache(items, language);
     const existingMap = { ...cachedFromStorage, ...(translationsRef.current[language] ?? {}) };
     const rawPending = items
-      .filter(
-        (repo) =>
-          repo.description &&
-          needsDescriptionTranslation(repo.description, language) &&
-          !existingMap[repo.id]
-      )
+      .filter((repo) => {
+        if (!repo.description) return false;
+        if (!needsDescriptionTranslation(repo.description, language)) return false;
+        if (existingMap[repo.id]) return false;
+        const matched = findCatalogProjectByRepo(catalogProjects, repo.fullName);
+        return !hasStaticLocalizedRepoDescription({
+          repo,
+          targetLanguage: language,
+          matchedProject: matched,
+        });
+      })
       .map((repo) => ({ id: repo.id, text: repo.description }));
 
     if (rawPending.length === 0) {
@@ -403,7 +430,7 @@ export function GitHubStarsPage({
       cancelled = true;
       controller.abort();
     };
-  }, [items, language, loading, fastTranslateEnabled, translationRetryTick]);
+  }, [items, language, loading, fastTranslateEnabled, translationRetryTick, catalogProjects]);
 
   const handleQuickTranslateRow = async (repo: GitHubRankedRepo) => {
     if (!repo.description) return;
@@ -418,6 +445,7 @@ export function GitHubStarsPage({
         items: [{ id: repo.id, text: repo.description }],
         mode: 'fast',
       });
+
       const translated = outcome.translations?.[String(repo.id)]?.trim();
       if (translated) {
         saveRepoTranslationsToCache(
@@ -465,7 +493,7 @@ export function GitHubStarsPage({
     for (const repo of items) {
       if (repo.description && needsDescriptionTranslation(repo.description, language)) {
         needingCount += 1;
-        if (activeTranslations[repo.id]) {
+        if (effectiveTranslations[repo.id]) {
           doneCount += 1;
         }
       }
@@ -475,15 +503,15 @@ export function GitHubStarsPage({
       doneCount,
       pendingCount: Math.max(0, needingCount - doneCount),
     };
-  }, [items, language, activeTranslations]);
+  }, [items, language, effectiveTranslations]);
 
   const filteredItems = useMemo(() => {
-    const base = filterGitHubRankedRepos(items, query, languageFilter, activeTranslations);
+    const base = filterGitHubRankedRepos(items, query, languageFilter, effectiveTranslations);
     if (detectedLangFilter === 'all') return base;
     return base.filter(
       (repo) => detectDescriptionLanguage(repo.description || '') === detectedLangFilter
     );
-  }, [items, query, languageFilter, activeTranslations, detectedLangFilter]);
+  }, [items, query, languageFilter, effectiveTranslations, detectedLangFilter]);
 
   const presetOptions: { id: GitHubTopRepoPreset; label: string }[] = [
     { id: 'all', label: copy.presetAll },
@@ -932,25 +960,28 @@ export function GitHubStarsPage({
       {/* Top 100 Leaderboard Table */}
       {!loading && !isUnavailable && !errorMsg && filteredItems.length > 0 && (
         <div className="mt-6 overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[840px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
-                <th scope="col" className="w-16 px-4 py-3 text-right">
+                <th scope="col" className="w-12 px-2.5 py-3 text-right whitespace-nowrap">
                   {copy.colRank}
                 </th>
-                <th scope="col" className="px-4 py-3">
+                <th scope="col" className="min-w-[205px] max-w-[265px] px-3 py-3 whitespace-nowrap">
                   {copy.colRepository}
                 </th>
-                <th scope="col" className="w-48 px-4 py-3 whitespace-nowrap">
+                <th scope="col" className="w-24 px-2.5 py-3 whitespace-nowrap">
                   {copy.colLanguageLicense}
                 </th>
-                <th scope="col" className="w-28 px-4 py-3 text-right">
+                <th scope="col" className="min-w-[260px] px-3 py-3 whitespace-nowrap">
+                  {copy.colDescription}
+                </th>
+                <th scope="col" className="w-20 px-2.5 py-3 text-right whitespace-nowrap">
                   {copy.colForks}
                 </th>
-                <th scope="col" className="w-36 px-4 py-3 text-right">
+                <th scope="col" className="w-28 px-3 py-3 text-right whitespace-nowrap">
                   {copy.colStars}
                 </th>
-                <th scope="col" className="w-36 px-4 py-3 text-right">
+                <th scope="col" className="w-32 px-3 py-3 text-right whitespace-nowrap">
                   {copy.colActions}
                 </th>
               </tr>
@@ -960,15 +991,35 @@ export function GitHubStarsPage({
                 const safeRepoUrl = sanitizeExternalUrl(repo.htmlUrl);
                 const matchedProject = findCatalogProjectByRepo(catalogProjects, repo.fullName);
                 const isTopThree = repo.rank <= 3;
+                const langLicense = formatCompactLanguageLicenseSummary(
+                  repo.language,
+                  repo.license
+                );
+                const detectedLang = repo.description
+                  ? detectDescriptionLanguage(repo.description)
+                  : 'unknown';
+                const needsTranslation = repo.description
+                  ? needsDescriptionTranslation(repo.description, language)
+                  : false;
+                const isRowTranslating = translatingRowIds.has(repo.id);
+                const descState = repo.description
+                  ? resolveEffectiveRepoDescription({
+                      repo,
+                      targetLanguage: language,
+                      translationsMap: activeTranslations,
+                      matchedProject,
+                      showOriginal: showOriginalIds.has(repo.id),
+                    })
+                  : null;
 
                 return (
                   <tr
                     key={repo.id}
                     className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40"
                   >
-                    <td className="px-4 py-3 text-right align-top">
+                    <td className="w-12 px-2.5 py-3 text-right align-top">
                       <span
-                        className={`font-mono text-sm tabular-nums ${
+                        className={`font-mono text-xs sm:text-sm tabular-nums ${
                           isTopThree
                             ? 'font-bold text-amber-700 dark:text-amber-400'
                             : 'font-semibold text-slate-600 dark:text-slate-400'
@@ -978,8 +1029,8 @@ export function GitHubStarsPage({
                       </span>
                     </td>
 
-                    <td className="px-4 py-3 align-top">
-                      <div className="flex items-start gap-3">
+                    <td className="min-w-[205px] max-w-[265px] px-3 py-3 align-top">
+                      <div className="flex items-start gap-2.5">
                         {repo.ownerAvatarUrl && (
                           <img
                             src={repo.ownerAvatarUrl}
@@ -988,130 +1039,148 @@ export function GitHubStarsPage({
                             className="mt-0.5 h-6 w-6 shrink-0 rounded-md border border-slate-200 object-cover dark:border-slate-700"
                           />
                         )}
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           {safeRepoUrl ? (
                             <a
                               href={safeRepoUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="font-mono text-sm font-semibold text-slate-900 hover:text-blue-700 hover:underline dark:text-white dark:hover:text-blue-400"
+                              title={repo.fullName}
+                              className="block truncate font-mono text-xs sm:text-sm font-semibold text-slate-900 hover:text-blue-700 hover:underline dark:text-white dark:hover:text-blue-400"
                             >
                               {repo.fullName}
                             </a>
                           ) : (
-                            <span className="font-mono text-sm font-semibold text-slate-900 dark:text-white">
+                            <span
+                              title={repo.fullName}
+                              className="block truncate font-mono text-xs sm:text-sm font-semibold text-slate-900 dark:text-white"
+                            >
                               {repo.fullName}
                             </span>
                           )}
-                          {repo.description && (() => {
-                            const detectedLang = detectDescriptionLanguage(repo.description);
-                            const needsTranslation = needsDescriptionTranslation(
-                              repo.description,
-                              language
-                            );
-                            const isRowTranslating = translatingRowIds.has(repo.id);
-                            const descState = resolveDisplayedRepoDescription({
-                              repoId: repo.id,
-                              originalDescription: repo.description,
-                              targetLanguage: language,
-                              translationsMap: activeTranslations,
-                              showOriginal: showOriginalIds.has(repo.id),
-                            });
-                            return (
-                              <div className="mt-0.5 max-w-xl">
-                                <p
-                                  data-testid="repo-description"
-                                  className="line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300"
+                          {repo.topics.length > 0 && (
+                            <div className="mt-1 flex flex-wrap items-center gap-1">
+                              {repo.topics.slice(0, 2).map((topic) => (
+                                <span
+                                  key={topic}
+                                  className="inline-block max-w-[100px] truncate rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300"
                                 >
-                                  {descState.text}
-                                </p>
-                                {(detectedLang !== 'unknown' || descState.hasTranslation) && (
-                                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                                    {detectedLang !== 'unknown' && (
-                                      <span
-                                        data-testid="repo-detected-lang"
-                                        className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300"
-                                      >
-                                        <span>
-                                          {copy.detectedPrefix}: {detectedLanguageLabels[detectedLang]}
-                                        </span>
-                                        {descState.isTranslated && (
-                                          <span className="text-blue-700 dark:text-blue-400">
-                                            · {copy.translatedBadge}
-                                          </span>
-                                        )}
-                                      </span>
-                                    )}
-
-                                    {descState.hasTranslation ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleOriginalForRepo(repo.id)}
-                                        className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:underline dark:text-blue-400"
-                                      >
-                                        <Languages className="h-3 w-3" aria-hidden="true" />
-                                        <span>
-                                          {descState.isTranslated
-                                            ? copy.showOriginal
-                                            : copy.showTranslated}
-                                        </span>
-                                      </button>
-                                    ) : (
-                                      needsTranslation && (
-                                        <button
-                                          type="button"
-                                          disabled={isRowTranslating}
-                                          onClick={() => void handleQuickTranslateRow(repo)}
-                                          className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:underline disabled:opacity-60 dark:text-blue-400"
-                                        >
-                                          {isRowTranslating ? (
-                                            <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                                          ) : (
-                                            <Zap className="h-3 w-3" aria-hidden="true" />
-                                          )}
-                                          <span>{copy.quickTranslateRow}</span>
-                                        </button>
-                                      )
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })()}
+                                  {topic}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </td>
 
-                    <td className="px-4 py-3 align-top text-xs">
-                      <div className="font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                        {repo.language || '—'}
+                    <td
+                      data-testid="repo-lang-license-cell"
+                      className="w-24 px-2.5 py-3 align-top text-xs"
+                    >
+                      <div
+                        title={langLicense.languageFull}
+                        className="truncate font-medium text-slate-700 dark:text-slate-200"
+                      >
+                        {langLicense.languageShort}
                       </div>
-                      <div className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                        {repo.license}
+                      <div
+                        title={langLicense.licenseFull}
+                        className="mt-0.5 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400"
+                      >
+                        {langLicense.licenseShort}
                       </div>
                     </td>
 
-                    <td className="px-4 py-3 text-right align-top font-mono text-xs tabular-nums text-slate-600 dark:text-slate-300">
-                      <span className="inline-flex items-center justify-end gap-1">
+                    <td
+                      data-testid="repo-description-cell"
+                      className="min-w-[260px] px-3 py-3 align-top"
+                    >
+                      {descState ? (
+                        <div>
+                          <p
+                            data-testid="repo-description"
+                            className="line-clamp-2 text-xs leading-relaxed text-slate-700 dark:text-slate-200"
+                          >
+                            {descState.text}
+                          </p>
+                          {(detectedLang !== 'unknown' || descState.hasTranslation) && (
+                            <div className="mt-1 flex flex-wrap items-center gap-2">
+                              {detectedLang !== 'unknown' && (
+                                <span
+                                  data-testid="repo-detected-lang"
+                                  className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300"
+                                >
+                                  <span>
+                                    {copy.detectedPrefix}: {detectedLanguageLabels[detectedLang]}
+                                  </span>
+                                  {descState.isTranslated && (
+                                    <span className="text-blue-700 dark:text-blue-400">
+                                      · {copy.translatedBadge}
+                                    </span>
+                                  )}
+                                </span>
+                              )}
+
+                              {descState.hasTranslation ? (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleOriginalForRepo(repo.id)}
+                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:underline dark:text-blue-400"
+                                >
+                                  <Languages className="h-3 w-3" aria-hidden="true" />
+                                  <span>
+                                    {descState.isTranslated
+                                      ? copy.showOriginal
+                                      : copy.showTranslated}
+                                  </span>
+                                </button>
+                              ) : (
+                                needsTranslation && (
+                                  <button
+                                    type="button"
+                                    disabled={isRowTranslating}
+                                    onClick={() => void handleQuickTranslateRow(repo)}
+                                    className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:underline disabled:opacity-60 dark:text-blue-400"
+                                  >
+                                    {isRowTranslating ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                                    ) : (
+                                      <Zap className="h-3 w-3" aria-hidden="true" />
+                                    )}
+                                    <span>{copy.quickTranslateRow}</span>
+                                  </button>
+                                )
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
+                      )}
+                    </td>
+
+                    <td className="w-20 px-2.5 py-3 text-right align-top font-mono text-xs tabular-nums text-slate-600 dark:text-slate-300">
+                      <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
                         <GitFork className="h-3 w-3 text-slate-400" aria-hidden="true" />
                         <span>{formatCompactCount(repo.forks)}</span>
                       </span>
                     </td>
 
-                    <td className="px-4 py-3 text-right align-top font-mono text-sm font-bold tabular-nums text-slate-900 dark:text-white">
-                      <span className="inline-flex items-center justify-end gap-1">
+                    <td className="w-28 px-3 py-3 text-right align-top font-mono text-xs sm:text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+                      <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
                         <Star className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
                         <span>{repo.stars.toLocaleString()}</span>
                       </span>
                     </td>
 
-                    <td className="px-4 py-3 text-right align-top">
-                      <div className="inline-flex items-center justify-end gap-2">
+                    <td className="w-32 px-3 py-3 text-right align-top">
+                      <div className="inline-flex items-center justify-end gap-1.5">
                         {matchedProject && (
                           <button
                             type="button"
                             onClick={() => onOpenDetail(matchedProject)}
-                            className="shrink-0 whitespace-nowrap rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-300"
+                            className="shrink-0 whitespace-nowrap rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/60 dark:text-blue-300"
                           >
                             {copy.openInVibeAtlas}
                           </button>
@@ -1122,7 +1191,7 @@ export function GitHubStarsPage({
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label={`${repo.fullName} ${copy.openGithub}`}
-                            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                           >
                             <span>{copy.openGithub}</span>
                             <ExternalLink className="h-3 w-3" aria-hidden="true" />

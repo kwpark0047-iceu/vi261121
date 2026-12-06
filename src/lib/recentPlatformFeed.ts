@@ -98,12 +98,16 @@ export function buildPlatformActivityFeed({
     liveEventKeys.add(dedupeActorKey);
 
     const project = byId.get(act.projectId) ?? bySlug.get(act.projectSlug);
+    const resolvedProjectId = project?.id ?? act.projectId;
     const tsMs = parseTimestampMs(act.createdAtIso);
+    const canonicalId = act.actorUid
+      ? `act-${act.type}-${resolvedProjectId}-${act.actorUid}`
+      : `act-${act.id}`;
 
     events.push({
-      id: `act-${act.id}`,
+      id: canonicalId,
       type: act.type,
-      projectId: project?.id ?? act.projectId,
+      projectId: resolvedProjectId,
       projectSlug: project?.slug ?? act.projectSlug,
       projectName: project?.name ?? act.projectSlug,
       actorName: act.actorName,
@@ -220,3 +224,18 @@ export function buildPlatformActivityFeed({
     counts,
   };
 }
+
+export function detectNewlyArrivedFeedIds(
+  previousIds: ReadonlySet<string> | null,
+  nextItems: ReadonlyArray<PlatformActivityFeedItem>
+): string[] {
+  if (!previousIds) return [];
+  const arrived: string[] = [];
+  for (const item of nextItems) {
+    if (item.isLiveEvent && !previousIds.has(item.id)) {
+      arrived.push(item.id);
+    }
+  }
+  return arrived;
+}
+
